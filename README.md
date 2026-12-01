@@ -22,6 +22,10 @@ Själva spelen ligger kvar i [EoJ-spel](https://github.com/edhb15/EoJ-spel) och 
 | 🎯 Community Challenges | Monumentet | En gemensam utmaning per vecka. Når alla målet syns belöningen i världen (guldfontän, fyrverkerier, UFO …) och en sak låses upp till rummet. |
 | 🏆 Globala topplistor | Hall of Fame | Spelens topplistor, bosskämpar, mest speltid, detektiver och hemlighetsjägare. Varje byggnad visar också spelets rekord och hur många som spelar just nu. |
 
+## Spel i det här repot
+
+- **[Skrämma läraren](games/skramma-lararen/)** – 3D-spel där du smyger runt i skolan (byggd efter riktiga planritningar), skrämmer lärarna och försöker bli 5 stjärnor efterlyst utan att gå pank. Funkar på iPhone och dator. Se [games/skramma-lararen/README.md](games/skramma-lararen/README.md).
+
 ## Online-delen
 
 Allt delat (boss, live-flöde, mysteriet, rum, dueller) sparas i **samma Supabase-tabell `scores`** som topplistorna i EoJ-spel använder (`js/config.js`). Ingen ny inställning behövs. Världens rader har boards som börjar med `u:` så de aldrig blandas ihop med spelens poäng:

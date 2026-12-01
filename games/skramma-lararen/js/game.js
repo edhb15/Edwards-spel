@@ -1,0 +1,672 @@
+// The rules: money, score, wanted stars, scaring, pranks, hiding, getting caught, winning and losing.
+import * as THREE from '../lib/three.min.js';
+import { player, updatePlayer, setPlayerPose, teleport, resetPlayer, RADIUS, angleDiff } from './player.js';
+import { staff, DEFS, ROLE_MULT, updateStaff, alertAll, noise, canBeScared, isBusy, scare, activate, afterCatch, setCaughtState, resetStaff, level as staffLevel, say } from './staff.js';
+import { props, knockablesNear, clearOccupancy, restoreOccupancy, setUprightMatrix } from './props.js';
+import { topple, resetKnocked } from './physics.js';
+import { refreshArea, reachableNear, isReachable } from './nav.js';
+import { losClear, roomName, levelOfY, world } from './world.js';
+import { LEVEL_H as H } from './map.js';
+import { input, consume, releaseLock, requestLock, resetInput } from './input.js';
+import * as ui from './ui.js';
+import { sfx, setChase, speak, audioState } from './audio.js';
+import { scareBurst, dustBurst, floatText, clearFx } from './fx.js';
+import { submitScore, topScores, savedName } from './leaderboard.js';
+
+// ------------------------------------------------------------------ the numbers from the rules
+export const START_COINS = 2000;
+export const COIN_EVERY = 2; // +1 coin every 2 seconds
+export const SCORE_EVERY = 3; // +1 score every 3 seconds
+export const KNOCK_COINS = 500;
+export const KNOCK_SCORE = 500;
+export const CAUGHT_COINS = 1000;
+export const CAUGHT_SCORE = 2500;
+export const WIN_TENTHS = 50; // 5.0 stars
+const KNOCK_SPEED = 3.0; // faster than this and you knock things over (sneaking is 2.2)
+const SCARE_RANGE = 2.7;
+const GRACE = 4; // seconds after being caught when nobody can catch you
+
+const SCARE = {
+  locker: { base: 0.8, name: 'Skåpskräck!' },
+  wc: { base: 0.8, name: 'Toaskräck!' },
+  corner: { base: 0.6, name: 'Hörnskräck!' },
+  distracted: { base: 0.5, name: 'Mitt i jobbet!' },
+  sneak: { base: 0.4, name: 'Bakifrån!' },
+  face: { base: 0.25, name: 'BU!' },
+  whoopee: { base: 0.5, name: 'Prutt-kudde!' },
+  salt: { base: 0.5, name: 'Salt i kaffet!' },
+};
+
+const RESPAWNS = [
+  { L: 1, x: 14.5, z: 21, yaw: 0 },
+  { L: 2, x: 13.8, z: 20, yaw: -Math.PI / 2 },
+  { L: 3, x: 35, z: 16, yaw: 0 },
+  { L: 0, x: 3.5, z: 30, yaw: Math.PI },
+  { L: 2, x: 40, z: 24, yaw: 0 },
+  { L: 1, x: 25, z: 28, yaw: Math.PI },
+  { L: 0, x: 26, z: 36, yaw: 0 },
+  { L: 3, x: 52, z: 18, yaw: Math.PI / 2 },
+];
+
+export const game = {
+  state: 'menu',
+  coins: START_COINS,
+  score: 0,
+  tenths: 0,
+  time: 0,
+  coinAcc: 0,
+  scoreAcc: 0,
+  scares: 0,
+  pranks: 0,
+  knocks: 0,
+  caught: 0,
+  graceT: 0,
+  caughtT: 0,
+  catcher: null,
+  unhiddenAt: -1e9,
+  unhiddenKind: 'locker',
+  reason: '',
+  lastResult: null,
+  noiseT: 0,
+};
+
+const fmt = (n) => Math.round(n).toLocaleString('sv-SE').replace(/ /g, ' ').replace('-', '−');
+const starStr = (t) => (t / 10).toFixed(1).replace('.', ',');
+
+// ------------------------------------------------------------------ economy
+export function tickEconomy(realDt) {
+  // real time, only while the game runs (paused time does not count)
+  const dt = Math.min(realDt, 1);
+  game.time += dt;
+  game.coinAcc += dt;
+  game.scoreAcc += dt;
+  while (game.coinAcc >= COIN_EVERY) {
+    game.coinAcc -= COIN_EVERY;
+    game.coins += 1;
+  }
+  while (game.scoreAcc >= SCORE_EVERY) {
+    game.scoreAcc -= SCORE_EVERY;
+    game.score += 1;
+  }
+}
+
+// Take money. Returns false if the player went bankrupt (and the game is lost).
+export function spend(amount, reason) {
+  game.coins -= amount;
+  if (game.coins < 0) {
+    lose(reason);
+    return false;
+  }
+  return true;
+}
+
+export function addStars(tenths) {
+  if (game.state !== 'playing' && game.state !== 'caught') return;
+  const before = game.tenths;
+  game.tenths = Math.min(WIN_TENTHS, game.tenths + Math.max(0, Math.round(tenths)));
+  if (game.tenths > before) sfx.star();
+  updateActivation(true);
+  if (game.tenths >= WIN_TENTHS) win();
+}
+
+// Who is hunting you depends on the wanted level.
+export function shouldBeActive(def, tenths) {
+  return def.tier === 0 || tenths > def.tier * 10;
+}
+function updateActivation(announce) {
+  for (const s of staff) {
+    if (!s.active && shouldBeActive(s.def, game.tenths)) {
+      activate(s, player);
+      if (announce) {
+        ui.toast(`⚠️ <b>${s.def.name}</b> jagar dig också nu!`, 'bad', 3200);
+        sfx.alert();
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------ start / end
+export function newGame() {
+  game.state = 'playing';
+  game.coins = START_COINS;
+  game.score = 0;
+  game.tenths = 0;
+  game.time = 0;
+  game.coinAcc = 0;
+  game.scoreAcc = 0;
+  game.scares = game.pranks = game.knocks = game.caught = 0;
+  game.graceT = 0;
+  game.caughtT = 0;
+  game.catcher = null;
+  game.unhiddenAt = -1e9;
+  game.reason = '';
+  game.lastResult = null;
+  resetKnocked((o) => {
+    setUprightMatrix(o);
+    restoreOccupancy(o);
+    refreshArea(o.L, o.x, o.z, 1.2);
+  });
+  for (const st of props.stations) {
+    st.armed = false;
+    st.cooldown = 0;
+    if (st.prop) st.prop.visible = false;
+  }
+  resetPlayer();
+  resetStaff();
+  updateActivation(false);
+  resetInput();
+  clearFx();
+  ui.clearToasts();
+  ui.resetHUD();
+  ui.showCaught(false);
+  ui.showHidden(null);
+  setChase(0);
+  input.enabled = true;
+}
+
+function endGame() {
+  input.enabled = false;
+  resetInput();
+  releaseLock();
+  setChase(0);
+  ui.showCaught(false);
+  ui.showHidden(null);
+  ui.setPrompt('');
+}
+
+export function win() {
+  if (game.state === 'won' || game.state === 'lost') return;
+  game.state = 'won';
+  endGame();
+  sfx.win();
+  game.lastResult = { score: game.score, coins: game.coins, tenths: game.tenths, time: game.time };
+  setTimeout(() => {
+    ui.showHUD(false);
+    ui.showWin(snapshot(), savedName());
+    topScores(8).then((d) => ui.renderBoard('win-board', d));
+  }, 900);
+}
+
+export function lose(reason) {
+  if (game.state === 'won' || game.state === 'lost') return;
+  game.state = 'lost';
+  game.reason = reason;
+  endGame();
+  sfx.lose();
+  setTimeout(() => {
+    ui.showHUD(false);
+    ui.showLose(snapshot(), reason);
+  }, 700);
+}
+
+function snapshot() {
+  return { score: game.score, coins: game.coins, tenths: game.tenths, time: game.time, scares: game.scares, pranks: game.pranks, knocks: game.knocks, caught: game.caught };
+}
+
+let saving = false;
+export async function saveScore(name) {
+  if (!game.lastResult || saving) return;
+  saving = true;
+  try {
+    const r = await submitScore(name, game.lastResult.score);
+    ui.saveResult(r.online ? `Sparat, ${r.name}! Du finns nu på topplistan.` : `Sparat på den här enheten, ${r.name}! (Topplistan online gick inte att nå just nu.)`, true);
+    const d = await topScores(8);
+    ui.renderBoard('win-board', d, { name: r.name, score: Math.round(game.lastResult.score) });
+    game.lastResult = null; // one save per win
+  } catch (e) {
+    ui.saveResult('Skriv ett snällt namn (1–12 tecken).', false);
+  }
+  saving = false;
+}
+
+// ------------------------------------------------------------------ knocking things over
+const nearList = [];
+function checkKnock() {
+  if (player.hidden || game.state !== 'playing') return;
+  nearList.length = 0;
+  knockablesNear(levelOfY(player.y + 0.2), player.x, player.z, nearList);
+  for (const o of nearList) {
+    if (o.state !== 'up') continue;
+    if (o.y > player.y + 1.45 || o.y + o.cat.h < player.y + 0.08) continue;
+    const hw = o.fw / 2;
+    const hd = o.fd / 2;
+    const cx = Math.max(o.x - hw, Math.min(player.x, o.x + hw));
+    const cz = Math.max(o.z - hd, Math.min(player.z, o.z + hd));
+    const dx = player.x - cx;
+    const dz = player.z - cz;
+    const d = Math.hypot(dx, dz);
+    if (d >= RADIUS + 0.05) continue;
+    const fast = player.speed > KNOCK_SPEED || (!player.onGround && Math.abs(player.vy) > 2.5);
+    if (fast) {
+      knock(o);
+      if (game.state !== 'playing') return;
+    } else if (d > 1e-4) {
+      // gently bump into it: it does not fall, it just stops you
+      player.x = cx + (dx / d) * (RADIUS + 0.05);
+      player.z = cz + (dz / d) * (RADIUS + 0.05);
+    }
+  }
+}
+
+export function knock(o) {
+  if (o.state !== 'up') return; // only once per object
+  o.state = 'down';
+  clearOccupancy(o);
+  refreshArea(o.L, o.x, o.z, 1.2);
+  let dx = player.vx;
+  let dz = player.vz;
+  if (Math.hypot(dx, dz) < 0.5) {
+    dx = o.x - player.x;
+    dz = o.z - player.z;
+  }
+  topple(o, dx, dz, Math.max(2, player.speed));
+  game.knocks++;
+  sfx.crash(o.knock.size);
+  dustBurst(o.x, o.y, o.z, o.knock.size !== 'small');
+  // the rules: −500 coins, −500 score, stars by size, and every pursuer knows where you are
+  const ok = spend(KNOCK_COINS, `Du välte ${o.knock.label} och hade inte råd att betala (−500 🪙).`);
+  game.score -= KNOCK_SCORE;
+  sfx.coinLoss();
+  if (!ok) return;
+  ui.toast(`💥 Du välte ${o.knock.label}! <span class="minus">−500 🪙</span> <span class="minus">−500 poäng</span> <span class="plus">+${starStr(Math.round(o.knock.stars * 10))} ★</span>`, 'bad');
+  alertAll(player);
+  addStars(Math.round(o.knock.stars * 10));
+}
+
+// ------------------------------------------------------------------ scaring
+function awareOf(s, now) {
+  if (s.active) return s.susp >= 0.6;
+  return s.visible && now - (s.becameVisibleAt || now) > 1500;
+}
+
+function scareCandidate(range) {
+  const now = performance.now();
+  let best = null;
+  for (const s of staff) {
+    if (Math.abs(s.y - player.y) > 1.3) continue;
+    const dx = player.x - s.x;
+    const dz = player.z - s.z;
+    const d = Math.hypot(dx, dz);
+    if (d > (range || SCARE_RANGE)) continue;
+    const L = levelOfY(Math.min(s.y, player.y) + 0.2);
+    if (!losClear(L, s.x, s.z, player.x, player.z)) continue;
+    if (!canBeScared(s)) {
+      if (!best) best = { s, kind: null, why: s.scareCD > 0 && s.state !== 'scared' ? 'är redan på helspänn' : 'är upptagen av att vara rädd' , d };
+      continue;
+    }
+    const cos = d > 0.01 ? (-Math.sin(s.yaw) * dx + -Math.cos(s.yaw) * dz) / d : 1;
+    const behind = cos < -0.25;
+    const justOut = now - game.unhiddenAt < 1600;
+    const appeared = s.visible && now - (s.becameVisibleAt || 0) < 1200;
+    const aware = awareOf(s, now);
+    let kind = null;
+    let why = '';
+    if (justOut) kind = game.unhiddenKind;
+    else if (s.state === 'chase' || s.state === 'alerted') {
+      if (appeared && !behind) kind = 'corner';
+      else why = 'jagar dig – göm dig och överraska hen!';
+    } else if (isBusy(s) && !aware) kind = 'distracted';
+    else if (behind && !aware) kind = 'sneak';
+    else if (appeared) kind = 'corner';
+    else if (!aware) kind = 'face';
+    else why = 'har redan sett dig';
+    const value = kind ? rewardTenths(s, kind) : -1;
+    if (!best || value > (best.value || -1)) best = { s, kind, why, d, value };
+  }
+  return best;
+}
+
+function rewardTenths(s, kind) {
+  const base = SCARE[kind].base;
+  const fresh = Math.max(0.4, 1 - 0.2 * s.scaredCount);
+  let v = base * ROLE_MULT[s.def.role] * fresh;
+  if (!player.onGround && kind !== 'whoopee' && kind !== 'salt') v += 0.1;
+  return Math.max(1, Math.round(v * 10));
+}
+
+function doScare(c) {
+  const s = c.s;
+  const tenths = rewardTenths(s, c.kind);
+  const jump = !player.onGround;
+  scare(s, c.kind, player);
+  setPlayerPose('boo');
+  game.scares++;
+  sfx.boo();
+  setTimeout(() => sfx.scream(s.def.voice, 1), 120);
+  scareBurst(s.x, s.y + s.ch.H + 0.2, s.z);
+  ui.toast(`👻 <b>${SCARE[c.kind].name}</b> ${s.def.name}${jump ? ' (hopp-bonus!)' : ''} <span class="plus">+${starStr(tenths)} ★</span>`, 'good');
+  addStars(tenths);
+}
+
+function onPrank(s, st) {
+  if (game.state !== 'playing' && game.state !== 'caught') return;
+  const kind = st.prank === 'coffee' ? 'salt' : 'whoopee';
+  const tenths = rewardTenths(s, kind);
+  scare(s, kind, null);
+  game.pranks++;
+  game.scares++;
+  const d = Math.hypot(s.x - player.x, s.z - player.z) + Math.abs(s.y - player.y) * 6;
+  const vol = Math.max(0.15, 1 - d / 30);
+  if (kind === 'whoopee') sfx.fart(vol);
+  else sfx.spit(vol);
+  setTimeout(() => sfx.scream(s.def.voice, vol * 0.8), 300);
+  scareBurst(s.x, s.y + s.ch.H, s.z);
+  ui.toast(`😂 <b>${SCARE[kind].name}</b> ${s.def.name} gick på det! <span class="plus">+${starStr(tenths)} ★</span>`, 'good', 3200);
+  addStars(tenths);
+}
+
+// ------------------------------------------------------------------ pranks
+const prankMat = {
+  whoopee: new THREE.MeshLambertMaterial({ color: 0xff5fa2 }),
+  salt: new THREE.MeshLambertMaterial({ color: 0xffffff }),
+};
+function nearPrank() {
+  const L = levelOfY(player.y + 0.2);
+  let best = null;
+  let bd = 1.5;
+  for (const st of props.stations) {
+    if (!st.prank || st.armed || st.L !== L) continue;
+    const d = Math.min(Math.hypot(st.x - player.x, st.z - player.z), Math.hypot(st.ax - player.x, st.az - player.z));
+    if (d < bd) {
+      bd = d;
+      best = st;
+    }
+  }
+  return best;
+}
+function armPrank(st, scene) {
+  if (st.cooldown > 0) {
+    ui.toast(`Vänta lite – de är misstänksamma här just nu (${Math.ceil(st.cooldown)} s).`, 'info');
+    return;
+  }
+  if (staff.some((s) => s.station === st && s.state === 'work')) {
+    ui.toast('Någon sitter redan där!', 'info');
+    return;
+  }
+  st.armed = true;
+  if (!st.prop) {
+    let mesh;
+    if (st.prank === 'chair') {
+      mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.06, 14), prankMat.whoopee);
+      mesh.scale.set(1, 1, 0.8);
+      mesh.position.set(st.x, st.L * H + (st.seat ? st.seat.cat.h * 0.52 : 0.47), st.z);
+    } else {
+      mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.12, 8), prankMat.salt);
+      mesh.position.set(st.x - Math.sin(st.yaw) * 0.45, st.L * H + 0.98, st.z - Math.cos(st.yaw) * 0.45);
+    }
+    scene.add(mesh);
+    st.prop = mesh;
+  }
+  st.prop.visible = true;
+  sfx.prank();
+  ui.toast(st.prank === 'chair' ? '🎈 Prutt-kudden ligger på stolen. Vänta tills någon sätter sig …' : '🧂 Du hällde salt i kaffet. Vänta tills någon tar en kopp …', 'info', 3400);
+}
+
+// ------------------------------------------------------------------ hiding
+function nearHide() {
+  const L = levelOfY(player.y + 0.2);
+  let best = null;
+  let bd = 1.3;
+  for (const h of props.hides) {
+    if (h.L !== L) continue;
+    const d = Math.min(Math.hypot(h.ex - player.x, h.ez - player.z), Math.hypot(h.x - player.x, h.z - player.z) - 0.4);
+    if (d < bd) {
+      bd = d;
+      best = h;
+    }
+  }
+  return best;
+}
+function hide(h) {
+  // anyone chasing who can see you right now saw where you went
+  for (const s of staff) if (s.state === 'chase' && s.visible) s.sawHide = h;
+  player.hidden = h;
+  player.x = h.x;
+  player.z = h.z;
+  player.vx = player.vz = 0;
+  player.camYaw = h.yaw;
+  sfx.hide();
+  ui.showHidden(h.name);
+  ui.setVignette('hidden-view');
+}
+function unhide(quiet) {
+  const h = player.hidden;
+  if (!h) return;
+  player.hidden = null;
+  player.x = h.ex;
+  player.z = h.ez;
+  player.yaw = h.yaw;
+  player.camYaw = h.yaw;
+  player.ch.root.visible = true;
+  ui.showHidden(null);
+  ui.setVignette('');
+  if (quiet) return;
+  sfx.hide();
+  game.unhiddenAt = performance.now();
+  game.unhiddenKind = h.kind === 'wc' ? 'wc' : 'locker';
+  // jump out at someone close by
+  const c = scareCandidate(3.4);
+  if (c && c.kind) doScare(c);
+}
+
+// ------------------------------------------------------------------ the action button
+let sceneRef = null;
+function onAction() {
+  if (player.hidden) {
+    unhide(false);
+    return;
+  }
+  const c = scareCandidate();
+  if (c && c.kind) return doScare(c);
+  const st = nearPrank();
+  if (st) return armPrank(st, sceneRef);
+  const h = nearHide();
+  if (h) return hide(h);
+  if (c && !c.kind) {
+    ui.toast(`😬 ${c.s.def.name} ${c.why}`, 'info');
+    return;
+  }
+  // a loud BU! into thin air – the hunters hear it
+  setPlayerPose('boo');
+  sfx.boo();
+  floatText(player.x, player.y + 2, player.z, '!', '#ffcc33');
+  noise(player.x, player.z, player.y, 10, 0.4);
+}
+
+function promptText() {
+  if (player.hidden) return '<kbd>E</kbd> Hoppa ut!';
+  const c = scareCandidate();
+  if (c && c.kind) return `<kbd>E</kbd> <span data-scare>Skräm ${c.s.def.short}</span> – ${SCARE[c.kind].name} <span class="bonus">+${starStr(c.value)} ★</span>`;
+  const st = nearPrank();
+  if (st) return st.prank === 'chair' ? '<kbd>E</kbd> Lägg en prutt-kudde på stolen' : '<kbd>E</kbd> Häll salt i kaffet';
+  const h = nearHide();
+  if (h) return `<kbd>E</kbd> Göm dig i ${h.name}`;
+  if (c && !c.kind) return `${c.s.def.short} ${c.why}`;
+  return '';
+}
+
+// ------------------------------------------------------------------ getting caught
+function onCatch(s, pulledOut) {
+  if (game.state !== 'playing' || game.graceT > 0) return;
+  game.state = 'caught';
+  game.caughtT = 0;
+  game.catcher = s;
+  game.caught++;
+  if (player.hidden) unhide(true);
+  player.frozen = true;
+  player.vx = player.vz = 0;
+  ui.setPrompt('');
+  setCaughtState(s);
+  ui.showCaught(true, (pulledOut ? `${s.def.name} drog ut dig ur gömstället!` : `${s.def.name} fångade dig!`), s.lastLine || '');
+  sfx.caught();
+  speakFor(s, s.lastLine || '');
+  // the penalty – exactly once per capture
+  const ok = spend(CAUGHT_COINS, `${s.def.name} fångade dig och du hade inte råd med böterna (−1 000 🪙).`);
+  game.score -= CAUGHT_SCORE;
+  if (!ok) return;
+  ui.toast(`🚨 Fångad av ${s.def.short}! <span class="minus">−1 000 🪙</span> <span class="minus">−2 500 poäng</span>`, 'bad', 3400);
+}
+
+function respawn() {
+  for (const r of RESPAWNS) {
+    if (r.checked) continue;
+    r.checked = true;
+    if (!isReachable(r.L, r.x, r.z)) {
+      const q = reachableNear(r.L, r.x, r.z, 8);
+      if (q) Object.assign(r, { x: q.x, z: q.z });
+    }
+  }
+  let best = RESPAWNS[0];
+  let bestD = -1;
+  for (const r of RESPAWNS) {
+    let m = Infinity;
+    for (const s of staff) {
+      if (!s.active) continue;
+      const d = Math.hypot(s.x - r.x, s.z - r.z) + Math.abs(staffLevel(s) - r.L) * 40;
+      m = Math.min(m, d);
+    }
+    if (m > bestD) {
+      bestD = m;
+      best = r;
+    }
+  }
+  teleport(best.x, best.L * H, best.z, best.yaw);
+  player.frozen = false;
+  setPlayerPose('idle');
+  afterCatch(game.catcher);
+  game.catcher = null;
+  game.graceT = GRACE;
+  game.state = 'playing';
+  ui.showCaught(false);
+  ui.toast(`Du fick gå därifrån – nu till ${roomName(best.L, best.x, best.z)}. Spring!`, 'info', 3000);
+}
+
+// ------------------------------------------------------------------ frame update
+let stepTimer = new Map();
+export function update(dt, realDt, scene) {
+  sceneRef = scene;
+  const now = performance.now();
+  if (game.state === 'playing' || game.state === 'caught') tickEconomy(realDt);
+  if (game.state !== 'playing' && game.state !== 'caught') return;
+
+  const look = consume();
+  if (game.state === 'caught') {
+    game.caughtT += dt;
+    const s = game.catcher;
+    if (s) {
+      const fx = s.x - player.x;
+      const fz = s.z - player.z;
+      const want = Math.atan2(-fx, -fz);
+      player.yaw += angleDiff(want, player.yaw) * Math.min(1, dt * 6);
+      player.camYaw += angleDiff(want, player.camYaw) * Math.min(1, dt * 3);
+    }
+    updatePlayer(dt, { dx: 0, dy: 0, jump: false });
+    updateStaff(dt, player, now, true);
+    if (game.caughtT > 2.8 && game.state === 'caught') respawn();
+    return;
+  }
+
+  if (game.graceT > 0) game.graceT -= dt;
+  const wasPose = player.pose;
+  if ((wasPose === 'boo' && player.poseT > 0.6) || (wasPose !== 'boo' && wasPose !== 'idle')) setPlayerPose('idle');
+  const ev = updatePlayer(dt, look);
+  checkKnock();
+  if (game.state !== 'playing') return;
+  // noises the hunters can hear
+  game.noiseT -= dt;
+  if (ev.step) {
+    sfx.step(player.sneaking);
+    if (!player.sneaking && game.noiseT <= 0) {
+      noise(player.x, player.z, player.y, 6.5, 0.22);
+      game.noiseT = 0.8;
+    }
+  }
+  if (ev.landed) {
+    sfx.step(false, 1.4);
+    noise(player.x, player.z, player.y, 5, 0.2);
+  }
+  if (look.action) onAction();
+  if (game.state !== 'playing') return;
+  for (const st of props.stations) if (st.cooldown > 0) st.cooldown -= dt;
+  updateStaff(dt, player, now, game.graceT > 0);
+  // staff footsteps
+  for (const s of staff) {
+    if (s.speed < 0.5 || Math.abs(s.y - player.y) > 2) continue;
+    const d = Math.hypot(s.x - player.x, s.z - player.z);
+    if (d > 14) continue;
+    const t = (stepTimer.get(s) || 0) + dt * s.speed;
+    if (t > 1.3) {
+      sfx.step(false, Math.max(0, 1 - d / 14) * (s.state === 'chase' ? 1.3 : 0.8));
+      stepTimer.set(s, 0);
+    } else stepTimer.set(s, t);
+  }
+  ui.setPrompt(promptText());
+}
+
+// HUD bits that change every frame
+export function hudInfo() {
+  const L = levelOfY(player.y + 0.2);
+  const chasers = [];
+  let chase = 0;
+  for (const s of staff) {
+    if (!s.active) continue;
+    let cls = '';
+    let text = s.def.short + ' patrullerar';
+    if (s.state === 'chase') {
+      cls = 'hunt';
+      text = s.def.short + ' jagar dig!';
+      chase = 1;
+    } else if (['search', 'alerted', 'investigate'].includes(s.state)) {
+      cls = 'search';
+      text = s.def.short + (s.state === 'alerted' ? ' är på väg!' : ' letar …');
+      chase = Math.max(chase, 0.45);
+    } else if (s.state === 'scared') text = s.def.short + ' är skraj';
+    chasers.push({ cls, text, icon: s.def.icon });
+  }
+  return { L, chasers, chase };
+}
+
+export function speakFor(s, text) {
+  if (!audioState.voices) return;
+  const d = Math.hypot(s.x - player.x, s.z - player.z);
+  if (d > 16 || Math.abs(s.y - player.y) > 2) return;
+  speak(text.replace(/[!?]+/g, '!'), s.def.voice, Math.max(0.3, 1 - d / 16));
+}
+
+export const gameHooks = {
+  onCatch,
+  onPrank,
+  onSay: (s, text) => speakFor(s, text),
+  onChaseStart: (s) => {
+    if (s.def.id === 'kvist') {
+      const d = Math.hypot(s.x - player.x, s.z - player.z);
+      sfx.whistle(Math.max(0.3, 1 - d / 25));
+    }
+    if (game.state === 'playing') sfx.alert();
+  },
+};
+
+export function pause() {
+  if (game.state !== 'playing' && game.state !== 'caught') return false;
+  game.prevState = game.state;
+  game.state = 'paused';
+  input.enabled = false;
+  resetInput();
+  releaseLock();
+  setChase(0);
+  return true;
+}
+export function resume() {
+  if (game.state !== 'paused') return;
+  game.state = game.prevState || 'playing';
+  input.enabled = true;
+  requestLock();
+}
+
+export function staffForMap() {
+  return staff.map((s) => ({ x: s.x, z: s.z, L: staffLevel(s), color: s.def.color, hunting: s.state === 'chase' }));
+}
+
+// For automated tests and debugging in the browser console.
+export const debug = { knock, addStars, spend, onCatch, scareCandidate, doScare, hide, unhide, nearHide, nearPrank, armPrank: (st) => armPrank(st, sceneRef), onPrank, world, DEFS, say, shouldBeActive };
+void THREE;

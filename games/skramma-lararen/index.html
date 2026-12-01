@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Skrämma läraren">
+  <meta name="theme-color" content="#21163d">
+  <title>Skrämma läraren</title>
+  <meta name="description" content="Smyg runt i skolan, skräm lärarna och nå fem efterlyst-stjärnor utan att gå pank. Ett 3D-spel för mobil och dator.">
+  <meta property="og:title" content="Skrämma läraren">
+  <meta property="og:description" content="Smyg runt i skolan, skräm lärarna och nå fem efterlyst-stjärnor utan att gå pank.">
+  <meta property="og:locale" content="sv_SE">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👻</text></svg>">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Spelet Skrämma läraren"></canvas>
+
+  <!-- ===================================================== HUD -->
+  <div id="hud" hidden>
+    <div class="stats">
+      <div class="stat" id="st-coins" title="Pengar – får aldrig bli mindre än 0">
+        <span class="lbl">Pengar</span>
+        <span class="val"><span class="ico">🪙</span><b id="coins">0</b></span>
+      </div>
+      <div class="stat" id="st-score" title="Poäng">
+        <span class="lbl">Poäng</span>
+        <span class="val"><span class="ico">🏆</span><b id="score">0</b></span>
+      </div>
+      <div class="stat wanted" id="st-wanted" title="Efterlyst – nå 5 stjärnor för att vinna">
+        <span class="lbl">Efterlyst</span>
+        <span class="val"><span id="stars" class="stars"></span><b id="wanted">0.0/5</b></span>
+      </div>
+    </div>
+    <div id="where"></div>
+    <div id="chasers"></div>
+    <canvas id="minimap" class="tbtn" width="260" height="260" aria-label="Karta – tryck för stor karta"></canvas>
+    <button id="btn-pause" class="tbtn round" type="button" aria-label="Paus">❚❚</button>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="prompt"></div>
+    <div id="vignette"></div>
+    <div id="hidden-info" hidden>Du gömmer dig i <b id="hidden-where"></b><small>Tryck <kbd>E</kbd> / BU! för att hoppa ut – är någon nära blir det en skräck!</small></div>
+  </div>
+
+  <!-- ===================================================== touch controls -->
+  <div id="touch-ui">
+    <div id="joy-base"></div>
+    <div id="joy-knob"></div>
+    <div id="joy-hint">Dra här för att gå<br><small>litet drag = smyg</small></div>
+    <button id="btn-action" class="tbtn" type="button">BU!</button>
+    <button id="btn-jump" class="tbtn" type="button">Hoppa</button>
+    <button id="btn-sneak" class="tbtn" type="button">Smyg</button>
+  </div>
+
+  <!-- ===================================================== screens -->
+  <section id="scr-loading" class="screen show">
+    <div class="card center">
+      <div class="ghost">👻</div>
+      <h1 class="title">Skrämma läraren</h1>
+      <p id="load-text">Bygger skolan …</p>
+      <div class="bar"><i id="load-bar"></i></div>
+    </div>
+  </section>
+
+  <section id="scr-menu" class="screen">
+    <div class="card menu split">
+      <div class="col-a">
+        <div class="ghost float">👻</div>
+        <h1 class="title big">Skrämma<br>läraren</h1>
+        <p class="tag">Smyg runt i skolan, skräm lärarna och bli <b>mest efterlyst</b> – utan att gå pank!</p>
+      </div>
+      <div class="col-b">
+      <div class="buttons">
+        <button class="btn primary" data-act="play" type="button">▶ Spela</button>
+        <button class="btn" data-act="board" type="button">🏆 Topplista</button>
+        <button class="btn" data-act="howto" type="button">❓ Så spelar du</button>
+        <button class="btn" data-act="bigmap" type="button">🗺️ Karta över skolan</button>
+      </div>
+      <div class="row small">
+        <button class="chip" data-act="sound" type="button" id="menu-sound">🔊 Ljud på</button>
+        <a class="chip" href="../../">← Edwards och Johns spel</a>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="scr-howto" class="screen">
+    <div class="card wide scroll">
+      <h2>❓ Så spelar du</h2>
+      <div class="cols">
+        <div>
+          <h3>Målet</h3>
+          <p>Bli <b>5 stjärnor efterlyst</b> så vinner du. Stjärnor får du genom att <b>skrämma personalen</b> och genom att <b>välta saker</b>.</p>
+          <h3>De tre siffrorna</h3>
+          <ul>
+            <li><b>🪙 Pengar</b> – du börjar med <b id="howto-start">2 000</b>. +1 varannan sekund. Välter du något kostar det <b>500</b>, blir du fångad kostar det <b>1 000</b>. Går pengarna <b>under 0</b> förlorar du direkt (exakt 0 går bra).</li>
+            <li><b>🏆 Poäng</b> – +1 var tredje sekund. −500 när du välter något, −2 500 när du blir fångad. Kan bli minus.</li>
+            <li><b>⭐ Efterlyst</b> – 0 till 5 stjärnor. Små saker ger 0,1, mellanstora 0,3–0,5, stora upp till 1 stjärna.</li>
+          </ul>
+          <h3>Vem jagar dig?</h3>
+          <ul class="tiers">
+            <li><b>0–1 ★</b> Fröken Frost</li>
+            <li><b>över 1 ★</b> + Herr Kvist</li>
+            <li><b>över 2 ★</b> + biträdande rektor Berg</li>
+            <li><b>över 3 ★</b> + biträdande rektor Holm</li>
+            <li><b>över 4 ★</b> + rektor Ståhl</li>
+          </ul>
+          <p class="note">Välter du något vet <b>alla</b> som jagar dig direkt var du är!</p>
+        </div>
+        <div>
+          <h3>Sätt att skrämma (E / BU!)</h3>
+          <ul>
+            <li><b>Skåpskräck</b> – göm dig i ett skåp eller på toa och hoppa ut när någon går förbi. Bäst!</li>
+            <li><b>Hörnskräck</b> – dyk upp precis framför någon runt ett hörn.</li>
+            <li><b>Mitt i jobbet</b> – skräm någon som skriver på tavlan, dricker kaffe, pratar i telefon …</li>
+            <li><b>Bakifrån</b> – smyg fram bakom någon.</li>
+            <li><b>Prutt-kudde</b> – lägg en på lärarens stol. <b>Salt i kaffet</b> – i lärarrummet. Vänta sen …</li>
+            <li>Hoppa samtidigt = bonus! Biträdande rektorer ger ×1,5 och rektorn ×2.</li>
+          </ul>
+          <h3>Styrning</h3>
+          <table class="keys">
+            <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>gå</td></tr>
+            <tr><td>Mus</td><td>titta runt (klicka i spelet först)</td></tr>
+            <tr><td><kbd>Shift</kbd></td><td>smyg – tyst och du välter inget</td></tr>
+            <tr><td><kbd>Space</kbd></td><td>hoppa</td></tr>
+            <tr><td><kbd>E</kbd></td><td>skräm / göm dig / bus</td></tr>
+            <tr><td><kbd>M</kbd></td><td>karta</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>paus</td></tr>
+          </table>
+          <p class="note">På mobilen: dra med vänster tumme för att gå (litet drag = smyg), dra med höger för att titta. Knappen <b>BU!</b> skrämmer.</p>
+        </div>
+      </div>
+      <button class="btn primary" data-act="back" type="button">Okej!</button>
+    </div>
+  </section>
+
+  <section id="scr-board" class="screen">
+    <div class="card">
+      <h2>🏆 Topplista</h2>
+      <p class="sub" id="board-note"></p>
+      <ol id="board-list" class="board"></ol>
+      <button class="btn primary" data-act="back" type="button">Tillbaka</button>
+    </div>
+  </section>
+
+  <section id="scr-pause" class="screen dim">
+    <div class="card split">
+      <div class="col-a">
+      <h2>❚❚ Paus</h2>
+      <div class="buttons">
+        <button class="btn primary" data-act="resume" type="button">▶ Fortsätt</button>
+        <button class="btn" data-act="howto" type="button">❓ Så spelar du</button>
+        <button class="btn" data-act="restart" type="button">↻ Börja om</button>
+        <button class="btn" data-act="menu" type="button">⌂ Huvudmeny</button>
+      </div>
+      </div>
+      <div class="col-b settings">
+        <label><input type="checkbox" id="set-sound" checked> Ljud</label>
+        <label><input type="checkbox" id="set-music" checked> Jaktmusik</label>
+        <label><input type="checkbox" id="set-voices" checked> Röster (om svensk röst finns)</label>
+        <label class="slider">Känslighet <input type="range" id="set-sens" min="0.3" max="2.5" step="0.1" value="1"></label>
+        <label class="slider">Grafik <select id="set-quality"><option value="auto">Auto</option><option value="low">Snabb</option><option value="high">Snygg</option></select></label>
+      </div>
+    </div>
+  </section>
+
+  <section id="scr-caught" class="overlay">
+    <div class="caught-card">
+      <div class="stamp">FÅNGAD!</div>
+      <div class="who" id="caught-who"></div>
+      <div class="quote" id="caught-quote"></div>
+      <div class="penalty"><span>−1 000 🪙</span><span>−2 500 poäng</span></div>
+    </div>
+  </section>
+
+  <section id="scr-win" class="screen party">
+    <div class="confetti" id="confetti"></div>
+    <div class="card">
+      <div class="trophy">🏆</div>
+      <h2 class="title">DU VANN!</h2>
+      <p class="sub">Fem stjärnor efterlyst – du är skolans största skräckmästare!</p>
+      <div class="result">
+        <div><span>Poäng</span><b id="win-score">0</b></div>
+        <div><span>Pengar kvar</span><b id="win-coins">0</b></div>
+        <div><span>Efterlyst</span><b id="win-stars">5/5 ★</b></div>
+        <div><span>Tid</span><b id="win-time">0:00</b></div>
+      </div>
+      <p class="facts" id="win-facts"></p>
+      <form id="save-form" class="save">
+        <input id="save-name" maxlength="12" placeholder="Ditt namn" autocomplete="nickname" enterkeyhint="done">
+        <button class="btn primary" type="submit">Spara på topplistan</button>
+      </form>
+      <p class="sub" id="save-msg"></p>
+      <ol id="win-board" class="board small"></ol>
+      <div class="buttons row">
+        <button class="btn primary" data-act="restart" type="button">↻ Spela igen</button>
+        <button class="btn" data-act="menu" type="button">⌂ Huvudmeny</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="scr-lose" class="screen sad">
+    <div class="coins-rain" id="coins-rain"></div>
+    <div class="card">
+      <div class="trophy wobble">💸</div>
+      <h2 class="title">PANK!</h2>
+      <p class="sub" id="lose-reason"></p>
+      <div class="result">
+        <div><span>Poäng</span><b id="lose-score">0</b></div>
+        <div><span>Pengar</span><b id="lose-coins">0</b></div>
+        <div><span>Efterlyst</span><b id="lose-stars">0/5 ★</b></div>
+        <div><span>Tid</span><b id="lose-time">0:00</b></div>
+      </div>
+      <p class="facts" id="lose-facts"></p>
+      <div class="buttons row">
+        <button class="btn primary" data-act="restart" type="button">↻ Försök igen</button>
+        <button class="btn" data-act="menu" type="button">⌂ Huvudmeny</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="scr-map" class="screen dim">
+    <div class="card wide map-card">
+      <div class="map-head">
+        <h2>🗺️ Skolan</h2>
+        <div class="tabs" id="map-tabs"></div>
+      </div>
+      <canvas id="bigmap" width="1240" height="1100"></canvas>
+      <p class="sub" id="map-legend"></p>
+      <button class="btn primary" data-act="closemap" type="button">Stäng</button>
+    </div>
+  </section>
+
+  <div id="rotate-hint">📱↻ Vrid telefonen till liggande läge för bäst upplevelse</div>
+
+  <script src="js/config.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
