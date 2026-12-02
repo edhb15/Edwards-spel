@@ -10,13 +10,22 @@ Gjort för iPhone först, men går lika bra att spela på dator (Safari, Chrome,
 | | Hur det funkar |
 |---|---|
 | 🪙 Pengar | Börjar på 2 000. +2 varje sekund. Välta något: −500. Bli fångad: −1 000. Under 0 = förlust direkt (exakt 0 går bra). |
-| 🏆 Poäng | +1 varje sekund. Välta något: −500. Bli fångad: −2 500. Kan bli minus. Sparas på topplistan när du vinner. |
+| 🏆 Poäng | +1 varje sekund, plus bonus för skrämslar, kombos, uppdrag, guldkritor och när du kommer undan en jakt. Välta något: −500. Bli fångad: −2 500. Kan bli minus. Sparas på topplistan när du vinner. |
 | ⭐ Efterlyst | 0–5 stjärnor. Små saker 0,1, mellanstora 0,3–0,5, stora upp till 1. Skrämslar 0,25–0,8 (×1,5 för biträdande rektor, ×2 för rektorn). 5 stjärnor = vinst. |
 
 Vem som jagar: 0–1 ★ Fröken Frost · över 1 ★ + Herr Kvist · över 2 ★ + bitr. rektor Berg · över 3 ★ + bitr. rektor Holm · över 4 ★ + rektor Ståhl.
 Välter du något vet **alla** som jagar dig direkt var du är.
 
 Sätt att skrämma: hoppa ut ur ett skåp eller en toalett, dyk upp runt ett hörn, skräm någon som är upptagen, smyg fram bakifrån, prutt-kudde på stolen, salt i kaffet. Hoppar du samtidigt får du bonus.
+
+## Mer att göra
+
+- **📋 Uppdrag** – du har alltid tre (t.ex. "skräm rektorn", "ta dig till 2A", "hoppa ut ur ett skåp"). Varje klart uppdrag ger pengar och poäng och ett nytt dyker upp.
+- **🔥 Kombo** – skräm någon igen inom 15 sekunder: ×2, ×3 … ger extra poäng och pengar. Varje skrämsel ger också poäng (stjärnor × 50).
+- **🖍️ Guldkritor** – tolv är gömda i skolan. +150 pengar och +200 poäng var, och samlingen sparas mellan rundorna.
+- **🔔 Händelser** – ungefär varannan minut: *Rast* (personalen tar kaffe – bra för pranks), *Lektionen börjar* (lärarna står vid tavlan) eller *Brandövning* (alla går till gympasalen).
+- **🏅 Utmärkelser & kläder** – 14 utmärkelser som sparas på enheten. Många låser upp nya kläder (ninja, racerjacka, spökdräkt, guld …) som du väljer i menyn.
+- Slow motion och skakningar när det händer något stort, och ditt personliga rekord visas när rundan är slut.
 
 **Dator:** WASD gå · mus titta (klicka i spelet) · Shift smyg · Space hoppa · E skräm/göm/bus · M karta · Esc paus
 **Mobil:** dra med vänster tumme (litet drag = smyg) · dra med höger tumme för att titta · knapparna BU!, Hoppa och Smyg
@@ -33,22 +42,32 @@ Kartan är byggd från de fyra handritade planritningarna (våning 0, 1, 2 och 3
 
 Vill du flytta ett rum, en dörr eller en trappa: ändra siffrorna i `js/map.js` och ladda om sidan.
 
+## Grafik och prestanda
+
+- Material som reagerar på ljus som i verkligheten (PBR) med reflektioner, och golv, väggar och tak med riktiga ytor (vinylplattor, trä, mattor, kakel, puts, akustikplattor).
+- Ljuset från taklamporna och fönstren räknas ut en gång när spelet laddar ("bakas"), med mjuka skuggor i hörn och under möbler – det kostar ingenting medan man spelar.
+- Fönstren visar himmel, träd och hus. Personerna är byggda av mjuka former med målade ansikten.
+- **Bara det du ser ritas.** Varje våning är uppdelad i rutor på 12 × 12 m. Från kameran och spelaren räknas ut vilka rutor som syns (väggar skymmer), och bara de ritas – andra våningar ritas bara när du står vid en trappa. Saker som kan välta och personal som inte syns ritas inte heller.
+- Upplösningen sänks automatiskt om telefonen inte hinner med (Inställningar → Grafik).
+
 ## Filer
 
 | Fil | Innehåll |
 |---|---|
 | `index.html`, `css/style.css` | Sidan, menyer och HUD |
 | `js/map.js` | Planritningarna som data |
-| `js/world.js` | Bygger väggar, golv, tak, trappor, dörrar och skyltar |
+| `js/world.js` | Bygger väggar, golv, tak, trappor, dörrar och skyltar, bakar ljuset och räknar ut vad som syns |
+| `js/tiles.js` | Delar upp varje våning i rutor som kan ritas var för sig |
 | `js/catalog.js`, `js/props.js` | Möbler, saker som kan välta, gömställen och "stationer" där personalen gör saker |
 | `js/physics.js` | Fysik för saker som välts (cannon-es) |
 | `js/nav.js` | Vägfinnande (A*) för personalen över alla våningar |
 | `js/staff.js`, `js/characters.js` | Personalens AI och utseende/animationer |
 | `js/player.js`, `js/input.js`, `js/collide.js` | Spelaren, kameran och styrningen |
 | `js/game.js` | Reglerna: pengar, poäng, stjärnor, skrämslar, fångad, vinst och förlust |
+| `js/fun.js`, `js/missions.js`, `js/progress.js` | Uppdrag, kombos, guldkritor, händelser, utmärkelser, kläder och det som sparas mellan rundorna |
 | `js/ui.js`, `js/audio.js`, `js/fx.js` | HUD, kartor, ljud (allt genererat i koden) och effekter |
 | `js/leaderboard.js`, `js/config.js` | Topplistan |
-| `lib/` | Three.js (r186) och cannon-es, nedbantade och minifierade – inga CDN behövs |
+| `lib/` | Three.js (r186, med RoomEnvironment) och cannon-es, nedbantade och minifierade – inga CDN behövs |
 
 Alla siffror som styr balansen (startpengar, straff, hur många stjärnor saker ger) finns överst i `js/game.js` och `js/catalog.js`.
 

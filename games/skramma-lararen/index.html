@@ -40,7 +40,11 @@
     <div id="chasers"></div>
     <canvas id="minimap" class="tbtn" width="260" height="260" aria-label="Karta – tryck för stor karta"></canvas>
     <button id="btn-pause" class="tbtn round" type="button" aria-label="Paus">❚❚</button>
+    <div id="missions" aria-label="Uppdrag"></div>
+    <div id="event" hidden><span class="ico"></span><div class="txt"><b></b><small></small></div><i class="bar"></i></div>
+    <div id="combo" hidden><b></b><span></span><i class="bar"></i></div>
     <div id="toasts" aria-live="polite"></div>
+    <div id="flyers"></div>
     <div id="prompt"></div>
     <div id="vignette"></div>
     <div id="hidden-info" hidden>Du gömmer dig i <b id="hidden-where"></b><small>Tryck <kbd>E</kbd> / BU! för att hoppa ut – är någon nära blir det en skräck!</small></div>
@@ -78,8 +82,10 @@
         <button class="btn primary" data-act="play" type="button">▶ Spela</button>
         <button class="btn" data-act="board" type="button">🏆 Topplista</button>
         <button class="btn" data-act="howto" type="button">❓ Så spelar du</button>
+        <button class="btn" data-act="unlocks" type="button">🏅 Utmärkelser &amp; kläder</button>
         <button class="btn" data-act="bigmap" type="button">🗺️ Karta över skolan</button>
       </div>
+      <p class="menu-info" id="menu-info"></p>
       <div class="row small">
         <button class="chip" data-act="sound" type="button" id="menu-sound">🔊 Ljud på</button>
         <a class="chip" href="../../">← Edwards och Johns spel</a>
@@ -98,7 +104,7 @@
           <h3>De tre siffrorna</h3>
           <ul>
             <li><b>🪙 Pengar</b> – du börjar med <b id="howto-start">2 000</b>. +2 varje sekund. Välter du något kostar det <b>500</b>, blir du fångad kostar det <b>1 000</b>. Går pengarna <b>under 0</b> förlorar du direkt (exakt 0 går bra).</li>
-            <li><b>🏆 Poäng</b> – +1 varje sekund. −500 när du välter något, −2 500 när du blir fångad. Kan bli minus.</li>
+            <li><b>🏆 Poäng</b> – +1 varje sekund, plus bonus för skrämslar, kombos, uppdrag och guldkritor. −500 när du välter något, −2 500 när du blir fångad. Kan bli minus.</li>
             <li><b>⭐ Efterlyst</b> – 0 till 5 stjärnor. Små saker ger 0,1, mellanstora 0,3–0,5, stora upp till 1 stjärna.</li>
           </ul>
           <h3>Vem jagar dig?</h3>
@@ -120,6 +126,14 @@
             <li><b>Bakifrån</b> – smyg fram bakom någon.</li>
             <li><b>Prutt-kudde</b> – lägg en på lärarens stol. <b>Salt i kaffet</b> – i lärarrummet. Vänta sen …</li>
             <li>Hoppa samtidigt = bonus! Biträdande rektorer ger ×1,5 och rektorn ×2.</li>
+            <li><b>Kombo:</b> skräm igen inom 15 sekunder för extra poäng och pengar.</li>
+          </ul>
+          <h3>Mer att göra</h3>
+          <ul>
+            <li><b>📋 Uppdrag</b> – du har alltid tre. Klara dem för pengar och poäng.</li>
+            <li><b>🖍️ Guldkritor</b> – tolv är gömda i skolan. Hittar du alla låser du upp guldkläder.</li>
+            <li><b>🔔 Händelser</b> – rast, lektion och brandövning ändrar vad personalen gör.</li>
+            <li><b>🏅 Utmärkelser</b> låser upp nya kläder (välj dem i menyn).</li>
           </ul>
           <h3>Styrning</h3>
           <table class="keys">
@@ -135,6 +149,18 @@
         </div>
       </div>
       <button class="btn primary" data-act="back" type="button">Okej!</button>
+    </div>
+  </section>
+
+  <section id="scr-unlocks" class="screen">
+    <div class="card wide scroll">
+      <h2>🏅 Utmärkelser &amp; kläder</h2>
+      <p class="sub" id="unlock-summary"></p>
+      <h3>Välj kläder</h3>
+      <div class="outfits" id="outfits"></div>
+      <h3>Utmärkelser</h3>
+      <div class="achievements" id="achievements"></div>
+      <button class="btn primary" data-act="back" type="button">Tillbaka</button>
     </div>
   </section>
 
@@ -190,6 +216,7 @@
         <div><span>Tid</span><b id="win-time">0:00</b></div>
       </div>
       <p class="facts" id="win-facts"></p>
+      <div class="extra" id="win-extra"></div>
       <form id="save-form" class="save">
         <input id="save-name" maxlength="12" placeholder="Ditt namn" autocomplete="nickname" enterkeyhint="done">
         <button class="btn primary" type="submit">Spara på topplistan</button>
@@ -216,6 +243,7 @@
         <div><span>Tid</span><b id="lose-time">0:00</b></div>
       </div>
       <p class="facts" id="lose-facts"></p>
+      <div class="extra" id="lose-extra"></div>
       <div class="buttons row">
         <button class="btn primary" data-act="restart" type="button">↻ Försök igen</button>
         <button class="btn" data-act="menu" type="button">⌂ Huvudmeny</button>

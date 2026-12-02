@@ -303,6 +303,27 @@ export const sfx = {
     const t = now();
     for (let i = 0; i < 8; i++) tone(t + i * 0.09, 'triangle', 1800, 1700, 0.08, 0.03);
   },
+  mission() {
+    if (!ctx) return;
+    const t = now();
+    [659, 784, 988, 1319].forEach((f, i) => tone(t + i * 0.09, 'square', f, f, i === 3 ? 0.35 : 0.1, 0.1));
+  },
+  crayon() {
+    if (!ctx) return;
+    const t = now();
+    [1047, 1319, 1568, 2093].forEach((f, i) => tone(t + i * 0.06, 'sine', f, f * 1.01, 0.3, 0.14));
+  },
+  alarm() {
+    if (!ctx) return;
+    const t = now();
+    tone(t, 'square', 880, 880, 0.18, 0.05);
+    tone(t + 0.22, 'square', 660, 660, 0.18, 0.05);
+  },
+  combo(n) {
+    if (!ctx) return;
+    const t = now();
+    for (let i = 0; i < Math.min(5, n); i++) tone(t + i * 0.05, 'triangle', 523 * Math.pow(1.122, i + n), 523 * Math.pow(1.122, i + n), 0.12, 0.12);
+  },
   click() {
     if (!ctx) return;
     tone(now(), 'triangle', 880, 660, 0.06, 0.08);

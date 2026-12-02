@@ -612,3 +612,132 @@ body.touch #prompt kbd { display: none; }
   .buttons { gap: 6px; }
   .btn { padding: 9px 14px; font-size: 15px; }
 }
+
+/* ------------------------------------------------------------------ missions, events, combo */
+#missions {
+  position: absolute;
+  top: calc(146px + var(--safe-t));
+  right: calc(8px + var(--safe-r));
+  width: 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+#missions .head { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; display: flex; justify-content: space-between; padding: 0 4px; }
+#missions .m {
+  background: rgba(20, 14, 40, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 11px;
+  padding: 5px 8px;
+  line-height: 1.25;
+  transition: background 0.3s, border-color 0.3s;
+}
+#missions .m small { display: block; color: var(--accent); font-weight: 700; font-size: 11px; }
+#missions .m.done { background: rgba(30, 130, 70, 0.9); border-color: #7dffb0; animation: bump 0.5s; }
+#missions .m.fresh { animation: toastIn 0.35s ease-out; }
+#event {
+  position: absolute;
+  top: calc(64px + var(--safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(20, 14, 40, 0.9);
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  padding: 6px 14px 10px;
+  max-width: min(520px, 70vw);
+  overflow: hidden;
+  animation: toastIn 0.3s;
+}
+#event.brand { border-color: #ff3b3b; animation: toastIn 0.3s, alarm 0.6s infinite alternate; }
+@keyframes alarm { to { background: rgba(140, 10, 20, 0.9); } }
+#event .ico { font-size: 28px; }
+#event .txt b { display: block; font-size: 17px; }
+#event .txt small { font-size: 12.5px; opacity: 0.9; }
+#event .bar, #combo .bar { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); width: 100%; transform-origin: left; }
+#combo {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  padding: 4px 16px 10px;
+  overflow: hidden;
+}
+#combo b {
+  display: block;
+  font-family: var(--display);
+  font-size: clamp(30px, 7vmin, 54px);
+  color: var(--accent);
+  text-shadow: 3px 3px 0 var(--accent2), 0 0 24px rgba(255, 180, 0, 0.6);
+  transform: rotate(-4deg);
+}
+#combo span { font-weight: 800; font-size: 16px; text-shadow: 0 2px 6px #000; }
+#combo.pop b { animation: comboPop 0.5s cubic-bezier(0.2, 1.8, 0.4, 1); }
+@keyframes comboPop { from { transform: rotate(-4deg) scale(2.2); opacity: 0; } }
+#combo .bar { border-radius: 4px; }
+#flyers { position: absolute; inset: 0; pointer-events: none; }
+#flyers i {
+  position: absolute;
+  font-style: normal;
+  font-size: 26px;
+  color: var(--accent);
+  text-shadow: 0 0 10px rgba(255, 200, 0, 0.9);
+  transition: transform 0.75s cubic-bezier(0.5, 0, 0.8, 0.6), opacity 0.75s;
+}
+
+/* unlocks */
+.menu-info { font-size: 13px; opacity: 0.85; margin: 4px 0 6px; }
+.outfits { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.outfit {
+  border: 3px solid rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  cursor: pointer;
+  text-align: center;
+  font-family: inherit;
+  font-size: 13px;
+}
+.outfit .sw { display: flex; justify-content: center; gap: 3px; margin-bottom: 6px; }
+.outfit .sw i { width: 18px; height: 26px; border-radius: 6px; display: inline-block; border: 1px solid rgba(255, 255, 255, 0.4); }
+.outfit.on { border-color: var(--accent); background: rgba(255, 204, 51, 0.18); }
+.outfit.locked { opacity: 0.5; cursor: not-allowed; }
+.outfit small { display: block; opacity: 0.8; font-size: 11px; margin-top: 3px; }
+.achievements { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.ach { display: flex; gap: 8px; align-items: center; background: rgba(255, 255, 255, 0.06); border-radius: 12px; padding: 6px 10px; font-size: 13px; }
+.ach .i { font-size: 24px; filter: grayscale(1); opacity: 0.45; }
+.ach.got { background: rgba(255, 204, 51, 0.16); }
+.ach.got .i { filter: none; opacity: 1; }
+.ach b { display: block; }
+.extra { margin: 6px 0; font-size: 14px; }
+.extra .record { display: inline-block; background: linear-gradient(90deg, #ffd84d, #f5a623); color: var(--ink); font-weight: 900; border-radius: 10px; padding: 3px 10px; animation: bump 0.8s infinite alternate; }
+.extra .newach { display: inline-block; background: rgba(255, 204, 51, 0.18); border-radius: 10px; padding: 3px 8px; margin: 2px; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  #missions { top: calc(108px + var(--safe-t)); width: 200px; font-size: 11px; }
+  #missions .m { padding: 3px 7px; }
+  #event { top: calc(54px + var(--safe-t)); padding: 4px 10px 8px; }
+  #event .ico { font-size: 22px; }
+  #event .txt b { font-size: 14px; }
+  #event .txt small { font-size: 11px; }
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  #missions { top: calc(112px + var(--safe-t)); width: 180px; font-size: 11px; }
+  #event { top: calc(180px + var(--safe-t)); max-width: 90vw; }
+}
+body.touch #missions { opacity: 0.92; }
+body.has-event #toasts { top: calc(150px + var(--safe-t)); }
+@media (max-height: 500px) and (orientation: landscape) { body.has-event #toasts { top: calc(118px + var(--safe-t)); } }
+
+/* phones: missions as short single lines so they never cover the buttons */
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  #missions { width: 176px; font-size: 10.5px; gap: 3px; }
+  #missions .m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 7px; border-width: 1px; }
+  #missions .m small { display: none; }
+}
+body.touch #missions .m small { font-size: 10px; }

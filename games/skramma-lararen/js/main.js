@@ -1,15 +1,17 @@
 // Starts everything: renderer, school, people, menus and the game loop.
 import * as THREE from '../lib/three.min.js';
-import { buildWorld, world, setVisibleLevels, updateDoors, levelOfY, roomName } from './world.js';
-import { furnish, buildPropMeshes, props, validateReachability } from './props.js';
+import { buildWorld, world, updateDoors, levelOfY, roomName, bakeLighting, updateVisibility, tileVisible, showEverything } from './world.js';
+import { furnish, buildPropMeshes, props, validateReachability, refreshKnockVisibility } from './props.js';
 import { buildNav } from './nav.js';
 import { initPhysics, stepPhysics } from './physics.js';
-import { initPlayer, player, animatePlayer, updateCamera } from './player.js';
-import { initStaff, animateStaff, setVisibleByLevel, staff, updateStaff } from './staff.js';
+import { initPlayer, player, animatePlayer, updateCamera, setPlayerLook } from './player.js';
+import { initStaff, animateStaff, staff, updateStaff, level as staffLevel } from './staff.js';
 import { initInput, input, requestLock, pointerLocked } from './input.js';
 import * as ui from './ui.js';
 import { initAudio, sfx, setMuted, setMusic, audioState, setChase, setAmbience, resumeAudio } from './audio.js';
-import { game, newGame, update, hudInfo, gameHooks, pause, resume, saveScore, staffForMap, debug, START_COINS } from './game.js';
+import { game, newGame, update, hudInfo, gameHooks, pause, resume, saveScore, staffForMap, debug, START_COINS, addCoins, addScore, view } from './game.js';
+import { initFun, updateFun, juice } from './fun.js';
+import * as P from './progress.js';
 import { initFx, updateFx } from './fx.js';
 import { topScores } from './leaderboard.js';
 
@@ -46,18 +48,24 @@ async function boot() {
     return;
   }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
+  // filmic colours: bright lamps and windows roll off softly instead of clipping
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
   applyQuality();
   scene = new THREE.Scene();
-  scene.background = new THREE.Color('#bfe3ff');
-  scene.fog = new THREE.Fog('#e8e2d4', 30, 75);
-  camera = new THREE.PerspectiveCamera(70, 1, 0.08, 90);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8f8270, 2.1));
-  const sun = new THREE.DirectionalLight(0xfff1dc, 1.1);
-  sun.position.set(0.5, 1, 0.3);
+  scene.background = new THREE.Color('#1d2026');
+  scene.fog = new THREE.Fog('#d6d0c4', 26, 70);
+  camera = new THREE.PerspectiveCamera(70, 1, 0.08, 80);
+  // reflections and soft fill light from a generated "room" environment
+  // (set on each material, so every material can choose how strongly it reflects)
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  envMap = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  scene.add(new THREE.HemisphereLight(0xfff4e6, 0x5e564c, 0.9));
+  const sun = new THREE.DirectionalLight(0xfff4e8, 1.3);
+  sun.position.set(0.35, 1, 0.25);
   scene.add(sun);
   scene.add(sun.target);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.45));
   resize();
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 250));
@@ -69,6 +77,9 @@ async function boot() {
   await nextFrame();
   furnish();
   buildPropMeshes();
+  ui.setLoading(0.5, 'Tänder lamporna …');
+  await nextFrame();
+  bakeLighting();
   ui.setLoading(0.6, 'Ritar vägar för lärarna …');
   await nextFrame();
   buildNav();
@@ -79,6 +90,14 @@ async function boot() {
   initPlayer(scene);
   initStaff(scene, gameHooks);
   initFx(scene);
+  initFun({ game, player, scene, addCoins, addScore });
+  setPlayerLook(scene, P.currentOutfit().look);
+  const projV = new THREE.Vector3();
+  view.project = (x, y, z) => {
+    projV.set(x, y, z).project(camera);
+    if (projV.z > 1) return null;
+    return { x: (projV.x * 0.5 + 0.5) * window.innerWidth, y: (-projV.y * 0.5 + 0.5) * window.innerHeight };
+  };
   initInput(canvas);
   input.sensitivity = settings.sens;
   input.onPause = onPauseKey;
@@ -87,14 +106,29 @@ async function boot() {
   ui.setLoading(0.9, 'Värmer upp grafikkortet …');
   await nextFrame();
   // compile shaders for every level once, so the first seconds of play do not stutter
-  for (const lv of world.levels) lv.group.visible = true;
+  applyEnvMap(scene);
+  showEverything(true);
+  for (const g of props.groups) g.mesh.visible = true;
   renderer.compile(scene, camera);
   ui.setLoading(1, 'Klart!');
   player.ch.root.visible = false;
   menuMode = true;
-  ui.showScreen('menu');
+  showMenu();
   requestAnimationFrame(frame);
   window.__skramma = { game, player, staff, props, world, debug, scene, camera, renderer, input, settings, simulate };
+}
+
+let envMap = null;
+function applyEnvMap(root) {
+  root.traverse((o) => {
+    const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of mats) {
+      if (m.isMeshStandardMaterial && !m.envMap) {
+        m.envMap = envMap;
+        m.needsUpdate = true;
+      }
+    }
+  });
 }
 
 // ------------------------------------------------------------------------- quality
@@ -147,7 +181,20 @@ function resize() {
 }
 
 // ------------------------------------------------------------------------- menus
+function showMenu() {
+  const prog = P.progress();
+  const st = prog.stats;
+  const bits = [];
+  if (st.bestScore !== null) bits.push(`Ditt bästa: <b>${st.bestScore.toLocaleString('sv-SE')}</b> poäng`);
+  bits.push(`🖍️ ${P.crayonsFound()}/${P.CRAYON_COUNT}`);
+  bits.push(`🏅 ${Object.keys(prog.achievements).length}/${P.ACHIEVEMENTS.length}`);
+  ui.setMenuInfo(bits.join(' · '));
+  ui.showScreen('menu');
+}
+
 function startGame() {
+  setPlayerLook(scene, P.currentOutfit().look);
+  applyEnvMap(player.ch.root);
   initAudio();
   setMuted(!settings.sound);
   setMusic(settings.music);
@@ -174,7 +221,7 @@ function toMenu() {
   ui.setVignette('');
   menuMode = true;
   player.ch.root.visible = false;
-  ui.showScreen('menu');
+  showMenu();
 }
 
 function onPauseKey() {
@@ -219,9 +266,14 @@ function setupUI() {
       ui.boardNote(d.online ? 'Bästa resultaten från alla som spelat.' : 'Resultat sparade på den här enheten.');
     },
     bigmap: openMap,
+    unlocks: () => {
+      ui.renderUnlocks(P, () => {});
+      ui.showScreen('unlocks', true);
+    },
     closemap: () => ui.back(),
     backTo: (prev) => {
       if (prev === 'none' && game.state === 'paused') doResume();
+      if (prev === 'menu') showMenu();
     },
     sound: () => {
       settings.sound = !settings.sound;
@@ -324,17 +376,28 @@ function menuCamera(dt) {
 }
 
 const actors = [];
+let visT = 0;
+let lastVisL = -1;
+let lastVisX = 0;
+let lastVisZ = 0;
 function frame(t) {
   requestAnimationFrame(frame);
   const realDt = Math.max(0, (t - last) / 1000);
   last = t;
-  const dt = Math.min(0.05, realDt);
+  // a short slow motion after a good scare (the money/score clock still uses real time)
+  let timeScale = 1;
+  if (juice.slow > 0) {
+    juice.slow -= realDt;
+    timeScale = 0.35;
+  }
+  const dt = Math.min(0.05, realDt) * timeScale;
   frameNo++;
   let viewL;
   if (menuMode) {
     viewL = menuCamera(dt);
     updateStaff(dt, offPlayer, performance.now(), true);
     animateStaff(dt, camera);
+    updateFun(dt, false);
   } else {
     const running = game.state === 'playing' || game.state === 'caught';
     if (running) {
@@ -346,7 +409,14 @@ function frame(t) {
       animateStaff(dt, camera);
       updateFx(dt);
     }
-    if (game.state !== 'paused') updateCamera(camera, dt);
+    if (!running) updateFun(dt, false);
+    if (game.state !== 'paused') {
+      updateCamera(camera, dt);
+      if (juice.shake > 0) {
+        camera.position.x += (Math.random() - 0.5) * juice.shake * 0.35;
+        camera.position.y += (Math.random() - 0.5) * juice.shake * 0.35;
+      }
+    }
     viewL = levelOfY(player.y + 0.4);
     if (running) {
       ui.updateHUD(game);
@@ -370,8 +440,26 @@ function frame(t) {
     const dist = Math.hypot(dx - player.x, dz - player.z) + Math.abs(d.L * 3.6 - player.y) * 5;
     if (dist < 14) sfx.door(open, 1 - dist / 14);
   });
-  setVisibleLevels(viewL);
-  setVisibleByLevel(viewL);
+  // draw only what can be seen: tiles in view on this floor (other floors only near stairs)
+  visT -= dt;
+  const ex = menuMode ? camera.position.x : player.x;
+  const ez = menuMode ? camera.position.z : player.z;
+  if (visT <= 0 || viewL !== lastVisL || Math.hypot(ex - lastVisX, ez - lastVisZ) > 0.75) {
+    visT = 0.15;
+    lastVisL = viewL;
+    lastVisX = ex;
+    lastVisZ = ez;
+    updateVisibility(viewL, [{ x: camera.position.x, z: camera.position.z }, { x: ex, z: ez }], { x: ex, z: ez });
+    refreshKnockVisibility(tileVisible);
+  }
+  for (const s of staff) {
+    const v = tileVisible(staffLevel(s), s.x, s.z);
+    s.ch.root.visible = v;
+    if (!v) {
+      s.bubble.visible = false;
+      s.icon.visible = false;
+    }
+  }
   renderer.render(scene, camera);
   adaptQuality(realDt);
 }

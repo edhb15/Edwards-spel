@@ -2,7 +2,8 @@
 // collision boxes, stair ramps, and all the meshes for walls, floors, ceilings, doors and signs.
 import * as THREE from '../lib/three.min.js';
 import * as M from './map.js';
-import { Batch, col, shade, Shape, appendGeometry } from './geo.js';
+import { Batch, col, shade, Shape } from './geo.js';
+import { TileBatch, TILE, TX, TZ, TILE_CELLS, tileOf, lightUV, splitRange } from './tiles.js';
 import * as T from './textures.js';
 
 const { CELL: C, OX, OZ, NX, NZ, LEVEL_H: H } = M;
@@ -456,33 +457,77 @@ function floorFor(roomIdx) {
   return TYPE_FLOOR[room.type] || TYPE_FLOOR.hall;
 }
 
-const materials = {};
-function makeMaterials() {
-  materials.struct = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.wallTexture() });
-  materials.lino = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.linoTexture() });
-  materials.carpet = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.carpetTexture() });
-  materials.tile = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.tileTexture() });
-  materials.wood = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.woodTexture() });
-  materials.concrete = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.concreteTexture() });
-  materials.ceiling = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.ceilingTexture() });
-  materials.light = new THREE.MeshBasicMaterial({ color: 0xfffbea });
-  materials.glass = new THREE.MeshBasicMaterial({ vertexColors: true });
-  materials.door = new THREE.MeshLambertMaterial({ vertexColors: true });
-  world.materials = materials;
+// How bright the baked light is (1.0 in the light map = this much light).
+export const LIGHTMAP_INTENSITY = 1.75 * Math.PI;
+const surfaces = {};
+const shared = {};
+function makeSharedTextures() {
+  surfaces.plaster = T.plasterSurface();
+  surfaces.lino = T.vinylSurface();
+  surfaces.carpet = T.carpetSurface();
+  surfaces.tile = T.ceramicSurface();
+  surfaces.wood = T.woodSurface();
+  surfaces.concrete = T.concreteSurface();
+  surfaces.ceiling = T.ceilingSurface();
+  shared.outside = T.outsideTexture();
+  shared.lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.35, 2.2) });
+  shared.glass = new THREE.MeshBasicMaterial({ map: shared.outside, vertexColors: true });
+  shared.door = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, envMapIntensity: 0.45 });
+  shared.sign = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.92, 0.92, 0.92) });
+  world.shared = shared;
 }
+
+function lightTexture(lv) {
+  const data = new Uint8Array(NX * NZ * 4);
+  for (let i = 0; i < NX * NZ; i++) {
+    data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = 100;
+    data[i * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, NX, NZ, THREE.RGBAFormat);
+  t.channel = 1;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+function levelMaterials(lv) {
+  lv.lightTex = lightTexture(lv);
+  lv.floorLightTex = lightTexture(lv);
+  const std = (o) =>
+    new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.85, metalness: 0, lightMap: lv.lightTex, lightMapIntensity: LIGHTMAP_INTENSITY, envMapIntensity: 0.1 }, o));
+  const floor = (srf, rough, env, scale) =>
+    std({ map: srf.map, normalMap: srf.normal, normalScale: new THREE.Vector2(scale, scale), roughness: rough, envMapIntensity: env, lightMap: lv.floorLightTex });
+  lv.mats = {
+    struct: std({ map: surfaces.plaster.map, normalMap: surfaces.plaster.normal, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.82 }),
+    lino: floor(surfaces.lino, 0.3, 0.22, 0.6),
+    carpet: floor(surfaces.carpet, 0.96, 0.06, 0.8),
+    tile: floor(surfaces.tile, 0.2, 0.25, 0.8),
+    wood: floor(surfaces.wood, 0.38, 0.2, 0.7),
+    concrete: floor(surfaces.concrete, 0.78, 0.1, 0.6),
+    ceiling: std({ map: surfaces.ceiling.map, normalMap: surfaces.ceiling.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.92, envMapIntensity: 0.08 }),
+    furn: std({ roughness: 0.55, envMapIntensity: 0.2 }),
+    board: std({ roughness: 0.15, envMapIntensity: 0.35, vertexColors: false }),
+  };
+}
+
 const UV_SCALE = { lino: 2, carpet: 1.5, tile: 0.6, wood: 2.5, concrete: 2.5 };
 
-function addMesh(lv, batch, mat, order) {
-  if (batch.empty) return null;
-  const mesh = new THREE.Mesh(batch.geometry(), mat);
-  mesh.matrixAutoUpdate = false;
-  if (order !== undefined) mesh.renderOrder = order;
-  lv.group.add(mesh);
-  return mesh;
+function makeTiles(lv) {
+  lv.tiles = [];
+  for (let t = 0; t < TX * TZ; t++) {
+    const g = new THREE.Group();
+    g.matrixAutoUpdate = false;
+    lv.group.add(g);
+    lv.tiles.push({ group: g });
+  }
+  lv.tileVis = new Uint8Array(TX * TZ);
+  lv.lamps = [];
+  lv.windowLights = [];
 }
 
 function buildWalls(lv) {
-  const b = new Batch();
+  const b = new TileBatch();
   const y0 = lv.y;
   const levelStripe = col(LEVEL_COLORS[lv.L]);
   const walkable = (c) => (lv.floor[c] || lv.hole[c]) && lv.wall[c] !== WALL;
@@ -490,17 +535,25 @@ function buildWalls(lv) {
     // dir: 0 = face looking -z, 1 = +z, 2 = -x, 3 = +x ; key = room index + 1 of the side we look from
     const base = col(wallColorFor(lv.L, key - 1));
     const isHall = key - 1 === 0 || ['stairs', 'lobby'].includes(world.rooms[key - 2] ? world.rooms[key - 2].type : '');
+    // soft darkening near the floor and the ceiling (ambient occlusion)
+    const dark = shade(base, 0.78);
+    const topc = shade(base, 0.9);
     const bands = isHall
-      ? [[0, 0.12, shade(base, 0.45)], [0.12, 1.05, shade(base, 0.9)], [1.05, 1.22, levelStripe], [1.22, H, base]]
-      : [[0, 0.12, shade(base, 0.5)], [0.12, H, base]];
-    for (const [h0, h1, cc] of bands) {
-      if (dir === 0) b.vquadZ(a0, a1, line, y0 + h0, y0 + h1, -1, cc);
-      else if (dir === 1) b.vquadZ(a0, a1, line, y0 + h0, y0 + h1, 1, cc);
-      else if (dir === 2) b.vquadX(a0, a1, line, y0 + h0, y0 + h1, -1, cc);
-      else b.vquadX(a0, a1, line, y0 + h0, y0 + h1, 1, cc);
+      ? [[0, 0.11, shade(base, 0.38)], [0.11, 1.05, shade(base, 0.82), shade(base, 0.9)], [1.05, 1.2, levelStripe], [1.2, 2.9, base], [2.9, H, base, topc]]
+      : [[0, 0.11, shade(base, 0.42)], [0.11, 0.7, dark, base], [0.7, 2.9, base], [2.9, H, base, topc]];
+    for (const [h0, h1, cc, ct] of bands) {
+      if (dir === 0) b.vquadZ(a0, a1, line, y0 + h0, y0 + h1, -1, cc, 1, ct);
+      else if (dir === 1) b.vquadZ(a0, a1, line, y0 + h0, y0 + h1, 1, cc, 1, ct);
+      else if (dir === 2) b.vquadX(a0, a1, line, y0 + h0, y0 + h1, -1, cc, 1, ct);
+      else b.vquadX(a0, a1, line, y0 + h0, y0 + h1, 1, cc, 1, ct);
     }
+    // skirting board sticks out a little
+    const sk = shade(base, 0.35);
+    if (dir === 0) b.box(a0, y0, line - 0.015, a1, y0 + 0.11, line, sk, true);
+    else if (dir === 1) b.box(a0, y0, line, a1, y0 + 0.11, line + 0.015, sk, true);
+    else if (dir === 2) b.box(line - 0.015, y0, a0, line, y0 + 0.11, a1, sk, true);
+    else b.box(line, y0, a0, line + 0.015, y0 + 0.11, a1, sk, true);
   };
-  // faces along z (looking north / south)
   for (let k = 0; k < NZ; k++) {
     for (const [dir, nk, zl] of [[0, k - 1, OZ + k * C], [1, k + 1, OZ + (k + 1) * C]]) {
       let run = null;
@@ -542,10 +595,11 @@ function buildWalls(lv) {
       if (lv.floor[idx(i - 1, k)]) b.vquadX(z0, z0 + C, x0, lv.y - 0.4, lv.y, 1, slab);
       if (lv.floor[idx(i + 1, k)]) b.vquadX(z0, z0 + C, x0 + C, lv.y - 0.4, lv.y, -1, slab);
     }
-  // railings
+  // railings: brushed steel posts, wooden handrail, glass
   const railRects = greedy((i, k) => (lv.wall[idx(i, k)] === RAIL ? 1 : 0));
-  const metal = col('#5b6670');
-  const glassCol = col('#a9d3e8');
+  const metal = col('#8b949c');
+  const handrail = col('#9a6a3e');
+  const glassCol = col('#b9dcea');
   for (const r of railRects) {
     const x0 = OX + r.i0 * C;
     const z0 = OZ + r.k0 * C;
@@ -553,64 +607,61 @@ function buildWalls(lv) {
     const z1 = OZ + (r.k1 + 1) * C;
     const mx = (x0 + x1) / 2;
     const mz = (z0 + z1) / 2;
-    const alongX = x1 - x0 >= z1 - z0;
-    if (alongX) {
-      b.box(x0, lv.y + 1.0, mz - 0.05, x1, lv.y + 1.08, mz + 0.05, metal);
-      b.box(x0, lv.y + 0.08, mz - 0.02, x1, lv.y + 1.0, mz + 0.02, glassCol);
-      for (let x = x0; x <= x1 + 0.01; x += Math.max(0.25, (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 1.2)))) b.box(x - 0.03, lv.y, mz - 0.03, x + 0.03, lv.y + 1.0, mz + 0.03, metal);
+    if (x1 - x0 >= z1 - z0) {
+      b.box(x0, lv.y + 1.0, mz - 0.05, x1, lv.y + 1.07, mz + 0.05, handrail);
+      b.box(x0, lv.y + 0.1, mz - 0.012, x1, lv.y + 0.98, mz + 0.012, glassCol);
+      for (let x = x0; x <= x1 + 0.01; x += Math.max(0.25, (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 1.2)))) b.box(x - 0.025, lv.y, mz - 0.025, x + 0.025, lv.y + 1.0, mz + 0.025, metal);
     } else {
-      b.box(mx - 0.05, lv.y + 1.0, z0, mx + 0.05, lv.y + 1.08, z1, metal);
-      b.box(mx - 0.02, lv.y + 0.08, z0, mx + 0.02, lv.y + 1.0, z1, glassCol);
-      for (let z = z0; z <= z1 + 0.01; z += Math.max(0.25, (z1 - z0) / Math.max(1, Math.round((z1 - z0) / 1.2)))) b.box(mx - 0.03, lv.y, z - 0.03, mx + 0.03, lv.y + 1.0, z + 0.03, metal);
+      b.box(mx - 0.05, lv.y + 1.0, z0, mx + 0.05, lv.y + 1.07, z1, handrail);
+      b.box(mx - 0.012, lv.y + 0.1, z0, mx + 0.012, lv.y + 0.98, z1, glassCol);
+      for (let z = z0; z <= z1 + 0.01; z += Math.max(0.25, (z1 - z0) / Math.max(1, Math.round((z1 - z0) / 1.2)))) b.box(mx - 0.025, lv.y, z - 0.025, mx + 0.025, lv.y + 1.0, z + 0.025, metal);
     }
   }
-  // stairs (solid steps) that start on this level
   for (const s of world.stairs.filter((s) => s.level === lv.L)) stairSteps(b, s.x0, s.x1, s.z0, s.z1, s.up, lv.y, H, 20);
   for (const s of M.CLOSED_STAIRS.filter((s) => s.level === lv.L)) {
     stairSteps(b, s.x0, s.x1, s.z0, s.z1, s.up, lv.y, H, 20);
-    // the gate
     const gz = s.up === 's' ? s.z0 - 0.12 : s.z1 + 0.12;
     const bar = col('#3b3f45');
     b.box(s.x0 - 0.1, lv.y + 1.6, gz - 0.04, s.x1 + 0.1, lv.y + 1.7, gz + 0.04, bar);
     for (let x = s.x0; x <= s.x1 + 0.01; x += 0.18) b.box(x - 0.02, lv.y, gz - 0.02, x + 0.02, lv.y + 1.7, gz + 0.02, bar);
   }
-  // lintels and frames over the doors
-  const frame = col('#7b5a3a');
-  const lint = col('#e6dfcf');
+  // lintels and painted wooden frames around the doors
+  const frame = col('#efe9dc');
+  const lint = col('#ece6d8');
   for (const d of world.doors) {
     if (d.L !== lv.L) continue;
     const top = d.w > 2.6 ? 2.7 : 2.25;
+    const t = 0.07;
     if (d.axis === 'x') {
       const x = OX + ci(d.line) * C;
       b.box(x, lv.y + top, d.c - d.w / 2, x + C, lv.y + H, d.c + d.w / 2, lint);
       if (d.w <= 3) {
-        b.box(x - 0.03, lv.y, d.c - d.w / 2, x + C + 0.03, lv.y + top, d.c - d.w / 2 + 0.06, frame);
-        b.box(x - 0.03, lv.y, d.c + d.w / 2 - 0.06, x + C + 0.03, lv.y + top, d.c + d.w / 2, frame);
-        b.box(x - 0.03, lv.y + top - 0.06, d.c - d.w / 2, x + C + 0.03, lv.y + top, d.c + d.w / 2, frame);
+        b.box(x - 0.025, lv.y, d.c - d.w / 2 - t, x + C + 0.025, lv.y + top + t, d.c - d.w / 2, frame);
+        b.box(x - 0.025, lv.y, d.c + d.w / 2, x + C + 0.025, lv.y + top + t, d.c + d.w / 2 + t, frame);
+        b.box(x - 0.025, lv.y + top, d.c - d.w / 2, x + C + 0.025, lv.y + top + t, d.c + d.w / 2, frame);
       }
     } else {
       const z = OZ + ck(d.line) * C;
       b.box(d.c - d.w / 2, lv.y + top, z, d.c + d.w / 2, lv.y + H, z + C, lint);
       if (d.w <= 3) {
-        b.box(d.c - d.w / 2, lv.y, z - 0.03, d.c - d.w / 2 + 0.06, lv.y + top, z + C + 0.03, frame);
-        b.box(d.c + d.w / 2 - 0.06, lv.y, z - 0.03, d.c + d.w / 2, lv.y + top, z + C + 0.03, frame);
-        b.box(d.c - d.w / 2, lv.y + top - 0.06, z - 0.03, d.c + d.w / 2, lv.y + top, z + C + 0.03, frame);
+        b.box(d.c - d.w / 2 - t, lv.y, z - 0.025, d.c - d.w / 2, lv.y + top + t, z + C + 0.025, frame);
+        b.box(d.c + d.w / 2, lv.y, z - 0.025, d.c + d.w / 2 + t, lv.y + top + t, z + C + 0.025, frame);
+        b.box(d.c - d.w / 2, lv.y + top, z - 0.025, d.c + d.w / 2, lv.y + top + t, z + C + 0.025, frame);
       }
     }
   }
-  // entrances
   for (const e of M.ENTRANCES.filter((e) => e.level === lv.L)) {
     const z = e.z + C + 0.02;
     b.box(e.x - e.w / 2 - 0.1, lv.y, z, e.x + e.w / 2 + 0.1, lv.y + 2.6, z + 0.08, col('#2e3a46'));
-    b.box(e.x - e.w / 2, lv.y + 0.001, z + 0.1, e.x + e.w / 2, lv.y + 0.02, z + 1.6, col('#4a4036'));
+    b.box(e.x - e.w / 2, lv.y + 0.001, z + 0.1, e.x + e.w / 2, lv.y + 0.02, z + 1.6, col('#3a332c'));
   }
-  addMesh(lv, b, materials.struct);
+  lv.structBatch = b; // light fixtures and window frames are added later
 }
 
 function stairSteps(b, x0, x1, z0, z1, up, y0, rise, n) {
   const d = (z1 - z0) / n;
-  const step = col('#cfc9bd');
-  const nose = col('#4b4f55');
+  const step = col('#bdb7ab');
+  const nose = col('#3b3f45');
   for (let j = 0; j < n; j++) {
     const top = y0 + ((j + 1) * rise) / n;
     let za;
@@ -622,15 +673,15 @@ function stairSteps(b, x0, x1, z0, z1, up, y0, rise, n) {
       zb = z1 - j * d;
       za = zb - d;
     }
-    b.box(x0, y0, za, x1, top, zb, j % 2 ? step : shade(step, 0.95), true);
+    b.box(x0, y0, za, x1, top, zb, j % 2 ? step : shade(step, 0.96), true);
     const nz = up === 's' ? za : zb - 0.05;
-    b.box(x0, top - 0.005, nz, x1, top + 0.01, nz + 0.05, nose, true);
+    b.box(x0, top - 0.005, nz, x1, top + 0.012, nz + 0.05, nose, true);
   }
 }
 
 function buildFloors(lv) {
   const batches = {};
-  const get = (kind) => (batches[kind] = batches[kind] || new Batch());
+  const get = (kind) => (batches[kind] = batches[kind] || new TileBatch());
   const rects = greedy((i, k) => {
     const c = idx(i, k);
     if (!lv.floor[c] || lv.wall[c] === WALL) return 0;
@@ -645,35 +696,43 @@ function buildFloors(lv) {
     }
     get(kind).hquad(OX + r.i0 * C, OZ + r.k0 * C, OX + (r.i1 + 1) * C, OZ + (r.k1 + 1) * C, lv.y, true, col(color), UV_SCALE[kind]);
   }
-  for (const kind in batches) addMesh(lv, batches[kind], materials[kind], 0);
+  for (const kind in batches) batches[kind].build(lv, lv.mats[kind], 0);
   if (gymRoom) {
+    // the gym court texture is stretched over the whole room, cut into tiles
     const [x0, z0, x1, z1] = gymRoom.rects[0];
-    const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
-    geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshLambertMaterial({ map: T.gymTexture(x1 - x0, z1 - z0) });
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set((x0 + x1) / 2, lv.y + 0.002, (z0 + z1) / 2);
-    m.updateMatrix();
-    m.matrixAutoUpdate = false;
-    lv.group.add(m);
+    const gx0 = x0 + C;
+    const gz0 = z0 + C;
+    const tb = new TileBatch();
+    const white = [1, 1, 1];
+    for (const [a, bb] of splitRange(gx0, x1, OX))
+      for (const [c, d] of splitRange(gz0, z1, OZ)) {
+        const u = (x) => (x - gx0) / (x1 - gx0);
+        const v = (z) => 1 - (z - gz0) / (z1 - gz0);
+        tb.at((a + bb) / 2, (c + d) / 2).quad([a, lv.y + 0.002, d], [bb, lv.y + 0.002, d], [bb, lv.y + 0.002, c], [a, lv.y + 0.002, c], [0, 1, 0], white, [[u(a), v(d)], [u(bb), v(d)], [u(bb), v(c)], [u(a), v(c)]]);
+      }
+    const mat = new THREE.MeshStandardMaterial({ map: T.gymTexture(x1 - gx0, z1 - gz0), normalMap: surfaces.wood.normal, roughness: 0.3, envMapIntensity: 0.22, lightMap: lv.floorLightTex, lightMapIntensity: LIGHTMAP_INTENSITY });
+    tb.build(lv, mat, 0);
   }
 }
 
 function buildCeiling(lv) {
   const above = world.levels[lv.L + 1];
-  const b = new Batch();
-  const lights = new Batch();
+  const b = new TileBatch();
+  const lamps = lv.glassBatch;
+  const sb = lv.structBatch;
   const rects = greedy((i, k) => {
     const c = idx(i, k);
     if (!lv.floor[c] && !lv.wall[c] && !lv.hole[c]) return 0;
     if (above && above.hole[c]) return 0;
     return 1;
   });
-  const cc = col('#f4f3ee');
+  const cc = col('#f2f1ec');
   for (const r of rects) b.hquad(OX + r.i0 * C, OZ + r.k0 * C, OX + (r.i1 + 1) * C, OZ + (r.k1 + 1) * C, lv.y + H, false, cc, 1.2);
-  addMesh(lv, b, materials.ceiling);
-  // light panels
-  const white = [1, 1, 1];
+  b.build(lv, lv.mats.ceiling);
+  // light fittings in a regular grid wherever there is ceiling
+  const housing = col('#d9d9d4');
+  const white = [2.3, 2.25, 2.1];
+  const lampUV = [[0.001, 0.006], [0.999, 0.006], [0.999, 0.02], [0.001, 0.02]];
   for (let z = 1.75; z < 54; z += 3.5)
     for (let x = 1.75; x < 61; x += 3.5) {
       let ok = true;
@@ -687,19 +746,22 @@ function buildCeiling(lv) {
         const c = idx(i, k);
         if ((!lv.floor[c] && !lv.hole[c]) || lv.wall[c] || (above && above.hole[c])) ok = false;
       }
-      if (ok) lights.hquad(x - 0.6, z - 0.2, x + 0.6, z + 0.2, lv.y + H - 0.02, false, white);
+      if (!ok) continue;
+      sb.box(x - 0.66, lv.y + H - 0.06, z - 0.26, x + 0.66, lv.y + H, z + 0.26, housing, false);
+      const y = lv.y + H - 0.065;
+      lamps.quad([x - 0.6, y, z - 0.2], [x + 0.6, y, z - 0.2], [x + 0.6, y, z + 0.2], [x - 0.6, y, z + 0.2], [0, -1, 0], white, lampUV);
+      lv.lamps.push({ x, z });
     }
-  addMesh(lv, lights, materials.light);
 }
 
 function buildWindows(lv) {
-  const glass = new Batch();
-  const frames = new Batch();
-  const frameC = col('#f7f7f2');
-  const sky0 = col('#bfe3ff');
-  const sky1 = col('#e9f6ff');
-  const y0 = lv.y + 1.0;
-  const y1 = lv.y + 2.35;
+  const glass = lv.glassBatch;
+  const glassCol = [1.15, 1.15, 1.15];
+  const sb = lv.structBatch;
+  const frameC = col('#f5f4ef');
+  const sill = col('#d8d2c6');
+  const y0 = lv.y + 0.95;
+  const y1 = lv.y + 2.4;
   const place = (dir, line, a0, a1) => {
     const len = a1 - a0;
     if (len < 1.8) return;
@@ -708,19 +770,49 @@ function buildWindows(lv) {
     for (let j = 0; j < n; j++) {
       const m = a0 + step * (j + 0.5);
       if (dir <= 1 && M.ENTRANCES.some((e) => e.level === lv.L && Math.abs(line - e.z) < 1 && Math.abs(m - e.x) < e.w / 2 + 1.2)) continue;
-      const w = Math.min(1.5, step - 0.6);
-      const off = dir === 0 || dir === 2 ? -0.012 : 0.012;
-      const q = (gb, h0, h1, c, inset) => {
-        if (dir <= 1) gb.vquadZ(m - w / 2 - inset, m + w / 2 + inset, line + off * (inset ? 0.5 : 1), h0, h1, dir === 0 ? -1 : 1, c);
-        else gb.vquadX(m - w / 2 - inset, m + w / 2 + inset, line + off * (inset ? 0.5 : 1), h0, h1, dir === 2 ? -1 : 1, c);
-      };
-      q(frames, y0 - 0.08, y1 + 0.08, frameC, 0.08);
-      // gradient sky: two quads
-      q(glass, y0, (y0 + y1) / 2, sky1, 0);
-      q(glass, (y0 + y1) / 2, y1, sky0, 0);
+      const w = Math.min(1.6, step - 0.6);
+      const nrm = dir === 0 ? -1 : dir === 1 ? 1 : dir === 2 ? -1 : 1;
+      const off = nrm * 0.01;
+      // the view outside: a panorama that continues from window to window
+      const u0 = (m - w / 2) / 40 + lv.L * 0.21 + dir * 0.13;
+      const u1 = (m + w / 2) / 40 + lv.L * 0.21 + dir * 0.13;
+      const v0 = 0.25 + lv.L * 0.08;
+      const v1 = 0.72 + lv.L * 0.08;
+      if (dir <= 1) {
+        const z = line + off;
+        const a = nrm < 0 ? [m + w / 2, m - w / 2] : [m - w / 2, m + w / 2];
+        glass.quad([a[0], y0, z], [a[1], y0, z], [a[1], y1, z], [a[0], y1, z], [0, 0, nrm], glassCol, nrm < 0 ? [[u1, v0], [u0, v0], [u0, v1], [u1, v1]] : [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+        const t = 0.06;
+        const z2 = line + nrm * 0.06;
+        const zz = [Math.min(line, z2), Math.max(line, z2)];
+        sb.box(m - w / 2 - t, y0 - t, zz[0], m + w / 2 + t, y0, zz[1], frameC);
+        sb.box(m - w / 2 - t, y1, zz[0], m + w / 2 + t, y1 + t, zz[1], frameC);
+        sb.box(m - w / 2 - t, y0, zz[0], m - w / 2, y1, zz[1], frameC);
+        sb.box(m + w / 2, y0, zz[0], m + w / 2 + t, y1, zz[1], frameC);
+        sb.box(m - 0.025, y0, zz[0], m + 0.025, y1, zz[1], frameC);
+        sb.box(m - w / 2, y0 + (y1 - y0) * 0.62, zz[0], m + w / 2, y0 + (y1 - y0) * 0.62 + 0.04, zz[1], frameC);
+        const zs = [Math.min(line, line + nrm * 0.2), Math.max(line, line + nrm * 0.2)];
+        sb.box(m - w / 2 - 0.12, y0 - 0.09, zs[0], m + w / 2 + 0.12, y0 - 0.05, zs[1], sill);
+        lv.windowLights.push({ x: m, z: line + nrm * 0.35, nx: 0, nz: nrm });
+      } else {
+        const x = line + off;
+        const a = nrm < 0 ? [m - w / 2, m + w / 2] : [m + w / 2, m - w / 2];
+        glass.quad([x, y0, a[0]], [x, y0, a[1]], [x, y1, a[1]], [x, y1, a[0]], [nrm, 0, 0], glassCol, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+        const t = 0.06;
+        const x2 = line + nrm * 0.06;
+        const xx = [Math.min(line, x2), Math.max(line, x2)];
+        sb.box(xx[0], y0 - t, m - w / 2 - t, xx[1], y0, m + w / 2 + t, frameC);
+        sb.box(xx[0], y1, m - w / 2 - t, xx[1], y1 + t, m + w / 2 + t, frameC);
+        sb.box(xx[0], y0, m - w / 2 - t, xx[1], y1, m - w / 2, frameC);
+        sb.box(xx[0], y0, m + w / 2, xx[1], y1, m + w / 2 + t, frameC);
+        sb.box(xx[0], y0, m - 0.025, xx[1], y1, m + 0.025, frameC);
+        sb.box(xx[0], y0 + (y1 - y0) * 0.62, m - w / 2, xx[1], y0 + (y1 - y0) * 0.62 + 0.04, m + w / 2, frameC);
+        const xs = [Math.min(line, line + nrm * 0.2), Math.max(line, line + nrm * 0.2)];
+        sb.box(xs[0], y0 - 0.09, m - w / 2 - 0.12, xs[1], y0 - 0.05, m + w / 2 + 0.12, sill);
+        lv.windowLights.push({ x: line + nrm * 0.35, z: m, nx: nrm, nz: 0 });
+      }
     }
   };
-  // outer walls facing in
   for (let k = 0; k < NZ; k++) {
     for (const [dir, nk, zl] of [[0, k - 1, OZ + k * C], [1, k + 1, OZ + (k + 1) * C]]) {
       let run = null;
@@ -749,22 +841,27 @@ function buildWindows(lv) {
         }
       }
     }
-  // entrances: big glass doors
+  // entrances: big glass doors looking out at the schoolyard
   for (const e of M.ENTRANCES.filter((e) => e.level === lv.L)) {
     const z = e.z + C + 0.11;
-    glass.vquadZ(e.x - e.w / 2, e.x + e.w / 2, z, lv.y, lv.y + 2.5, 1, sky1);
-    frames.vquadZ(e.x - 0.04, e.x + 0.04, z + 0.01, lv.y, lv.y + 2.5, 1, col('#2e3a46'));
+    const u0 = e.x / 30;
+    const u1 = (e.x + e.w) / 30;
+    glass.quad([e.x - e.w / 2, lv.y, z], [e.x + e.w / 2, lv.y, z], [e.x + e.w / 2, lv.y + 2.5, z], [e.x - e.w / 2, lv.y + 2.5, z], [0, 0, 1], glassCol, [[u0, 0.05], [u1, 0.05], [u1, 0.6], [u0, 0.6]]);
+    sb.box(e.x - 0.04, lv.y, z + 0.005, e.x + 0.04, lv.y + 2.5, z + 0.03, col('#2e3a46'));
+    lv.windowLights.push({ x: e.x, z: z + 0.5, nx: 0, nz: 1, big: true });
   }
-  addMesh(lv, glass, materials.glass);
-  addMesh(lv, frames, materials.struct);
 }
 
 // door leaves: one instanced mesh per level
 function buildDoors(lv) {
   const leafShape = new Shape();
-  leafShape.box(1, 2.12, 0.05, '#b98a58', 0.5, 0, 0);
-  leafShape.box(0.2, 0.7, 0.06, '#d9ecf5', 0.72, 1.25, 0);
-  leafShape.box(0.12, 0.04, 0.12, '#c9c9c9', 0.88, 1.0, 0);
+  leafShape.box(1, 2.12, 0.045, '#c4935d', 0.5, 0, 0);
+  leafShape.box(0.92, 0.03, 0.05, '#b5844f', 0.5, 2.04, 0);
+  leafShape.box(0.2, 0.72, 0.055, '#cfe6f2', 0.72, 1.22, 0);
+  leafShape.box(0.24, 0.04, 0.06, '#e8e2d6', 0.72, 1.18, 0);
+  leafShape.box(0.24, 0.04, 0.06, '#e8e2d6', 0.72, 1.94, 0);
+  leafShape.box(0.13, 0.03, 0.13, '#c9cdd1', 0.87, 1.0, 0);
+  leafShape.box(0.92, 0.18, 0.05, '#a9a9a2', 0.5, 0.02, 0);
   const geo = leafShape.geometry();
   const leaves = [];
   for (const d of world.doors) {
@@ -774,7 +871,7 @@ function buildDoors(lv) {
     let hinge;
     let theta0;
     let delta;
-    const s = d.side; // +1: room on the + side of the line
+    const s = d.side;
     if (d.axis === 'z') {
       const z = OZ + ck(d.line) * C + C / 2;
       hinge = [d.c - d.w / 2 + 0.04, z];
@@ -793,7 +890,7 @@ function buildDoors(lv) {
     }
   }
   if (!leaves.length) return;
-  const mesh = new THREE.InstancedMesh(geo, materials.door, leaves.length);
+  const mesh = new THREE.InstancedMesh(geo, shared.door, leaves.length);
   mesh.frustumCulled = false;
   lv.group.add(mesh);
   lv.doorMesh = mesh;
@@ -827,7 +924,7 @@ function updateDoorLeaves(lv, all) {
   if (dirty) lv.doorMesh.instanceMatrix.needsUpdate = true;
 }
 
-// Called every frame with everyone who can open doors. Returns doors that started opening/closing.
+// Called every frame with everyone who can open doors.
 export function updateDoors(dt, actors, onSound) {
   for (const d of world.doors) {
     if (!d.leaves.length) continue;
@@ -853,7 +950,7 @@ export function updateDoors(dt, actors, onSound) {
 }
 
 function buildSigns(lv, atlas) {
-  const b = new Batch();
+  const b = new TileBatch();
   const put = (x, y, z, w, h, dir, uv) => {
     const u = [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]];
     if (dir === 'n') b.quad([x + w / 2, y, z], [x - w / 2, y, z], [x - w / 2, y + h, z], [x + w / 2, y + h, z], [0, 0, -1], [1, 1, 1], u);
@@ -866,7 +963,7 @@ function buildSigns(lv, atlas) {
     const room = d.room;
     const sub = room.type === 'stairs' ? M.LEVEL_NAMES[lv.L] : null;
     const uv = atlas.add(room.name, SIGN_COLORS[room.type] || '#1f3b5c', '#fff', sub);
-    const out = -d.side; // the sign hangs on the side that is not the room
+    const out = -d.side;
     const along = d.c + d.w / 2 + 0.45;
     const y = lv.y + 1.75;
     if (d.axis === 'z') {
@@ -888,24 +985,28 @@ function buildSigns(lv, atlas) {
     const gz = s.up === 's' ? s.z0 - 0.2 : s.z1 + 0.2;
     put((s.x0 + s.x1) / 2, lv.y + 1.85, gz, 1.6, 0.4, s.up === 's' ? 'n' : 's', uv);
   }
-  if (!b.empty) {
-    const mat = new THREE.MeshBasicMaterial({ map: atlas.texture, transparent: false });
-    addMesh(lv, b, mat);
-  }
+  shared.sign.map = atlas.texture;
+  b.build(lv, shared.sign, undefined, false);
 }
 
 // --------------------------------------------------------------------------------------- build
 export function buildWorld(scene) {
-  makeMaterials();
+  makeSharedTextures();
   buildGrids();
   buildCollision();
   const atlas = new T.SignAtlas();
   world.signAtlas = atlas;
   for (const lv of world.levels) {
+    makeTiles(lv);
+    levelMaterials(lv);
+    lv.glassBatch = new TileBatch();
     buildWalls(lv);
     buildFloors(lv);
     buildCeiling(lv);
     buildWindows(lv);
+    lv.glassBatch.build(lv, shared.glass, undefined, false);
+    lv.glassBatch = null;
+    // the wall batch stays open: the furniture is added to it (finishStructure)
     buildDoors(lv);
     buildSigns(lv, atlas);
     scene.add(lv.group);
@@ -913,6 +1014,314 @@ export function buildWorld(scene) {
   return world;
 }
 
-export function setVisibleLevels(L) {
-  for (const lv of world.levels) lv.group.visible = Math.abs(lv.L - L) <= 1;
+// Walls, frames and furniture share one mesh per tile.
+export function finishStructure() {
+  for (const lv of world.levels) {
+    lv.structBatch.build(lv, lv.mats.struct);
+    lv.structBatch = null;
+  }
 }
+
+// ------------------------------------------------------------------------------ baked lighting
+// Light from the ceiling lamps and the windows is worked out once when the game loads,
+// including which walls block it, and soft shadows in corners and under furniture.
+const LAMP_COLOR = [1.0, 0.97, 0.9];
+const WIN_COLOR = [0.78, 0.9, 1.08];
+const AMBIENT = [0.2, 0.195, 0.19];
+export function bakeLighting() {
+  const CW = NX / 2;
+  const CH = NZ / 2;
+  for (const lv of world.levels) {
+    const L = lv.L;
+    // 1. direct light on a 0.5 m grid
+    const E = new Float32Array(CW * CH * 3);
+    for (let b = 0; b < CH; b++)
+      for (let a = 0; a < CW; a++) {
+        const x = OX + (a + 0.5) * 0.5;
+        const z = OZ + (b + 0.5) * 0.5;
+        const c = idx(a * 2, b * 2);
+        if (!lv.floor[c] && !lv.hole[c]) continue;
+        let r = AMBIENT[0];
+        let g = AMBIENT[1];
+        let bl = AMBIENT[2];
+        for (const l of lv.lamps) {
+          const dx = l.x - x;
+          const dz = l.z - z;
+          const r2 = dx * dx + dz * dz;
+          if (r2 > 81) continue;
+          const d = Math.sqrt(r2 + 12.25);
+          const e = (2.3 * 3.5) / (d * d * d);
+          if (e < 0.01 || !losClear(L, x, z, l.x, l.z)) continue;
+          r += e * LAMP_COLOR[0];
+          g += e * LAMP_COLOR[1];
+          bl += e * LAMP_COLOR[2];
+        }
+        for (const w of lv.windowLights) {
+          const dx = x - w.x;
+          const dz = z - w.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 8) continue;
+          const dot = d < 0.01 ? 1 : (dx * w.nx + dz * w.nz) / d;
+          if (dot <= 0) continue;
+          const e = ((w.big ? 0.6 : 0.36) * (0.3 + 0.7 * dot)) / (1 + (d / 2.6) * (d / 2.6));
+          if (e < 0.01 || !losClear(L, x, z, w.x, w.z)) continue;
+          r += e * WIN_COLOR[0];
+          g += e * WIN_COLOR[1];
+          bl += e * WIN_COLOR[2];
+        }
+        const o = (b * CW + a) * 3;
+        E[o] = r;
+        E[o + 1] = g;
+        E[o + 2] = bl;
+      }
+    // 2. soft shadows on the fine grid
+    const blockedWall = (i, k) => !inside(i, k) || lv.wall[idx(i, k)] === WALL || (!lv.floor[idx(i, k)] && !lv.hole[idx(i, k)]);
+    const blockedAll = (i, k) => blockedWall(i, k) || lv.occ[idx(i, k)] > 0;
+    const ao = (i, k, fn, R, strength) => {
+      let w = 0;
+      let o = 0;
+      for (let dk = -R; dk <= R; dk++)
+        for (let di = -R; di <= R; di++) {
+          if (!di && !dk) continue;
+          const d = Math.hypot(di, dk);
+          if (d > R + 0.5) continue;
+          const wt = 1 / d;
+          w += wt;
+          if (fn(i + di, k + dk)) o += wt;
+        }
+      return 1 - strength * (o / w);
+    };
+    const light = lv.lightTex.image.data;
+    const floorLight = lv.floorLightTex.image.data;
+    const val = new Float32Array(NX * NZ * 3);
+    const valF = new Float32Array(NX * NZ * 3);
+    const known = new Uint8Array(NX * NZ);
+    for (let k = 0; k < NZ; k++)
+      for (let i = 0; i < NX; i++) {
+        const c = idx(i, k);
+        if ((!lv.floor[c] && !lv.hole[c]) || lv.wall[c] === WALL) continue;
+        // bilinear sample of the coarse grid
+        const fx = Math.max(0, Math.min(CW - 1.001, (i + 0.5) / 2 - 0.5));
+        const fz = Math.max(0, Math.min(CH - 1.001, (k + 0.5) / 2 - 0.5));
+        const a0 = Math.floor(fx);
+        const b0 = Math.floor(fz);
+        const tx = fx - a0;
+        const tz = fz - b0;
+        const aoW = ao(i, k, blockedWall, 4, 0.55);
+        const aoA = Math.min(aoW, ao(i, k, blockedAll, 3, 0.6)) * (lv.occ[c] > 0 ? 0.55 : 1);
+        for (let ch = 0; ch < 3; ch++) {
+          const e00 = E[(b0 * CW + a0) * 3 + ch];
+          const e10 = E[(b0 * CW + a0 + 1) * 3 + ch];
+          const e01 = E[((b0 + 1) * CW + a0) * 3 + ch];
+          const e11 = E[((b0 + 1) * CW + a0 + 1) * 3 + ch];
+          // coarse cells outside the building are 0: use the others
+          const vals = [e00, e10, e01, e11];
+          const ws = [(1 - tx) * (1 - tz), tx * (1 - tz), (1 - tx) * tz, tx * tz];
+          let sum = 0;
+          let wsum = 0;
+          for (let q = 0; q < 4; q++)
+            if (vals[q] > 0) {
+              sum += vals[q] * ws[q];
+              wsum += ws[q];
+            }
+          const e = wsum > 0 ? sum / wsum : AMBIENT[ch];
+          val[c * 3 + ch] = e * aoW;
+          valF[c * 3 + ch] = e * aoA;
+        }
+        known[c] = 1;
+      }
+    // 3. walls and outside take the light of the nearest floor (so walls get the room's light)
+    for (let pass = 0; pass < 3; pass++) {
+      const add = [];
+      for (let k = 0; k < NZ; k++)
+        for (let i = 0; i < NX; i++) {
+          const c = idx(i, k);
+          if (known[c]) continue;
+          let n = 0;
+          const s = [0, 0, 0];
+          for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            if (!inside(i + di, k + dk)) continue;
+            const q = idx(i + di, k + dk);
+            if (!known[q]) continue;
+            n++;
+            for (let ch = 0; ch < 3; ch++) s[ch] += val[q * 3 + ch];
+          }
+          if (n) add.push([c, s.map((v) => v / n)]);
+        }
+      for (const [c, v] of add) {
+        known[c] = 1;
+        for (let ch = 0; ch < 3; ch++) {
+          val[c * 3 + ch] = v[ch];
+          valF[c * 3 + ch] = v[ch];
+        }
+      }
+    }
+    // 4. blur the floor shadows a little and store (1.0 light = 128)
+    for (let k = 0; k < NZ; k++)
+      for (let i = 0; i < NX; i++) {
+        const c = idx(i, k);
+        for (let ch = 0; ch < 3; ch++) {
+          let sum = 0;
+          let n = 0;
+          for (let dk = -1; dk <= 1; dk++)
+            for (let di = -1; di <= 1; di++) {
+              if (!inside(i + di, k + dk)) continue;
+              const q = idx(i + di, k + dk);
+              if (!known[q]) continue;
+              sum += valF[q * 3 + ch];
+              n++;
+            }
+          const f = n ? sum / n : val[c * 3 + ch];
+          floorLight[c * 4 + ch] = Math.min(255, Math.round((f / 2) * 255));
+          light[c * 4 + ch] = Math.min(255, Math.round((val[c * 3 + ch] / 2) * 255));
+        }
+      }
+    lv.lightTex.needsUpdate = true;
+    lv.floorLightTex.needsUpdate = true;
+  }
+}
+
+// Brightness of the baked light at a spot (for characters standing there).
+export function lightAt(L, x, z) {
+  const lv = world.levels[L];
+  const i = cellI(x);
+  const k = cellK(z);
+  if (!lv || !inside(i, k)) return 1;
+  const d = lv.lightTex.image.data;
+  const c = idx(i, k) * 4;
+  return ((d[c] + d[c + 1] + d[c + 2]) / 3 / 255) * 2;
+}
+
+// --------------------------------------------------------------------------------- visibility
+// Only the tiles you can actually see from the camera (or from the player) are drawn: a
+// "field of view" is worked out on the wall grid. Other floors are only drawn near stairs.
+const OCT = [
+  [1, 0, 0, -1, -1, 0, 0, 1],
+  [0, 1, -1, 0, 0, -1, 1, 0],
+  [0, 1, 1, 0, 0, -1, -1, 0],
+  [1, 0, 0, 1, -1, 0, 0, -1],
+];
+const MARGIN = 6; // cells: also show the neighbour tile when we see close to its edge
+function markCell(lv, i, k) {
+  const tx = Math.floor(i / TILE_CELLS);
+  const tz = Math.floor(k / TILE_CELLS);
+  if (tx < 0 || tz < 0 || tx >= TX || tz >= TZ) return;
+  const vis = lv.tileVis;
+  vis[tz * TX + tx] = 1;
+  const li = i - tx * TILE_CELLS;
+  const lk = k - tz * TILE_CELLS;
+  const left = li < MARGIN && tx > 0;
+  const right = li >= TILE_CELLS - MARGIN && tx < TX - 1;
+  const up = lk < MARGIN && tz > 0;
+  const down = lk >= TILE_CELLS - MARGIN && tz < TZ - 1;
+  if (left) vis[tz * TX + tx - 1] = 1;
+  if (right) vis[tz * TX + tx + 1] = 1;
+  if (up) vis[(tz - 1) * TX + tx] = 1;
+  if (down) vis[(tz + 1) * TX + tx] = 1;
+  if (left && up) vis[(tz - 1) * TX + tx - 1] = 1;
+  if (right && up) vis[(tz - 1) * TX + tx + 1] = 1;
+  if (left && down) vis[(tz + 1) * TX + tx - 1] = 1;
+  if (right && down) vis[(tz + 1) * TX + tx + 1] = 1;
+}
+function opaque(lv, i, k) {
+  if (!inside(i, k)) return true;
+  const c = idx(i, k);
+  return lv.wall[c] === WALL || (!lv.floor[c] && !lv.hole[c]);
+}
+function castLight(lv, cx, cy, row, start, end, radius, xx, xy, yx, yy) {
+  if (start < end) return;
+  const r2 = radius * radius;
+  let newStart = 0;
+  for (let j = row; j <= radius; j++) {
+    let dx = -j - 1;
+    const dy = -j;
+    let blocked = false;
+    while (dx <= 0) {
+      dx++;
+      const X = cx + dx * xx + dy * xy;
+      const Y = cy + dx * yx + dy * yy;
+      const lSlope = (dx - 0.5) / (dy + 0.5);
+      const rSlope = (dx + 0.5) / (dy - 0.5);
+      if (start < rSlope) continue;
+      if (end > lSlope) break;
+      if (dx * dx + dy * dy < r2) markCell(lv, X, Y);
+      if (blocked) {
+        if (opaque(lv, X, Y)) {
+          newStart = rSlope;
+          continue;
+        }
+        blocked = false;
+        start = newStart;
+      } else if (opaque(lv, X, Y) && j < radius) {
+        blocked = true;
+        castLight(lv, cx, cy, j + 1, start, lSlope, radius, xx, xy, yx, yy);
+        newStart = rSlope;
+      }
+    }
+    if (blocked) break;
+  }
+}
+function fov(lv, x, z, radiusM) {
+  const i = cellI(x);
+  const k = cellK(z);
+  if (!inside(i, k) || opaque(lv, i, k)) return false;
+  markCell(lv, i, k);
+  const R = Math.round(radiusM / C);
+  for (let o = 0; o < 8; o++) castLight(lv, i, k, 1, 1.0, 0.0, R, OCT[0][o], OCT[1][o], OCT[2][o], OCT[3][o]);
+  return true;
+}
+function markAround(lv, x, z) {
+  const t = tileOf(x, z);
+  const tx = t % TX;
+  const tz = Math.floor(t / TX);
+  for (let b = tz - 1; b <= tz + 1; b++) for (let a = tx - 1; a <= tx + 1; a++) if (a >= 0 && b >= 0 && a < TX && b < TZ) lv.tileVis[b * TX + a] = 1;
+}
+
+// eyes: [{x, z}] (camera and player). Returns the list of levels that are drawn.
+export function updateVisibility(L, eyes, player) {
+  for (const lv of world.levels) lv.tileVis.fill(0);
+  const lv = world.levels[L];
+  let any = false;
+  for (const e of eyes) if (fov(lv, e.x, e.z, 42)) any = true;
+  markAround(lv, player.x, player.z);
+  if (!any) lv.tileVis.fill(1); // camera somewhere odd: draw the whole floor rather than nothing
+  // stairwells: look up / down to the next floor
+  for (const s of world.stairs) {
+    if (L !== s.level && L !== s.level + 1) continue;
+    const near = player.x > s.x0 - 3.5 && player.x < s.x1 + 3.5 && player.z > s.z0 - 3.5 && player.z < s.z1 + 3.5;
+    if (!near) continue;
+    const other = world.levels[L === s.level ? s.level + 1 : s.level];
+    const cx = (s.x0 + s.x1) / 2;
+    const cz = (s.z0 + s.z1) / 2;
+    fov(other, cx, cz, 18);
+    for (const e of eyes) fov(other, e.x, e.z, 18);
+    markAround(other, cx, cz);
+  }
+  const drawn = [];
+  for (const l of world.levels) {
+    let n = 0;
+    for (let t = 0; t < TX * TZ; t++) {
+      const v = l.tileVis[t] === 1;
+      l.tiles[t].group.visible = v;
+      if (v) n++;
+    }
+    l.group.visible = n > 0;
+    if (n) drawn.push(l.L);
+  }
+  return drawn;
+}
+
+export function tileVisible(L, x, z) {
+  const lv = world.levels[L];
+  return !!lv && lv.group.visible && lv.tileVis[tileOf(x, z)] === 1;
+}
+
+export function showEverything(on) {
+  for (const lv of world.levels) {
+    lv.group.visible = on;
+    for (const t of lv.tiles) t.group.visible = on;
+    if (on) lv.tileVis.fill(1);
+  }
+}
+
+void TILE;

@@ -12,6 +12,7 @@ import * as ui from './ui.js';
 import { sfx, setChase, speak, audioState } from './audio.js';
 import { scareBurst, dustBurst, floatText, clearFx } from './fx.js';
 import { submitScore, topScores, savedName } from './leaderboard.js';
+import * as fun from './fun.js';
 
 // ------------------------------------------------------------------ the numbers from the rules
 export const START_COINS = 2000;
@@ -101,6 +102,15 @@ export function spend(amount, reason) {
   return true;
 }
 
+export function addCoins(n) {
+  game.coins += n;
+}
+export function addScore(n) {
+  game.score += n;
+}
+// set by main.js: world position -> screen position (for flying stars)
+export const view = { project: null };
+
 export function addStars(tenths) {
   if (game.state !== 'playing' && game.state !== 'caught') return;
   const before = game.tenths;
@@ -157,6 +167,8 @@ export function newGame() {
   updateActivation(false);
   resetInput();
   clearFx();
+  ui.resetMissionsView();
+  fun.startRun();
   ui.clearToasts();
   ui.resetHUD();
   ui.showCaught(false);
@@ -181,9 +193,11 @@ export function win() {
   endGame();
   sfx.win();
   game.lastResult = { score: game.score, coins: game.coins, tenths: game.tenths, time: game.time };
+  const extra = fun.onWin(snapshot());
   setTimeout(() => {
     ui.showHUD(false);
     ui.showWin(snapshot(), savedName());
+    ui.setEndExtra('win', Object.assign(extra, { achievements: fun.run.newAchievements, missions: fun.run.missionsDone, crayons: fun.run.crayons }));
     topScores(8).then((d) => ui.renderBoard('win-board', d));
   }, 900);
 }
@@ -194,9 +208,11 @@ export function lose(reason) {
   game.reason = reason;
   endGame();
   sfx.lose();
+  const extra = fun.onLose(snapshot());
   setTimeout(() => {
     ui.showHUD(false);
     ui.showLose(snapshot(), reason);
+    ui.setEndExtra('lose', Object.assign(extra, { achievements: fun.run.newAchievements, missions: fun.run.missionsDone, crayons: fun.run.crayons }));
   }, 700);
 }
 
@@ -270,6 +286,7 @@ export function knock(o) {
   sfx.coinLoss();
   if (!ok) return;
   ui.toast(`💥 Du välte ${o.knock.label}! <span class="minus">−500 🪙</span> <span class="minus">−500 poäng</span> <span class="plus">+${starStr(Math.round(o.knock.stars * 10))} ★</span>`, 'bad');
+  fun.onKnock(o);
   alertAll(player);
   addStars(Math.round(o.knock.stars * 10));
 }
@@ -335,8 +352,17 @@ function doScare(c) {
   sfx.boo();
   setTimeout(() => sfx.scream(s.def.voice, 1), 120);
   scareBurst(s.x, s.y + s.ch.H + 0.2, s.z);
-  ui.toast(`👻 <b>${SCARE[c.kind].name}</b> ${s.def.name}${jump ? ' (hopp-bonus!)' : ''} <span class="plus">+${starStr(tenths)} ★</span>`, 'good');
+  const pts = fun.onScare(s, c.kind, jump, tenths);
+  ui.toast(`👻 <b>${SCARE[c.kind].name}</b> ${s.def.name}${jump ? ' (hopp-bonus!)' : ''} <span class="plus">+${starStr(tenths)} ★ +${pts} poäng</span>`, 'good');
+  if (fun.run.combo >= 2) sfx.combo(fun.run.combo);
+  flyFrom(s, tenths);
   addStars(tenths);
+}
+
+function flyFrom(s, tenths) {
+  if (!view.project) return;
+  const q = view.project(s.x, s.y + s.ch.H, s.z);
+  if (q) ui.flyStars(q.x, q.y, Math.max(1, Math.round(tenths / 2)));
 }
 
 function onPrank(s, st) {
@@ -352,7 +378,9 @@ function onPrank(s, st) {
   else sfx.spit(vol);
   setTimeout(() => sfx.scream(s.def.voice, vol * 0.8), 300);
   scareBurst(s.x, s.y + s.ch.H, s.z);
-  ui.toast(`😂 <b>${SCARE[kind].name}</b> ${s.def.name} gick på det! <span class="plus">+${starStr(tenths)} ★</span>`, 'good', 3200);
+  const pts = fun.onPrank(s, kind, tenths);
+  ui.toast(`😂 <b>${SCARE[kind].name}</b> ${s.def.name} gick på det! <span class="plus">+${starStr(tenths)} ★ +${pts} poäng</span>`, 'good', 3200);
+  flyFrom(s, tenths);
   addStars(tenths);
 }
 
@@ -429,6 +457,7 @@ function hide(h) {
   sfx.hide();
   ui.showHidden(h.name);
   ui.setVignette('hidden-view');
+  fun.onHide(h);
 }
 function unhide(quiet) {
   const h = player.hidden;
@@ -493,6 +522,7 @@ function onCatch(s, pulledOut) {
   game.caughtT = 0;
   game.catcher = s;
   game.caught++;
+  fun.onCaught();
   if (player.hidden) unhide(true);
   player.frozen = true;
   player.vx = player.vz = 0;
@@ -601,6 +631,8 @@ export function update(dt, realDt, scene) {
       stepTimer.set(s, 0);
     } else stepTimer.set(s, t);
   }
+  fun.updateFun(dt, true);
+  if (game.state !== 'playing') return;
   ui.setPrompt(promptText());
 }
 
@@ -669,5 +701,5 @@ export function staffForMap() {
 }
 
 // For automated tests and debugging in the browser console.
-export const debug = { knock, addStars, spend, onCatch, scareCandidate, doScare, hide, unhide, nearHide, nearPrank, armPrank: (st) => armPrank(st, sceneRef), onPrank, world, DEFS, say, shouldBeActive };
+export const debug = { fun, knock, addStars, spend, onCatch, scareCandidate, doScare, hide, unhide, nearHide, nearPrank, armPrank: (st) => armPrank(st, sceneRef), onPrank, world, DEFS, say, shouldBeActive };
 void THREE;

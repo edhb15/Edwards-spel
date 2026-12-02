@@ -27,6 +27,16 @@ export function initPlayer(scene) {
   resetPlayer();
 }
 
+// New clothes: build the character again with the outfit's colours.
+export function setPlayerLook(scene, outfitLook) {
+  const vis = player.ch ? player.ch.root.visible : true;
+  if (player.ch) scene.remove(player.ch.root);
+  player.ch = makeCharacter(Object.assign({}, PLAYER_LOOK, outfitLook || {}));
+  player.ch.root.visible = vis;
+  scene.add(player.ch.root);
+  return player.ch.root;
+}
+
 export function resetPlayer() {
   player.x = PLAYER_START.x;
   player.z = PLAYER_START.z;

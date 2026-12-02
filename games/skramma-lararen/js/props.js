@@ -2,8 +2,9 @@
 // the places you can hide and the "stations" where staff do things (and where pranks can be set up).
 import * as THREE from '../lib/three.min.js';
 import { CATALOG, geometryOf } from './catalog.js';
-import { Batch, rng, appendGeometry, Shape } from './geo.js';
-import { world, cellI, cellK, idx, inside, addBox, WALL, losClear } from './world.js';
+import { rng, appendGeometry, Shape } from './geo.js';
+import { tileOf, lightUV } from './tiles.js';
+import { world, cellI, cellK, idx, inside, addBox, WALL, losClear, finishStructure } from './world.js';
 import { CELL as C, OX, OZ, NX, NZ } from './map.js';
 import { whiteboardTexture } from './textures.js';
 import { isReachable, reachableNear } from './nav.js';
@@ -799,83 +800,118 @@ const UP = new THREE.Vector3(0, 1, 0);
 const tmpColor = new THREE.Color();
 
 export function buildPropMeshes() {
-  const knockMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const staticMat = world.materials.door;
-  // static furniture: one merged mesh per level
-  const batches = world.levels.map(() => new Batch());
+  const knockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, envMapIntensity: 0.55 });
+  props.knockMat = knockMat;
+  // static furniture: merged per tile into the wall mesh, lit by the baked light
+  const batches = world.levels.map((lv) => lv.structBatch);
   for (const o of props.statics) {
     quat.setFromAxisAngle(UP, o.rot);
     pos.set(o.x, o.y, o.z);
     mat4.compose(pos, quat, one);
-    appendGeometry(batches[o.L], geometryOf(o.type), mat4);
+    appendGeometry(batches[o.L].at(o.x, o.z), geometryOf(o.type), mat4);
   }
-  batches.forEach((b, L) => {
-    if (b.empty) return;
-    const mesh = new THREE.Mesh(b.geometry(), staticMat);
-    mesh.matrixAutoUpdate = false;
-    world.levels[L].group.add(mesh);
-  });
-  // knockables: instanced per type and level
+  // whiteboard frames go with the furniture
+  for (const b of props.boards) {
+    quat.setFromAxisAngle(UP, b.rot);
+    pos.set(b.x, world.levels[b.L].y, b.z);
+    mat4.compose(pos, quat, one);
+    const fr = new Shape();
+    fr.box(b.w + 0.1, 1.3, 0.03, '#b9bfc4', 0, 0.9, 0);
+    fr.box(b.w * 0.8, 0.04, 0.1, '#9aa2a8', 0, 0.9, 0.06);
+    appendGeometry(batches[b.L].at(b.x, b.z), fr.geometry(), mat4);
+  }
+  finishStructure();
+  // knockables: instanced per type and level; only the ones in visible tiles are drawn
   const groups = new Map();
   for (const o of props.knock) {
     const key = o.L + ':' + o.type;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(o);
   }
-  for (const [key, list] of groups) {
+  props.groups = [];
+  for (const [, list] of groups) {
     const L = list[0].L;
     const type = list[0].type;
     const mesh = new THREE.InstancedMesh(geometryOf(type), knockMat, list.length);
     mesh.frustumCulled = false;
+    const tinted = CATALOG[type].tint || list.some((o) => o.tint);
     list.forEach((o, n) => {
       o.mesh = mesh;
-      o.index = n;
+      o.slot = n;
+      o.matrix = new THREE.Matrix4();
+      o.color = new THREE.Color(o.tint || '#ffffff');
       setUprightMatrix(o);
-      if (CATALOG[type].tint || o.tint) {
-        tmpColor.set(o.tint || '#ffffff');
-        mesh.setColorAt(n, tmpColor);
-      }
+      if (tinted) mesh.setColorAt(n, o.color);
     });
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     world.levels[L].group.add(mesh);
     props.meshes.push(mesh);
-    void key;
+    props.groups.push({ L, mesh, list, tinted });
   }
-  // whiteboards
-  const boardTex = [];
-  for (let t = 0; t < 8; t++) boardTex.push(new THREE.MeshLambertMaterial({ map: whiteboardTexture(t) }));
-  const frameBatch = world.levels.map(() => new Batch());
+  // whiteboards: one small mesh each, hung in its tile
+  const boardMats = new Map();
   for (const b of props.boards) {
+    const key = b.L + ':' + b.tex;
+    if (!boardMats.has(key)) {
+      const m = world.levels[b.L].mats.board.clone();
+      m.map = whiteboardTexture(b.tex);
+      boardMats.set(key, m);
+    }
     const geo = new THREE.PlaneGeometry(b.w, 1.2);
-    const m = new THREE.Mesh(geo, boardTex[b.tex]);
-    // plane faces +z; the board must face into the room (+v)
-    m.position.set(b.x, world.levels[b.L].y + 1.55, b.z);
-    m.rotation.y = b.rot;
-    m.position.x += Math.sin(b.rot) * 0.035;
-    m.position.z += Math.cos(b.rot) * 0.035;
-    m.updateMatrix();
-    m.matrixAutoUpdate = false;
-    world.levels[b.L].group.add(m);
-    quat.setFromAxisAngle(UP, b.rot);
-    pos.set(b.x, world.levels[b.L].y, b.z);
-    mat4.compose(pos, quat, one);
-    const fr = new Shape();
-    fr.box(b.w + 0.1, 1.3, 0.03, '#b0b6bb', 0, 0.9, 0);
-    fr.box(b.w * 0.8, 0.04, 0.1, '#9aa2a8', 0, 0.9, -0.06);
-    appendGeometry(frameBatch[b.L], fr.geometry(), mat4);
-  }
-  frameBatch.forEach((b, L) => {
-    if (b.empty) return;
-    const mesh = new THREE.Mesh(b.geometry(), staticMat);
+    const obj = new THREE.Object3D();
+    obj.position.set(b.x + Math.sin(b.rot) * 0.035, world.levels[b.L].y + 1.55, b.z + Math.cos(b.rot) * 0.035);
+    obj.rotation.y = b.rot;
+    obj.updateMatrix();
+    geo.applyMatrix4(obj.matrix);
+    const p = geo.attributes.position;
+    const nrm = geo.attributes.normal;
+    const uv1 = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) {
+      const q = lightUV(p.getX(i) + nrm.getX(i) * 0.14, p.getZ(i) + nrm.getZ(i) * 0.14);
+      uv1[i * 2] = q[0];
+      uv1[i * 2 + 1] = q[1];
+    }
+    geo.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+    const mesh = new THREE.Mesh(geo, boardMats.get(key));
     mesh.matrixAutoUpdate = false;
-    world.levels[L].group.add(mesh);
-  });
+    world.levels[b.L].tiles[tileOf(b.x, b.z)].group.add(mesh);
+  }
 }
 
+// Where the object is drawn (standing up). Its instance slot may change when it is culled.
 export function setUprightMatrix(o) {
   quat.setFromAxisAngle(UP, o.rot);
   pos.set(o.x, o.y, o.z);
-  mat4.compose(pos, quat, one);
-  o.mesh.setMatrixAt(o.index, mat4);
-  o.mesh.instanceMatrix.needsUpdate = true;
+  o.matrix.compose(pos, quat, one);
+  o.cx = o.x;
+  o.cz = o.z;
+  if (o.slot >= 0) {
+    o.mesh.setMatrixAt(o.slot, o.matrix);
+    o.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+// Pack the objects that are in visible tiles at the front of each instanced mesh.
+export function refreshKnockVisibility(tileVisible) {
+  for (const g of props.groups) {
+    const lv = world.levels[g.L];
+    if (!lv.group.visible) {
+      g.mesh.visible = false;
+      for (const o of g.list) o.slot = -1;
+      continue;
+    }
+    let n = 0;
+    for (const o of g.list) {
+      if (tileVisible(g.L, o.cx, o.cz)) {
+        o.slot = n;
+        g.mesh.setMatrixAt(n, o.matrix);
+        if (g.tinted) g.mesh.setColorAt(n, o.color);
+        n++;
+      } else o.slot = -1;
+    }
+    g.mesh.count = n;
+    g.mesh.visible = n > 0;
+    g.mesh.instanceMatrix.needsUpdate = true;
+    if (g.mesh.instanceColor) g.mesh.instanceColor.needsUpdate = true;
+  }
 }

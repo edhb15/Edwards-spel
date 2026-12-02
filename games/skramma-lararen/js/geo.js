@@ -24,14 +24,17 @@ export class Batch {
     return this.p.length === 0;
   }
   // Quad from 4 corners (counter-clockwise seen from the front).
-  quad(a, b, c, d, normal, color, uvs) {
+  // colors: optional array of 4 per-corner colours (for soft shading gradients)
+  quad(a, b, c, d, normal, color, uvs, colors) {
     const pts = [a, b, c, a, c, d];
     const u = uvs || [[0, 0], [1, 0], [1, 1], [0, 1]];
     const us = [u[0], u[1], u[2], u[0], u[2], u[3]];
+    const cs = colors ? [colors[0], colors[1], colors[2], colors[0], colors[2], colors[3]] : null;
     for (let i = 0; i < 6; i++) {
       this.p.push(pts[i][0], pts[i][1], pts[i][2]);
       this.n.push(normal[0], normal[1], normal[2]);
-      this.c.push(color[0], color[1], color[2]);
+      const cc = cs ? cs[i] : color;
+      this.c.push(cc[0], cc[1], cc[2]);
       this.uv.push(us[i][0], us[i][1]);
     }
   }
@@ -43,15 +46,18 @@ export class Batch {
     else this.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, -1, 0], color, uv);
   }
   // Vertical quad on the line z = const (normal ±z) or x = const (normal ±x).
-  vquadZ(x0, x1, z, y0, y1, nz, color, uvScale) {
+  // colorTop: optional colour at the top edge (vertical gradient)
+  vquadZ(x0, x1, z, y0, y1, nz, color, uvScale, colorTop) {
     const s = uvScale || 1;
-    if (nz < 0) this.quad([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], [0, 0, -1], color, [[x1 / s, y0 / s], [x0 / s, y0 / s], [x0 / s, y1 / s], [x1 / s, y1 / s]]);
-    else this.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [0, 0, 1], color, [[x0 / s, y0 / s], [x1 / s, y0 / s], [x1 / s, y1 / s], [x0 / s, y1 / s]]);
+    const t = colorTop || color;
+    if (nz < 0) this.quad([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], [0, 0, -1], color, [[x1 / s, y0 / s], [x0 / s, y0 / s], [x0 / s, y1 / s], [x1 / s, y1 / s]], colorTop ? [color, color, t, t] : null);
+    else this.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [0, 0, 1], color, [[x0 / s, y0 / s], [x1 / s, y0 / s], [x1 / s, y1 / s], [x0 / s, y1 / s]], colorTop ? [color, color, t, t] : null);
   }
-  vquadX(z0, z1, x, y0, y1, nx, color, uvScale) {
+  vquadX(z0, z1, x, y0, y1, nx, color, uvScale, colorTop) {
     const s = uvScale || 1;
-    if (nx < 0) this.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], [-1, 0, 0], color, [[z0 / s, y0 / s], [z1 / s, y0 / s], [z1 / s, y1 / s], [z0 / s, y1 / s]]);
-    else this.quad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], [1, 0, 0], color, [[z1 / s, y0 / s], [z0 / s, y0 / s], [z0 / s, y1 / s], [z1 / s, y1 / s]]);
+    const t = colorTop || color;
+    if (nx < 0) this.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], [-1, 0, 0], color, [[z0 / s, y0 / s], [z1 / s, y0 / s], [z1 / s, y1 / s], [z0 / s, y1 / s]], colorTop ? [color, color, t, t] : null);
+    else this.quad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], [1, 0, 0], color, [[z1 / s, y0 / s], [z0 / s, y0 / s], [z0 / s, y1 / s], [z1 / s, y1 / s]], colorTop ? [color, color, t, t] : null);
   }
   // Axis-aligned box (min corner / max corner), all six faces unless skip says otherwise.
   box(x0, y0, z0, x1, y1, z1, color, skipBottom) {
@@ -83,12 +89,24 @@ export class Batch {
       this.n[i + 2] = -nx * sin + nz * cos;
     }
   }
-  geometry() {
+  // lightUV: function (x, z) -> [u, v] for the baked light map (second uv set). Vertical faces
+  // sample the light a little in front of themselves so they get the light of the room they face.
+  geometry(lightUV) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    if (lightUV) {
+      const n = this.p.length / 3;
+      const uv1 = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        const q = lightUV(this.p[i * 3] + this.n[i * 3] * 0.14, this.p[i * 3 + 2] + this.n[i * 3 + 2] * 0.14);
+        uv1[i * 2] = q[0];
+        uv1[i * 2 + 1] = q[1];
+      }
+      g.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+    }
     g.computeBoundingSphere();
     g.computeBoundingBox();
     return g;
