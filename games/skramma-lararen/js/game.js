@@ -15,8 +15,9 @@ import { submitScore, topScores, savedName } from './leaderboard.js';
 
 // ------------------------------------------------------------------ the numbers from the rules
 export const START_COINS = 2000;
-export const COIN_EVERY = 2; // +1 coin every 2 seconds
-export const SCORE_EVERY = 3; // +1 score every 3 seconds
+export const COIN_EVERY = 1; // every second …
+export const COIN_AMOUNT = 2; // … +2 coins
+export const SCORE_EVERY = 1; // +1 score every second
 export const KNOCK_COINS = 500;
 export const KNOCK_SCORE = 500;
 export const CAUGHT_COINS = 1000;
@@ -82,7 +83,7 @@ export function tickEconomy(realDt) {
   game.scoreAcc += dt;
   while (game.coinAcc >= COIN_EVERY) {
     game.coinAcc -= COIN_EVERY;
-    game.coins += 1;
+    game.coins += COIN_AMOUNT;
   }
   while (game.scoreAcc >= SCORE_EVERY) {
     game.scoreAcc -= SCORE_EVERY;
