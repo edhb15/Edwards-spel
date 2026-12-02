@@ -9,8 +9,8 @@ Gjort för iPhone först, men går lika bra att spela på dator (Safari, Chrome,
 
 | | Hur det funkar |
 |---|---|
-| 🪙 Pengar | Börjar på 2 000. +1 varannan sekund. Välta något: −500. Bli fångad: −1 000. Under 0 = förlust direkt (exakt 0 går bra). |
-| 🏆 Poäng | +1 var tredje sekund. Välta något: −500. Bli fångad: −2 500. Kan bli minus. Sparas på topplistan när du vinner. |
+| 🪙 Pengar | Börjar på 2 000. +2 varje sekund. Välta något: −500. Bli fångad: −1 000. Under 0 = förlust direkt (exakt 0 går bra). |
+| 🏆 Poäng | +1 varje sekund. Välta något: −500. Bli fångad: −2 500. Kan bli minus. Sparas på topplistan när du vinner. |
 | ⭐ Efterlyst | 0–5 stjärnor. Små saker 0,1, mellanstora 0,3–0,5, stora upp till 1. Skrämslar 0,25–0,8 (×1,5 för biträdande rektor, ×2 för rektorn). 5 stjärnor = vinst. |
 
 Vem som jagar: 0–1 ★ Fröken Frost · över 1 ★ + Herr Kvist · över 2 ★ + bitr. rektor Berg · över 3 ★ + bitr. rektor Holm · över 4 ★ + rektor Ståhl.
