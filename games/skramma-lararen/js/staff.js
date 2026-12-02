@@ -258,16 +258,34 @@ function startStation(s, st, instant) {
   }
 }
 
+// School events (break, fire drill, lesson) can send staff somewhere else.
+let stationOverride = null;
+export function setStationOverride(fn) {
+  stationOverride = fn;
+}
+export function redirectStaff(pred) {
+  for (const s of staff) {
+    if (!pred(s) || !['routine', 'work', 'grumble', 'investigate'].includes(s.state)) continue;
+    if (s.station && s.station.seat && s.state === 'work') {
+      s.x = s.station.ax;
+      s.z = s.station.az;
+    }
+    nextStation(s, -1);
+  }
+}
+
 function nextStation(s, playerL) {
   let list = homeStations(s);
-  if (s.active && rand() < 0.55) {
+  const ov = stationOverride && stationOverride(s);
+  if (ov && ov.length) list = ov;
+  else if (s.active && rand() < 0.55) {
     const near = list.filter((st) => st.L === playerL);
     if (near.length) list = near;
   }
   if (s.station && list.length > 1) list = list.filter((st) => st !== s.station);
   // stations someone else is using are taken
-  list = list.filter((st) => !staff.some((o) => o !== s && o.station === st));
-  if (!list.length) list = homeStations(s);
+  const free = list.filter((st) => !staff.some((o) => o !== s && o.station === st));
+  list = free.length ? free : ov && ov.length ? ov : homeStations(s);
   startStation(s, pick(list));
 }
 

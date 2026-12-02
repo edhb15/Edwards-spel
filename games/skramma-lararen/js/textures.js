@@ -408,3 +408,327 @@ export function textCanvas(text, opts) {
   g.fillText(text, 256, 54);
   return c;
 }
+
+// ============================================================================ realistic surfaces
+// Each surface is drawn twice: a colour image and a height image. The height image is turned
+// into a normal map so light catches seams, grout and grain.
+
+function heightToNormal(hc, strength) {
+  const w = hc.width;
+  const h = hc.height;
+  const src = hc.getContext('2d').getImageData(0, 0, w, h).data;
+  const out = canvas(w, h);
+  const og = out.getContext('2d');
+  const img = og.createImageData(w, h);
+  const H = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const dx = (H(x + 1, y) - H(x - 1, y)) * strength;
+      const dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+      const l = Math.hypot(dx, dy, 1);
+      const i = (y * w + x) * 4;
+      img.data[i] = ((-dx / l) * 0.5 + 0.5) * 255;
+      img.data[i + 1] = ((dy / l) * 0.5 + 0.5) * 255;
+      img.data[i + 2] = ((1 / l) * 0.5 + 0.5) * 255;
+      img.data[i + 3] = 255;
+    }
+  og.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(out);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+function surface(size, seed, strength, draw) {
+  const c = canvas(size, size);
+  const hc = canvas(size, size);
+  const g = c.getContext('2d');
+  const hg = hc.getContext('2d');
+  hg.fillStyle = '#808080';
+  hg.fillRect(0, 0, size, size);
+  draw(g, hg, rng(seed), size);
+  const map = tex(c, true);
+  map.anisotropy = 8;
+  return { map, normal: heightToNormal(hc, strength) };
+}
+
+function noiseDots(g, r, size, n, minV, maxV, alpha, maxR) {
+  for (let i = 0; i < n; i++) {
+    const v = minV + Math.floor(r() * (maxV - minV));
+    g.fillStyle = `rgba(${v},${v},${v},${alpha})`;
+    g.beginPath();
+    g.arc(r() * size, r() * size, 0.4 + r() * (maxR || 1.2), 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+// 50 cm vinyl tiles with speckles (texture covers 2 × 2 m)
+export function vinylSurface() {
+  return surface(512, 101, 2.2, (g, hg, r, S) => {
+    const n = 4;
+    const t = S / n;
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const v = 236 + Math.floor(r() * 14);
+        g.fillStyle = `rgb(${v},${v - 2},${v - 5})`;
+        g.fillRect(x * t, y * t, t, t);
+        // soft marbling
+        for (let k = 0; k < 6; k++) {
+          g.strokeStyle = `rgba(150,140,125,${0.05 + r() * 0.05})`;
+          g.lineWidth = 2 + r() * 6;
+          g.beginPath();
+          const sx = x * t + r() * t;
+          const sy = y * t + r() * t;
+          g.moveTo(sx, sy);
+          g.bezierCurveTo(sx + r() * 60 - 30, sy + r() * 60 - 30, sx + r() * 80 - 40, sy + r() * 80 - 40, sx + r() * 100 - 50, sy + r() * 100 - 50);
+          g.stroke();
+        }
+      }
+    noiseDots(g, r, S, 4500, 90, 200, 0.55, 1.1);
+    noiseDots(g, r, S, 600, 250, 255, 0.8, 1.3);
+    // seams
+    g.strokeStyle = 'rgba(70,60,50,0.35)';
+    hg.strokeStyle = '#3a3a3a';
+    g.lineWidth = 2;
+    hg.lineWidth = 3;
+    for (let i = 0; i <= n; i++) {
+      for (const ctx of [g, hg]) {
+        ctx.beginPath();
+        ctx.moveTo(i * t, 0);
+        ctx.lineTo(i * t, S);
+        ctx.moveTo(0, i * t);
+        ctx.lineTo(S, i * t);
+        ctx.stroke();
+      }
+    }
+    noiseDots(hg, r, S, 3000, 110, 150, 0.4, 2);
+  });
+}
+
+// short-pile carpet (covers 1.5 m)
+export function carpetSurface() {
+  return surface(256, 102, 1.6, (g, hg, r, S) => {
+    g.fillStyle = '#e4e4e4';
+    g.fillRect(0, 0, S, S);
+    noiseDots(g, r, S, 9000, 175, 255, 0.5, 0.9);
+    noiseDots(hg, r, S, 9000, 60, 200, 0.6, 0.9);
+  });
+}
+
+// 20 cm ceramic tiles with grout (covers 0.6 m → 3 × 3 tiles)
+export function ceramicSurface() {
+  return surface(256, 103, 4, (g, hg, r, S) => {
+    const n = 3;
+    const t = S / n;
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const v = 238 + Math.floor(r() * 12);
+        const grd = g.createLinearGradient(x * t, y * t, x * t + t, y * t + t);
+        grd.addColorStop(0, `rgb(${v},${v},${v})`);
+        grd.addColorStop(1, `rgb(${v - 10},${v - 10},${v - 8})`);
+        g.fillStyle = grd;
+        g.fillRect(x * t, y * t, t, t);
+        hg.fillStyle = '#a0a0a0';
+        hg.fillRect(x * t + 3, y * t + 3, t - 6, t - 6);
+      }
+    g.strokeStyle = '#9a958c';
+    g.lineWidth = 4;
+    for (let i = 0; i <= n; i++) {
+      g.beginPath();
+      g.moveTo(i * t, 0);
+      g.lineTo(i * t, S);
+      g.moveTo(0, i * t);
+      g.lineTo(S, i * t);
+      g.stroke();
+    }
+  });
+}
+
+// oak planks (covers 2.5 m)
+export function woodSurface() {
+  return surface(512, 104, 2.5, (g, hg, r, S) => {
+    const rows = 10;
+    const ph = S / rows;
+    for (let row = 0; row < rows; row++) {
+      let x = -r() * S;
+      while (x < S) {
+        const len = S * (0.35 + r() * 0.5);
+        const base = 196 + Math.floor(r() * 36);
+        g.fillStyle = `rgb(${base},${Math.floor(base * 0.82)},${Math.floor(base * 0.6)})`;
+        g.fillRect(x, row * ph, len, ph);
+        for (let k = 0; k < 14; k++) {
+          const yy = row * ph + r() * ph;
+          g.strokeStyle = `rgba(110,70,35,${0.06 + r() * 0.12})`;
+          g.lineWidth = 0.6 + r() * 1.6;
+          g.beginPath();
+          g.moveTo(x, yy);
+          g.bezierCurveTo(x + len * 0.3, yy + (r() - 0.5) * 6, x + len * 0.7, yy + (r() - 0.5) * 6, x + len, yy + (r() - 0.5) * 4);
+          g.stroke();
+        }
+        if (r() < 0.3) {
+          g.fillStyle = 'rgba(100,60,30,0.25)';
+          g.beginPath();
+          g.ellipse(x + r() * len, row * ph + ph / 2, 6 + r() * 6, 2 + r() * 2, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+        hg.strokeStyle = '#404040';
+        hg.lineWidth = 2;
+        hg.strokeRect(x, row * ph, len, ph);
+        g.strokeStyle = 'rgba(60,35,15,0.45)';
+        g.lineWidth = 1.2;
+        g.strokeRect(x, row * ph, len, ph);
+        x += len;
+      }
+    }
+  });
+}
+
+export function concreteSurface() {
+  return surface(256, 105, 1.4, (g, hg, r, S) => {
+    g.fillStyle = '#d9d6d0';
+    g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 40; i++) {
+      const grd = g.createRadialGradient(r() * S, r() * S, 0, r() * S, r() * S, 20 + r() * 60);
+      grd.addColorStop(0, `rgba(${150 + r() * 60},${150 + r() * 60},${150 + r() * 50},0.25)`);
+      grd.addColorStop(1, 'rgba(200,200,200,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, S, S);
+    }
+    noiseDots(g, r, S, 2500, 120, 230, 0.5, 1.2);
+    noiseDots(hg, r, S, 2500, 80, 180, 0.5, 1.6);
+  });
+}
+
+// painted plaster wall (covers 1 m)
+export function plasterSurface() {
+  return surface(256, 106, 0.9, (g, hg, r, S) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 30; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const grd = g.createRadialGradient(x, y, 0, x, y, 30 + r() * 50);
+      grd.addColorStop(0, `rgba(230,228,224,${0.25 + r() * 0.2})`);
+      grd.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, S, S);
+    }
+    noiseDots(g, r, S, 1500, 232, 252, 0.6, 1);
+    noiseDots(hg, r, S, 7000, 90, 170, 0.5, 1.4);
+  });
+}
+
+// suspended ceiling: 60 cm acoustic tiles in a metal grid (covers 1.2 m → 2 × 2)
+export function ceilingSurface() {
+  return surface(256, 107, 3, (g, hg, r, S) => {
+    const t = S / 2;
+    g.fillStyle = '#f3f2ee';
+    g.fillRect(0, 0, S, S);
+    noiseDots(g, r, S, 2600, 150, 205, 0.45, 0.9);
+    // fissures
+    for (let i = 0; i < 60; i++) {
+      g.strokeStyle = 'rgba(150,148,140,0.35)';
+      g.lineWidth = 0.8;
+      g.beginPath();
+      const x = r() * S;
+      const y = r() * S;
+      g.moveTo(x, y);
+      g.lineTo(x + (r() - 0.5) * 10, y + (r() - 0.5) * 10);
+      g.stroke();
+    }
+    noiseDots(hg, r, S, 2600, 40, 120, 0.6, 1);
+    for (let i = 0; i <= 2; i++) {
+      for (const [ctx, c, w] of [[g, '#d6d6d2', 6], [hg, '#d0d0d0', 6]]) {
+        ctx.fillStyle = c;
+        ctx.fillRect(i * t - w / 2, 0, w, S);
+        ctx.fillRect(0, i * t - w / 2, S, w);
+      }
+    }
+  });
+}
+
+// What you see through the windows: sky, clouds, trees and houses (a wide panorama).
+export function outsideTexture() {
+  const W = 2048;
+  const Hh = 512;
+  const c = canvas(W, Hh);
+  const g = c.getContext('2d');
+  const r = rng(108);
+  const sky = g.createLinearGradient(0, 0, 0, Hh * 0.62);
+  sky.addColorStop(0, '#5ea6e8');
+  sky.addColorStop(1, '#d7ecfb');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, Hh);
+  for (let i = 0; i < 26; i++) {
+    const x = r() * W;
+    const y = 30 + r() * 140;
+    for (let k = 0; k < 7; k++) {
+      g.fillStyle = `rgba(255,255,255,${0.5 + r() * 0.35})`;
+      g.beginPath();
+      g.ellipse(x + (r() - 0.5) * 120, y + (r() - 0.5) * 22, 30 + r() * 50, 14 + r() * 16, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  // far hills
+  g.fillStyle = '#7f9e7a';
+  g.beginPath();
+  g.moveTo(0, Hh * 0.62);
+  for (let x = 0; x <= W; x += 32) g.lineTo(x, Hh * 0.56 - Math.sin(x / 210) * 14 - Math.sin(x / 77) * 6);
+  g.lineTo(W, Hh);
+  g.lineTo(0, Hh);
+  g.fill();
+  // houses
+  for (let i = 0; i < 22; i++) {
+    const x = r() * W;
+    const w = 60 + r() * 120;
+    const h = 40 + r() * 120;
+    const base = Hh * 0.66;
+    g.fillStyle = ['#c9b8a6', '#b85c4a', '#e0d6c2', '#8fa1b3', '#d9c38f'][i % 5];
+    g.fillRect(x, base - h, w, h);
+    g.fillStyle = 'rgba(40,50,70,0.55)';
+    for (let wy = base - h + 10; wy < base - 12; wy += 22) for (let wx = x + 8; wx < x + w - 12; wx += 20) g.fillRect(wx, wy, 9, 12);
+    g.fillStyle = '#5a4136';
+    g.beginPath();
+    g.moveTo(x - 6, base - h);
+    g.lineTo(x + w / 2, base - h - 26);
+    g.lineTo(x + w + 6, base - h);
+    g.fill();
+  }
+  // trees
+  for (let i = 0; i < 90; i++) {
+    const x = r() * W;
+    const s = 22 + r() * 46;
+    const base = Hh * 0.7 + r() * 30;
+    g.fillStyle = '#5b4030';
+    g.fillRect(x - 3, base - s * 0.6, 6, s * 0.6);
+    g.fillStyle = ['#3f7d3a', '#4f9a45', '#2f6b33', '#6aa84f'][i % 4];
+    g.beginPath();
+    g.arc(x, base - s * 0.75, s * 0.55, 0, Math.PI * 2);
+    g.fill();
+  }
+  // schoolyard
+  const grd = g.createLinearGradient(0, Hh * 0.75, 0, Hh);
+  grd.addColorStop(0, '#7dbb5e');
+  grd.addColorStop(1, '#5e9a45');
+  g.fillStyle = grd;
+  g.fillRect(0, Hh * 0.8, W, Hh * 0.2);
+  // a white strip at the very bottom: the ceiling lamps use it
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, Hh - 16, W, 16);
+  const t = tex(c, true);
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+// soft round shadow under people
+export function blobTexture() {
+  const c = canvas(64, 64);
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+  grd.addColorStop(0, 'rgba(0,0,0,0.55)');
+  grd.addColorStop(0.6, 'rgba(0,0,0,0.25)');
+  grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}

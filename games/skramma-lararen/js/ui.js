@@ -494,3 +494,132 @@ function drawBigMap() {
   [...$('map-tabs').children].forEach((b, i) => b.classList.toggle('on', i === mapLevel));
   $('map-legend').textContent = 'Orange = trappa · Du är den orange pilen' + (mapPeople.length ? ' · Prickar = personal (röd ring = jagar dig)' : '');
 }
+
+// ---------------------------------------------------------------------------- missions, events, combo
+let lastMissionKey = '';
+export function setMissions(list, found, total, runCrayons) {
+  const key = list.map((m) => m.id + m.count + (m.completed ? 'd' : '')).join('|') + found + ':' + runCrayons;
+  if (key === lastMissionKey) return;
+  lastMissionKey = key;
+  const box = $('missions');
+  box.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = 'head';
+  head.innerHTML = `<span>📋 Uppdrag</span><span>🖍️ ${found}/${total}</span>`;
+  box.appendChild(head);
+  for (const m of list) {
+    const el = document.createElement('div');
+    el.className = 'm' + (m.completed ? ' done' : '') + (m.fresh ? ' fresh' : '');
+    m.fresh = false;
+    el.innerHTML = `${m.completed ? '✅ ' : ''}${escapeHtml(m.text)}${m.goal > 1 ? ` (${m.count}/${m.goal})` : ''}<small>+${m.reward} 🪙 · +${m.reward} poäng</small>`;
+    box.appendChild(el);
+  }
+}
+export function resetMissionsView() {
+  lastMissionKey = '';
+}
+
+export function showCombo(n, pts) {
+  const el = $('combo');
+  if (n < 2) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  el.querySelector('b').textContent = `KOMBO ×${n}!`;
+  el.querySelector('span').textContent = pts ? `+${pts} poäng` : '';
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  el.classList.add('pop');
+}
+export function comboTimer(f) {
+  const bar = $('combo').querySelector('.bar');
+  bar.style.transform = `scaleX(${Math.max(0, Math.min(1, f))})`;
+}
+
+export function showEvent(ev) {
+  const el = $('event');
+  document.body.classList.toggle('has-event', !!ev);
+  if (!ev) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  el.className = ev.name.startsWith('Brand') ? 'brand' : '';
+  el.querySelector('.ico').textContent = ev.icon;
+  el.querySelector('b').textContent = ev.name;
+  el.querySelector('small').textContent = ev.text;
+}
+export function eventTimer(f) {
+  $('event').querySelector('.bar').style.transform = `scaleX(${Math.max(0, Math.min(1, f))})`;
+}
+
+// little stars that fly from the scared person to the wanted meter
+export function flyStars(x, y, n) {
+  const box = $('flyers');
+  const target = $('st-wanted').getBoundingClientRect();
+  for (let i = 0; i < Math.min(8, n); i++) {
+    const s = document.createElement('i');
+    s.textContent = '★';
+    s.style.left = x + (Math.random() - 0.5) * 40 + 'px';
+    s.style.top = y + (Math.random() - 0.5) * 40 + 'px';
+    box.appendChild(s);
+    setTimeout(() => {
+      s.style.transform = `translate(${target.left + target.width / 2 - x}px, ${target.top + target.height / 2 - y}px) scale(0.5)`;
+      s.style.opacity = '0.2';
+    }, 30 + i * 60);
+    setTimeout(() => s.remove(), 1000 + i * 60);
+  }
+}
+
+export function setMenuInfo(html) {
+  $('menu-info').innerHTML = html;
+}
+
+// ---------------------------------------------------------------------------- unlocks screen
+export function renderUnlocks(P, onSelect) {
+  const prog = P.progress();
+  const cur = P.currentOutfit();
+  const got = Object.keys(prog.achievements).length;
+  $('unlock-summary').textContent = `${got}/${P.ACHIEVEMENTS.length} utmärkelser · 🖍️ ${P.crayonsFound()}/${P.CRAYON_COUNT} guldkritor · ${prog.stats.wins} vinster på ${prog.stats.games} rundor`;
+  const box = $('outfits');
+  box.innerHTML = '';
+  for (const o of P.OUTFITS) {
+    const open = P.outfitUnlocked(o);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'outfit' + (o === cur ? ' on' : '') + (open ? '' : ' locked');
+    const look = o.look;
+    const cols = look.ghost ? ['#ffffff', '#ffffff', '#ffffff'] : [look.top || '#ff7f2a', look.bottom || '#2f4f6f', look.cap || '#2d98da', look.backpack || '#27ae60'];
+    const req = o.unlock ? P.ACHIEVEMENTS.find((a) => a.id === o.unlock) : null;
+    b.innerHTML = `<div class="sw">${cols.map((c) => `<i style="background:${c}"></i>`).join('')}</div><b>${look.ghost ? '👻 ' : ''}${escapeHtml(o.name)}</b><small>${open ? (o === cur ? 'Vald' : 'Välj') : '🔒 ' + escapeHtml(req ? req.name : '')}</small>`;
+    if (open)
+      b.addEventListener('click', () => {
+        P.setOutfit(o.id);
+        if (onSelect) onSelect(o);
+        renderUnlocks(P, onSelect);
+      });
+    box.appendChild(b);
+  }
+  const ab = $('achievements');
+  ab.innerHTML = '';
+  for (const a of P.ACHIEVEMENTS) {
+    const el = document.createElement('div');
+    el.className = 'ach' + (prog.achievements[a.id] ? ' got' : '');
+    const o = P.outfitFor(a.id);
+    el.innerHTML = `<span class="i">${a.icon}</span><span><b>${escapeHtml(a.name)}</b>${escapeHtml(a.desc)}${o ? ` <small>(👕 ${escapeHtml(o.name)})</small>` : ''}</span>`;
+    ab.appendChild(el);
+  }
+}
+
+// personal best and new achievements on the end screens
+export function setEndExtra(prefix, extra) {
+  const box = $(prefix + '-extra');
+  let html = '';
+  if (extra.best) html += '<span class="record">🎉 Nytt personligt rekord!</span><br>';
+  else if (extra.bestScore !== null && extra.bestScore !== undefined) html += `Ditt bästa: <b>${fmt(extra.bestScore)} poäng</b><br>`;
+  if (extra.missions) html += `📋 ${extra.missions} uppdrag klara · `;
+  if (extra.crayons !== undefined) html += `🖍️ ${extra.crayons} guldkritor i rundan<br>`;
+  if (extra.achievements && extra.achievements.length) html += extra.achievements.map((a) => `<span class="newach">${a.icon} ${escapeHtml(a.name)}</span>`).join('');
+  box.innerHTML = html;
+}

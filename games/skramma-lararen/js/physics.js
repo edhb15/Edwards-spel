@@ -135,9 +135,13 @@ export function stepPhysics(dt, player) {
     m4.compose(p, q, one);
     off.makeTranslation(0, -o.hy, 0);
     m4.multiply(off);
-    o.mesh.setMatrixAt(o.index, m4);
-    o.mesh.instanceMatrix.needsUpdate = true;
-    // keep the level up to date if it fell down a stairwell
+    o.matrix.copy(m4);
+    o.cx = b.position.x;
+    o.cz = b.position.z;
+    if (o.slot >= 0) {
+      o.mesh.setMatrixAt(o.slot, m4);
+      o.mesh.instanceMatrix.needsUpdate = true;
+    }
     o.fallenY = b.position.y;
   }
 }
