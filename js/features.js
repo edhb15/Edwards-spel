@@ -6,7 +6,8 @@
   const gameById = {};
   D.GAMES.forEach((g) => (gameById[g.id] = g));
   function fmtBoard(board, n) {
-    const u = (D.BOARDS[board.split(':')[0]] || {}).unit;
+    const info = D.BOARDS[board.split(':')[0]] || {}, u = info.unit;
+    n -= info.offset || 0; // boards that store score + offset (scores that can be negative)
     if (u === 's') return n + ' s';
     if (u === 't') { const m = Math.floor(n / 60); const s = n - m * 60; return m + ':' + (s < 10 ? '0' : '') + (Math.round(s * 10) / 10); }
     return fmt(n) + ' p';

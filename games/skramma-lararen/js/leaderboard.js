@@ -56,6 +56,33 @@ function headers(c, extra) {
   return h;
 }
 
+// ------------------------------------------------------------------ the world (Edwards och Johns spel)
+// Like the other games on the site, the game tells the world map how much it is played:
+//   u:time:skramma          every 2 minutes of active play (hurts the boss, counts for challenges)
+//   u:res:skramma-lararen   a saved result (score + OFFSET, shown in the live feed)
+const GAME_ID = 'skramma'; // the game's id on the world map (js/data.js in the site root)
+const TIME_EVERY = 120;
+let playT = 0;
+function post(board, name, score) {
+  const c = cfg();
+  if (!c) return Promise.resolve(false);
+  return withTimeout(
+    fetch(c.supabaseUrl.replace(/\/$/, '') + '/rest/v1/scores', {
+      method: 'POST',
+      headers: headers(c, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+      body: JSON.stringify({ board, name, score: Math.max(0, Math.min(99999999, Math.round(score))) }),
+    }),
+    6000,
+  ).then((r) => r.ok, () => false);
+}
+// Called every frame while a round is running (not paused). dt in seconds.
+export function tickPlayTime(dt) {
+  playT += Math.min(Math.max(dt, 0), 1);
+  if (playT < TIME_EVERY) return;
+  playT -= TIME_EVERY;
+  post('u:time:' + GAME_ID, cleanName(savedName()) || 'Anonym', TIME_EVERY);
+}
+
 function localList() {
   const l = store(LOCAL_KEY);
   return Array.isArray(l) ? l : [];
@@ -89,6 +116,7 @@ export async function submitScore(name, score) {
     } catch (e) {
       online = false;
     }
+    if (online) post('u:res:' + BOARD, clean, Math.round(score) + OFFSET);
   }
   return { name: clean, online, entry };
 }

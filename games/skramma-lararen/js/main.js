@@ -13,7 +13,7 @@ import { game, newGame, update, hudInfo, gameHooks, pause, resume, saveScore, st
 import { initFun, updateFun, juice } from './fun.js';
 import * as P from './progress.js';
 import { initFx, updateFx } from './fx.js';
-import { topScores } from './leaderboard.js';
+import { topScores, tickPlayTime } from './leaderboard.js';
 
 const canvas = document.getElementById('game');
 const isMobile = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
@@ -403,6 +403,7 @@ function frame(t) {
     if (running) {
       update(dt, realDt, scene);
       stepPhysics(dt, player);
+      tickPlayTime(realDt);
     }
     if (running || game.state === 'won' || game.state === 'lost') {
       animatePlayer(dt);

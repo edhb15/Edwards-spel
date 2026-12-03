@@ -447,7 +447,7 @@
     } else if (k === 'skola') {
       for (let i = 0; i < 6000; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(90,60,20,0.2)'; g.fillRect(X + r() * Wd, Y + r() * Hd, 2, 2); }
       g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 3;
-      const hx = X + Wd / 2 - 30, hy = Y + 120;
+      const hx = X + Wd - 165, hy = Y + Hd - 262; // lower right corner, clear of the roads
       [[0, 0], [0, 40], [-20, 80], [20, 80], [0, 120], [-20, 160], [20, 160], [0, 200]].forEach(([ox, oy], i) => { g.strokeRect(hx + ox, hy + oy, 40, 40); g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = '700 16px system-ui'; g.textAlign = 'center'; g.fillText(i + 1, hx + ox + 20, hy + oy + 26); });
       g.strokeStyle = 'rgba(255,121,198,0.6)'; g.lineWidth = 6; g.beginPath(); g.arc(X + 120, Y + Hd - 120, 60, 0, 7); g.stroke();
     } else if (k === 'hjarna') {
@@ -567,6 +567,20 @@
     ctx.fillStyle = shade(col, 0.3); rr(x - 18, y - 44, 36, 40, [14, 14, 2, 2]); ctx.fill();
     ctx.fillStyle = night > 0.25 ? '#ffd88a' : '#141322'; rr(x - 13, y - 39, 26, 35, [11, 11, 0, 0]); ctx.fill();
     ctx.fillStyle = '#9a96aa'; ctx.fillRect(x - 22, y - 5, 44, 6);
+  }
+  // a small cartoon ghost (Skrämma läraren's building)
+  function ghost(x, y, k, face, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(k * face, k);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(3, 30, 12, 3, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f6f4ff'; ctx.strokeStyle = 'rgba(60,40,110,0.55)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-13, 14); ctx.lineTo(-13, -2); ctx.arc(0, -2, 13, Math.PI, 0); ctx.lineTo(13, 14);
+    const wv = Math.sin(state.t * 6) * 2;
+    for (let i = 0; i < 4; i++) ctx.quadraticCurveTo(13 - i * 6.5 - 3.25, 19 + (i % 2 ? -wv : wv), 13 - (i + 1) * 6.5, 14);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1b1a2e'; ctx.beginPath(); ctx.ellipse(-4, -3, 2.4, 3.4, 0, 0, 7); ctx.ellipse(5, -3, 2.4, 3.4, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(1, 5, 3, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,121,198,0.5)'; ctx.beginPath(); ctx.arc(-8, 2, 2.5, 0, 7); ctx.arc(10, 2, 2.5, 0, 7); ctx.fill();
+    ctx.restore();
   }
   function castShadow(s) {
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
@@ -777,8 +791,8 @@
       }
       default: {
         // generic building (+ hangar / ramp / garage / school / cube / lab / hall styles)
-        const roof = s.kind === 'school' ? '#b04a3a' : s.kind === 'lab' ? '#e8f8ff' : undefined;
-        const bodyCol = s.kind === 'school' ? '#d8a060' : s.kind === 'cube' ? '#5a3aa0' : s.kind === 'hall' ? shade(col, 0.9) : s.kind === 'hospital' ? '#d8d4c8' : col;
+        const roof = s.kind === 'school' ? '#b04a3a' : s.kind === 'bigschool' ? '#4a4258' : s.kind === 'lab' ? '#e8f8ff' : undefined;
+        const bodyCol = s.kind === 'school' ? '#d8a060' : s.kind === 'bigschool' ? '#c0644c' : s.kind === 'cube' ? '#5a3aa0' : s.kind === 'hall' ? shade(col, 0.9) : s.kind === 'hospital' ? '#d8d4c8' : col;
         box(x, top, w, fh, depth, bodyCol, { roof: roof || shade(col, 1.12) });
         if (s.kind === 'hangar') {
           ctx.fillStyle = shade(col, 0.9); ctx.beginPath(); ctx.ellipse(s.x + depth * 0.25, top - depth * 0.35, w / 2 + 4, depth * 0.55, 0, Math.PI, 0); ctx.fill();
@@ -799,6 +813,38 @@
           ctx.beginPath(); ctx.moveTo(s.x, top - 14); ctx.lineTo(s.x, top - 22); ctx.moveTo(s.x, top - 14); ctx.lineTo(s.x + 6, top - 14); ctx.stroke();
           ctx.fillStyle = '#ccc'; ctx.fillRect(x + w - 6, top - 60, 3, 60);
           ctx.fillStyle = '#006aa7'; ctx.fillRect(x + w - 3, top - 60, 26, 16); ctx.fillStyle = '#fecc00'; ctx.fillRect(x + w + 5, top - 60, 5, 16); ctx.fillRect(x + w - 3, top - 55, 26, 5);
+        } else if (s.kind === 'bigschool') {
+          // four floors of red brick (Skrämma läraren), a clock tower and a ghost that haunts the roof
+          ctx.fillStyle = 'rgba(60,20,10,0.18)'; for (let yy = top + 5; yy < base; yy += 6) ctx.fillRect(x, yy, w, 1);
+          const cols = 6, ww = (w - 16) / cols;
+          for (let j = 0; j < 4; j++) {
+            const wy = top + 8 + j * 25;
+            ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x, wy + 20, w, 2); // floor ledge
+            for (let i = 0; i < cols; i++) {
+              if (j === 3 && (i === 2 || i === 3)) continue; // the entrance
+              const lit = night > 0.25 && ((i * 5 + j * 11 + 3) % 4) > 0;
+              ctx.fillStyle = lit ? (i + j) % 5 === 0 ? '#b8f0ff' : '#ffe9a8' : night > 0.25 ? '#1a2440' : '#8fc4e8';
+              ctx.fillRect(x + 8 + i * ww + 4, wy, ww - 8, 17);
+              if (!lit) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x + 8 + i * ww + 4, wy, (ww - 8) * 0.35, 17); }
+              ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x + 8 + i * ww + 4 + (ww - 8) / 2 - 0.5, wy, 1, 17);
+            }
+          }
+          // entrance canopy
+          ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(s.x - 30, base - 40); ctx.lineTo(s.x + 30, base - 40); ctx.lineTo(s.x + 24, base - 50); ctx.lineTo(s.x - 24, base - 50); ctx.closePath(); ctx.fill();
+          // clock tower on the middle of the roof
+          const dx = depth * 0.5, dy = depth * 0.7, tx = s.x + dx * 0.5, ty = top - dy * 0.5;
+          box(tx - 17, ty - 40, 34, 40, 14, '#c0644c', { roof: '#4a4258' });
+          ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(tx - 21, ty - 40); ctx.lineTo(tx + 3, ty - 72); ctx.lineTo(tx + 28, ty - 44); ctx.lineTo(tx + 17, ty - 40); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(tx, ty - 22, 10, 0, 7); ctx.fill(); ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5; ctx.stroke();
+          const a1 = t * 0.4, a2 = t * 0.033;
+          ctx.beginPath(); ctx.moveTo(tx, ty - 22); ctx.lineTo(tx + Math.sin(a1) * 7, ty - 22 - Math.cos(a1) * 7); ctx.moveTo(tx, ty - 22); ctx.lineTo(tx + Math.sin(a2) * 5, ty - 22 - Math.cos(a2) * 5); ctx.stroke();
+          // flag (left corner – the NY! badge sits on the right)
+          ctx.fillStyle = '#ccc'; ctx.fillRect(x + 4, top - 60, 3, 60);
+          ctx.fillStyle = '#006aa7'; ctx.fillRect(x + 7, top - 60, 26, 16); ctx.fillStyle = '#fecc00'; ctx.fillRect(x + 15, top - 60, 5, 16); ctx.fillRect(x + 7, top - 55, 26, 5);
+          // the ghost: floats around the tower and sometimes peeks out of a window
+          const gx = tx + Math.sin(t * 0.7) * 70, gy = ty - 70 + Math.sin(t * 2.1) * 6;
+          ghost(gx, gy, 1, Math.cos(t * 0.7) > 0 ? 1 : -1, 0.92);
+          if (Math.sin(t * 0.5 + 1) > 0.7) ghost(x + 8 + 0.5 * ww + 4 + (ww - 8) / 2, top + 8 + 25 + 9, 0.45, 1, Math.min(1, (Math.sin(t * 0.5 + 1) - 0.7) * 6));
         } else if (s.kind === 'cube') {
           ctx.fillStyle = 'rgba(255,255,255,0.15)'; for (let i = 0; i < 3; i++) { ctx.save(); ctx.translate(s.x + Math.sin(t + i) * 30, top - 40 - i * 18); ctx.rotate(t * (i + 1) * 0.6); ctx.fillStyle = ['#a970ff', '#5ee7ff', '#ff79c6'][i]; ctx.fillRect(-8, -8, 16, 16); ctx.restore(); }
         } else if (s.kind === 'lab') {
