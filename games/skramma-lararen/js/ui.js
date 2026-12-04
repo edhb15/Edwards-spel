@@ -576,40 +576,24 @@ export function setMenuInfo(html) {
   $('menu-info').innerHTML = html;
 }
 
-// ---------------------------------------------------------------------------- unlocks screen
-export function renderUnlocks(P, onSelect) {
+// ---------------------------------------------------------------------------- achievements screen
+export function renderUnlocks(P) {
   const prog = P.progress();
-  const cur = P.currentOutfit();
   const got = Object.keys(prog.achievements).length;
   $('unlock-summary').textContent = `${got}/${P.ACHIEVEMENTS.length} utmärkelser · 🖍️ ${P.crayonsFound()}/${P.CRAYON_COUNT} guldkritor · ${prog.stats.wins} vinster på ${prog.stats.games} rundor`;
-  const box = $('outfits');
-  box.innerHTML = '';
-  for (const o of P.OUTFITS) {
-    const open = P.outfitUnlocked(o);
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'outfit' + (o === cur ? ' on' : '') + (open ? '' : ' locked');
-    const look = o.look;
-    const cols = look.ghost ? ['#ffffff', '#ffffff', '#ffffff'] : [look.top || '#ff7f2a', look.bottom || '#2f4f6f', look.cap || '#2d98da', look.backpack || '#27ae60'];
-    const req = o.unlock ? P.ACHIEVEMENTS.find((a) => a.id === o.unlock) : null;
-    b.innerHTML = `<div class="sw">${cols.map((c) => `<i style="background:${c}"></i>`).join('')}</div><b>${look.ghost ? '👻 ' : ''}${escapeHtml(o.name)}</b><small>${open ? (o === cur ? 'Vald' : 'Välj') : '🔒 ' + escapeHtml(req ? req.name : '')}</small>`;
-    if (open)
-      b.addEventListener('click', () => {
-        P.setOutfit(o.id);
-        if (onSelect) onSelect(o);
-        renderUnlocks(P, onSelect);
-      });
-    box.appendChild(b);
-  }
   const ab = $('achievements');
   ab.innerHTML = '';
   for (const a of P.ACHIEVEMENTS) {
     const el = document.createElement('div');
     el.className = 'ach' + (prog.achievements[a.id] ? ' got' : '');
     const o = P.outfitFor(a.id);
-    el.innerHTML = `<span class="i">${a.icon}</span><span><b>${escapeHtml(a.name)}</b>${escapeHtml(a.desc)}${o ? ` <small>(👕 ${escapeHtml(o.name)})</small>` : ''}</span>`;
+    el.innerHTML = `<span class="i">${a.icon}</span><span><b>${escapeHtml(a.name)}</b>${escapeHtml(a.desc)}${o ? ` <small>(👕 ${escapeHtml(o.name)} gratis)</small>` : ''}</span>`;
     ab.appendChild(el);
   }
+}
+
+export function setPausePiggy(html) {
+  $('pause-piggy').innerHTML = html;
 }
 
 // personal best and new achievements on the end screens
@@ -620,6 +604,7 @@ export function setEndExtra(prefix, extra) {
   else if (extra.bestScore !== null && extra.bestScore !== undefined) html += `Ditt bästa: <b>${fmt(extra.bestScore)} poäng</b><br>`;
   if (extra.missions) html += `📋 ${extra.missions} uppdrag klara · `;
   if (extra.crayons !== undefined) html += `🖍️ ${extra.crayons} guldkritor i rundan<br>`;
+  if (extra.piggy !== undefined) html += `<span class="piggy-line">🐷 <b>+${fmt(extra.piggy)}</b> till spargrisen${extra.doubled ? ' (dubbelt för vinsten!)' : ''} · du har <b>${fmt(extra.bank)}</b></span><br>`;
   if (extra.achievements && extra.achievements.length) html += extra.achievements.map((a) => `<span class="newach">${a.icon} ${escapeHtml(a.name)}</span>`).join('');
   box.innerHTML = html;
 }

@@ -82,7 +82,8 @@
         <button class="btn primary" data-act="play" type="button">▶ Spela</button>
         <button class="btn" data-act="board" type="button">🏆 Topplista</button>
         <button class="btn" data-act="howto" type="button">❓ Så spelar du</button>
-        <button class="btn" data-act="unlocks" type="button">🏅 Utmärkelser &amp; kläder</button>
+        <button class="btn shop-btn" data-act="shop" type="button">🛒 Affären <span class="piggy-chip">🐷 <b id="menu-bank">0</b></span></button>
+        <button class="btn" data-act="unlocks" type="button">🏅 Utmärkelser</button>
         <button class="btn" data-act="bigmap" type="button">🗺️ Karta över skolan</button>
       </div>
       <p class="menu-info" id="menu-info"></p>
@@ -131,9 +132,11 @@
           <h3>Mer att göra</h3>
           <ul>
             <li><b>📋 Uppdrag</b> – du har alltid tre. Klara dem för pengar och poäng.</li>
-            <li><b>🖍️ Guldkritor</b> – tolv är gömda i skolan. Hittar du alla låser du upp guldkläder.</li>
+            <li><b>🖍️ Guldkritor</b> – tolv är gömda i skolan. Hittar du alla får du guldkläderna gratis.</li>
             <li><b>🔔 Händelser</b> – rast, lektion och brandövning ändrar vad personalen gör.</li>
-            <li><b>🏅 Utmärkelser</b> låser upp nya kläder (välj dem i menyn).</li>
+            <li><b>🐷 Spargrisen</b> – allt du tjänar i en runda läggs i spargrisen när rundan är slut, <b>dubbelt om du vinner</b>.</li>
+            <li><b>🛒 Affären</b> – köp nya personer (Maxi, Isak, Henry, Valter, August och Edward – alla har en egen specialförmåga) och nya kläder för pengarna i spargrisen.</li>
+            <li><b>🏅 Utmärkelser</b> ger vissa kläder gratis.</li>
           </ul>
           <h3>Styrning</h3>
           <table class="keys">
@@ -154,13 +157,34 @@
 
   <section id="scr-unlocks" class="screen">
     <div class="card wide scroll">
-      <h2>🏅 Utmärkelser &amp; kläder</h2>
+      <h2>🏅 Utmärkelser</h2>
       <p class="sub" id="unlock-summary"></p>
-      <h3>Välj kläder</h3>
-      <div class="outfits" id="outfits"></div>
-      <h3>Utmärkelser</h3>
       <div class="achievements" id="achievements"></div>
       <button class="btn primary" data-act="back" type="button">Tillbaka</button>
+    </div>
+  </section>
+
+  <section id="scr-shop" class="screen">
+    <div class="card wide shop">
+      <div class="shop-head">
+        <h2>🛒 Affären</h2>
+        <div class="piggy" title="Spargrisen">🐷 <b id="shop-bank">0</b></div>
+      </div>
+      <div class="shop-body">
+        <div class="shop-side">
+          <canvas id="shop-preview" class="shop-preview"></canvas>
+          <div class="shop-detail" id="shop-detail"></div>
+        </div>
+        <div class="shop-main">
+          <div class="tabs shop-tabs">
+            <button type="button" data-tab="people">🧑 Personer</button>
+            <button type="button" data-tab="outfits">👕 Kläder</button>
+          </div>
+          <div class="shop-grid" id="shop-grid"></div>
+        </div>
+      </div>
+      <p class="shop-note">🐷 Spargrisen fylls med allt du tjänar i rundorna – dubbelt när du vinner.</p>
+      <button class="btn primary shop-back" data-act="back" type="button">Klar</button>
     </div>
   </section>
 
@@ -183,6 +207,7 @@
         <button class="btn" data-act="restart" type="button">↻ Börja om</button>
         <button class="btn" data-act="menu" type="button">⌂ Huvudmeny</button>
       </div>
+      <p class="pause-piggy" id="pause-piggy"></p>
       </div>
       <div class="col-b settings">
         <label><input type="checkbox" id="set-sound" checked> Ljud</label>
@@ -225,6 +250,7 @@
       <ol id="win-board" class="board small"></ol>
       <div class="buttons row">
         <button class="btn primary" data-act="restart" type="button">↻ Spela igen</button>
+        <button class="btn" data-act="shop" type="button">🛒 Affären</button>
         <button class="btn" data-act="menu" type="button">⌂ Huvudmeny</button>
       </div>
     </div>
@@ -246,6 +272,7 @@
       <div class="extra" id="lose-extra"></div>
       <div class="buttons row">
         <button class="btn primary" data-act="restart" type="button">↻ Försök igen</button>
+        <button class="btn" data-act="shop" type="button">🛒 Affären</button>
         <button class="btn" data-act="menu" type="button">⌂ Huvudmeny</button>
       </div>
     </div>

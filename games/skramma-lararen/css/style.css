@@ -689,25 +689,8 @@ body.touch #prompt kbd { display: none; }
   transition: transform 0.75s cubic-bezier(0.5, 0, 0.8, 0.6), opacity 0.75s;
 }
 
-/* unlocks */
+/* achievements */
 .menu-info { font-size: 13px; opacity: 0.85; margin: 4px 0 6px; }
-.outfits { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
-.outfit {
-  border: 3px solid rgba(255, 255, 255, 0.15);
-  border-radius: 14px;
-  padding: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
-  cursor: pointer;
-  text-align: center;
-  font-family: inherit;
-  font-size: 13px;
-}
-.outfit .sw { display: flex; justify-content: center; gap: 3px; margin-bottom: 6px; }
-.outfit .sw i { width: 18px; height: 26px; border-radius: 6px; display: inline-block; border: 1px solid rgba(255, 255, 255, 0.4); }
-.outfit.on { border-color: var(--accent); background: rgba(255, 204, 51, 0.18); }
-.outfit.locked { opacity: 0.5; cursor: not-allowed; }
-.outfit small { display: block; opacity: 0.8; font-size: 11px; margin-top: 3px; }
 .achievements { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
 .ach { display: flex; gap: 8px; align-items: center; background: rgba(255, 255, 255, 0.06); border-radius: 12px; padding: 6px 10px; font-size: 13px; }
 .ach .i { font-size: 24px; filter: grayscale(1); opacity: 0.45; }
@@ -741,3 +724,81 @@ body.has-event #toasts { top: calc(150px + var(--safe-t)); }
   #missions .m small { display: none; }
 }
 body.touch #missions .m small { font-size: 10px; }
+
+/* ------------------------------------------------------------------ shop (Affären) + piggy bank */
+.btn.shop-btn { background: linear-gradient(180deg, #7c5cff, #5a3ad6); display: flex; align-items: center; justify-content: center; gap: 10px; }
+.btn.shop-btn:hover { background: linear-gradient(180deg, #9077ff, #6a4ae6); }
+.piggy-chip { background: rgba(0, 0, 0, 0.28); border-radius: 999px; padding: 2px 9px; font-size: 14px; }
+.pause-piggy { font-size: 13px; opacity: 0.9; margin: 6px 0 0; }
+.extra .piggy-line { display: inline-block; background: rgba(255, 121, 198, 0.18); border-radius: 10px; padding: 3px 10px; margin: 2px 0; }
+
+.card.shop { width: min(980px, 100%); display: flex; flex-direction: column; gap: 8px; overflow: hidden; height: min(680px, 100%); }
+.shop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.shop-head h2 { margin: 0; }
+.piggy { font-size: 20px; font-weight: 900; background: rgba(255, 121, 198, 0.2); border: 2px solid rgba(255, 121, 198, 0.5); border-radius: 999px; padding: 4px 14px; }
+.piggy.bump { animation: piggyBump 0.6s; }
+@keyframes piggyBump { 30% { transform: scale(1.25) rotate(-6deg); } 60% { transform: scale(0.95); } }
+.shop-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px 1fr; gap: 14px; }
+.shop-side { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.shop-preview { width: 100%; flex: 1; min-height: 160px; max-height: 330px; border-radius: 18px; background: #2c2452; display: block; }
+.shop-detail { text-align: center; }
+.shop-detail h3 { margin: 2px 0 2px; font-size: 20px; color: #fff; }
+.shop-detail .perk { font-size: 13px; margin: 2px 0 6px; opacity: 0.92; }
+.shop-detail .need { font-size: 12.5px; margin: 6px 0 0; opacity: 0.85; }
+.card.wide .shop-detail .btn { margin: 4px auto 0; min-width: 70%; }
+.shop-detail .btn[disabled] { opacity: 0.55; cursor: default; transform: none; }
+.shop-detail .btn.buy { animation: buyPulse 1.6s infinite; }
+@keyframes buyPulse { 50% { box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 0 6px rgba(255, 216, 77, 0.25); } }
+.shop-main { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.shop-tabs button { font-size: 15px; padding: 7px 14px; }
+.shop-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; align-content: start; padding: 2px 4px 6px 2px; -webkit-overflow-scrolling: touch; }
+.shop-item {
+  position: relative;
+  border: 3px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 5px 5px 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  cursor: pointer;
+  text-align: center;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.15;
+}
+.shop-item canvas { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 10px; background: #2c2452; margin-bottom: 4px; }
+.shop-item b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop-item small { display: inline-block; margin-top: 3px; font-weight: 800; font-size: 11.5px; border-radius: 8px; padding: 1px 7px; background: rgba(0, 0, 0, 0.3); }
+.shop-item.can small { background: var(--accent); color: var(--ink); }
+.shop-item.cant small { opacity: 0.75; }
+.shop-item.cant canvas { filter: saturate(0.55) brightness(0.8); }
+.shop-item.owned small { background: rgba(54, 196, 111, 0.35); }
+.shop-item.on { border-color: var(--green); }
+.shop-item.on small { background: var(--green); color: #062; }
+.shop-item.focus { border-color: var(--accent); background: rgba(255, 204, 51, 0.14); }
+.shop-item .ach-hint { position: absolute; top: 8px; right: 8px; font-style: normal; font-size: 14px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+.shop-item.bought { animation: bought 0.7s; }
+@keyframes bought { 40% { transform: scale(1.1); background: rgba(255, 216, 77, 0.4); } }
+.shop-note { margin: 0; font-size: 12.5px; opacity: 0.8; text-align: center; }
+.card.wide .btn.shop-back { margin: 0 auto; }
+
+@media (max-width: 680px) and (orientation: portrait) {
+  .card.shop { height: 100%; }
+  .shop-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .shop-side { flex-direction: row; align-items: center; }
+  .shop-preview { width: 42%; flex: none; height: 200px; min-height: 0; }
+  .shop-detail { flex: 1; }
+  .shop-grid { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .card.shop { height: 100%; padding: 10px 14px; gap: 6px; }
+  .shop-head h2 { font-size: 20px; }
+  .piggy { font-size: 16px; padding: 2px 10px; }
+  .shop-body { grid-template-columns: 190px 1fr; gap: 10px; }
+  .shop-preview { min-height: 110px; }
+  .shop-detail h3 { font-size: 16px; }
+  .shop-detail .perk { font-size: 11.5px; margin: 0 0 4px; }
+  .shop-grid { grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 6px; }
+  .shop-item { font-size: 11px; padding: 3px 3px 4px; border-width: 2px; }
+  .shop-note { display: none; }
+  .card.wide .btn.shop-back { padding: 6px 18px; font-size: 14px; }
+}

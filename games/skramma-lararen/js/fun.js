@@ -64,6 +64,11 @@ export function startRun() {
   renderMissions();
 }
 
+// seconds you have to scare the next one for a combo (Edward's special ability makes it longer)
+function comboTime() {
+  return (ctx && ctx.player.perk && ctx.player.perk.combo) || 15;
+}
+
 function reward(coins, score) {
   if (coins) ctx.addCoins(coins);
   if (score) {
@@ -107,12 +112,13 @@ export function missionList() {
 // kind: locker | wc | corner | distracted | sneak | face ; tenths: stars given
 export function onScare(s, kind, airborne, tenths) {
   // combo: scares close after each other
+  const pk = ctx.player.perk || {};
   run.combo = run.comboT > 0 ? run.combo + 1 : 1;
-  run.comboT = 15;
-  const base = tenths * 50;
+  run.comboT = comboTime();
+  const base = Math.round(tenths * 50 * (pk.scare || 1));
   let bonus = 0;
   if (run.combo >= 2) {
-    bonus = 200 * (run.combo - 1);
+    bonus = Math.round(200 * (run.combo - 1) * (pk.scare || 1));
     reward(50 * (run.combo - 1), 0);
   }
   reward(0, base + bonus);
@@ -213,7 +219,7 @@ export function updateFun(dt, playing) {
     if (run.comboT <= 0) {
       run.combo = 0;
       ui.showCombo(0);
-    } else ui.comboTimer(run.comboT / 15);
+    } else ui.comboTimer(run.comboT / comboTime());
   }
   // picking up crayons
   for (const c of crayons) {

@@ -652,7 +652,7 @@ function updateOne(s, dt, p, now, grace) {
     let rate = (running ? 1.7 : p.sneaking ? 0.45 : 1.0) * (1.25 - dist / range) * 1.6;
     if (dist < 4) rate *= 2.5;
     if (s.state === 'alerted' || s.state === 'search') rate *= 2.2;
-    s.susp += Math.max(0.05, rate) * dt;
+    s.susp += Math.max(0.05, rate) * dt * ((p.perk && p.perk.seen) || 1);
     if (s.susp > 0.25 && s.iconT <= 0) showIcon(s, '?', '#f4a261', 1.2);
     if (s.susp >= 1) startChase(s, p);
   } else if (!sees && s.state !== 'chase') {

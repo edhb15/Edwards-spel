@@ -13,6 +13,7 @@ import { sfx, setChase, speak, audioState } from './audio.js';
 import { scareBurst, dustBurst, floatText, clearFx } from './fx.js';
 import { submitScore, topScores, savedName } from './leaderboard.js';
 import * as fun from './fun.js';
+import * as P from './progress.js';
 
 // ------------------------------------------------------------------ the numbers from the rules
 export const START_COINS = 2000;
@@ -70,6 +71,8 @@ export const game = {
   reason: '',
   lastResult: null,
   noiseT: 0,
+  earned: 0, // money earned this round (goes to the piggy bank when the round ends)
+  banked: true,
 };
 
 const fmt = (n) => Math.round(n).toLocaleString('sv-SE').replace(/ /g, ' ').replace('-', '−');
@@ -85,6 +88,7 @@ export function tickEconomy(realDt) {
   while (game.coinAcc >= COIN_EVERY) {
     game.coinAcc -= COIN_EVERY;
     game.coins += COIN_AMOUNT;
+    game.earned += COIN_AMOUNT;
   }
   while (game.scoreAcc >= SCORE_EVERY) {
     game.scoreAcc -= SCORE_EVERY;
@@ -104,6 +108,28 @@ export function spend(amount, reason) {
 
 export function addCoins(n) {
   game.coins += n;
+  if (n > 0) game.earned += n;
+}
+
+// ------------------------------------------------------------------ the piggy bank
+// Everything earned in the round goes into the piggy bank when it ends (once per round). mult 2 = a win.
+function bankRound(mult) {
+  if (game.banked) return 0;
+  game.banked = true;
+  const n = Math.max(0, Math.round(game.earned * mult));
+  P.addBank(n);
+  const st = P.progress().stats;
+  st.banked = (st.banked || 0) + n;
+  P.save();
+  return n;
+}
+// Leaving a round early (menu or "start over"): you still keep what you earned.
+export function quitRound() {
+  if (game.state !== 'playing' && game.state !== 'caught' && game.state !== 'paused') return 0;
+  return bankRound(1);
+}
+export function pendingBank() {
+  return game.banked ? 0 : Math.max(0, Math.round(game.earned));
 }
 export function addScore(n) {
   game.score += n;
@@ -152,6 +178,9 @@ export function newGame() {
   game.unhiddenAt = -1e9;
   game.reason = '';
   game.lastResult = null;
+  game.earned = 0;
+  game.banked = false;
+  player.perk = P.perk();
   resetKnocked((o) => {
     setUprightMatrix(o);
     restoreOccupancy(o);
@@ -194,6 +223,9 @@ export function win() {
   sfx.win();
   game.lastResult = { score: game.score, coins: game.coins, tenths: game.tenths, time: game.time };
   const extra = fun.onWin(snapshot());
+  extra.piggy = bankRound(2);
+  extra.doubled = true;
+  extra.bank = P.bank();
   setTimeout(() => {
     ui.showHUD(false);
     ui.showWin(snapshot(), savedName());
@@ -209,6 +241,8 @@ export function lose(reason) {
   endGame();
   sfx.lose();
   const extra = fun.onLose(snapshot());
+  extra.piggy = bankRound(1);
+  extra.bank = P.bank();
   setTimeout(() => {
     ui.showHUD(false);
     ui.showLose(snapshot(), reason);
@@ -338,7 +372,7 @@ function rewardTenths(s, kind) {
   const base = SCARE[kind].base;
   const fresh = Math.max(0.4, 1 - 0.2 * s.scaredCount);
   let v = base * ROLE_MULT[s.def.role] * fresh;
-  if (!player.onGround && kind !== 'whoopee' && kind !== 'salt') v += 0.1;
+  if (!player.onGround && kind !== 'whoopee' && kind !== 'salt') v += 0.1 * ((player.perk && player.perk.jump) || 1);
   return Math.max(1, Math.round(v * 10));
 }
 
