@@ -14,8 +14,16 @@ function mat(color, kind) {
   return matCache.get(key);
 }
 export function characterMaterials() {
-  return [...matCache.values()];
+  return [...matCache.values(), ...sidedCache.values(), glassMat];
 }
+
+const sidedCache = new Map();
+function matSided(color) {
+  if (!sidedCache.has(color)) sidedCache.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.8, side: THREE.DoubleSide, envMapIntensity: 0.5 }));
+  return sidedCache.get(color);
+}
+// clear glass (space helmet, thick lenses)
+const glassMat = new THREE.MeshStandardMaterial({ color: 0xdff3ff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 1.2 });
 
 const geoCache = new Map();
 function capsuleGeo(r, len) {
@@ -49,6 +57,9 @@ function sphereSegment(r, phiStart, phiLength, thetaStart, thetaLength, segs) {
 const FRONT = (3 * Math.PI) / 2; // phi that points to -z (where the face is)
 
 // spec: { height, width, skin, hair, hairStyle, top, bottom, shoes, skirt, glasses, mustache, beard, tie, cap, belly, hold, whistle, backpack, lipstick, eye, sleeve }
+// extras for the player's people and outfits: { coat, cape, hat, hatColor, glassesBig, teeth, braces }
+//   hairStyle: short | side | curly | bun | bald | buzz | spiky | long
+//   hat: beanie | nightcap | chef | crown | helmet | bandana | space | headphones
 export function makeCharacter(spec) {
   const H = spec.height || 1.75;
   const W = spec.width || 1;
@@ -95,12 +106,35 @@ export function makeCharacter(spec) {
   }
   if (spec.backpack) {
     add(torso, capsuleGeo(0.5, 0.4), mat(spec.backpack), 0, torsoLen * 0.52, cd + 0.07 * k, cw * 1.5, torsoLen * 0.45, 0.16 * k);
-    for (const sx of [-1, 1]) add(torso, new THREE.BoxGeometry(1, 1, 1), mat('#1e8449'), sx * cw * 0.55, torsoLen * 0.7, front * 0.98, 0.03, torsoLen * 0.6, 0.015);
+    const strap = mat('#' + new THREE.Color(spec.backpack).multiplyScalar(0.62).getHexString());
+    for (const sx of [-1, 1]) add(torso, new THREE.BoxGeometry(1, 1, 1), strap, sx * cw * 0.55, torsoLen * 0.7, front * 0.98, 0.03, torsoLen * 0.6, 0.015);
   }
   if (spec.skirt) {
     const sk = new THREE.Mesh(new THREE.CylinderGeometry(cw * 0.95, cw * 1.35, legLen * 0.5, 16, 1, true), mat(spec.skirt));
     sk.position.y = -legLen * 0.2;
     hips.add(sk);
+  }
+  if (spec.coat) {
+    // a long coat: tails down over the thighs, a collar and buttons
+    const cm = mat(spec.coat);
+    const tails = new THREE.Mesh(new THREE.CylinderGeometry(cw * 0.98, cw * 1.08, legLen * 0.36, 16, 1, true), cm);
+    tails.scale.z = 0.75;
+    tails.position.y = -legLen * 0.12;
+    hips.add(tails);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(cw * 0.62, 0.03 * k, 6, 16), cm);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = torsoLen * 0.97;
+    torso.add(collar);
+    const bm = mat('#1b2a44', 'shiny');
+    for (let i = 0; i < 3; i++) add(torso, lowSphere, bm, 0, torsoLen * (0.72 - i * 0.22), front * 1.02 - 0.01, 0.028 * k, 0.028 * k, 0.014 * k);
+  }
+  if (spec.cape) {
+    // superhero / royal cape hanging from the shoulders down the back
+    const capeMat = matSided(spec.cape);
+    const cl = torsoLen * 0.95 + legLen * 0.62;
+    const cp = new THREE.Mesh(new THREE.CylinderGeometry(cw * 1.05, cw * 1.9, cl, 14, 1, true, -Math.PI * 0.42, Math.PI * 0.84), capeMat);
+    cp.position.set(0, torsoLen * 0.95 - cl / 2, cd * 0.35);
+    torso.add(cp);
   }
 
   // neck and head
@@ -119,7 +153,7 @@ export function makeCharacter(spec) {
   ball(head, skin, hr * 0.28, hr * 0.42, hr * 0.2, hr * 0.95, hcy, 0.02, true);
   ball(head, skin, hr * 0.26, hr * 0.38, hr * 0.32, 0, hcy - hr * 0.05, -hr * 1.0, true); // nose
   // painted face on a slightly bigger part of a sphere in front of the head
-  const ft = faceTexture({ mustache: spec.mustache, brow: spec.brow || spec.hair, lipstick: spec.lipstick, eye: spec.eye, skin: spec.skin });
+  const ft = faceTexture({ mustache: spec.mustache, brow: spec.brow || spec.hair, lipstick: spec.lipstick, eye: spec.eye, skin: spec.skin, teeth: spec.teeth, braces: spec.braces });
   const faceMat = new THREE.MeshStandardMaterial({ map: ft, transparent: true, alphaTest: 0.04, roughness: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, envMapIntensity: 0.4 });
   const faceGeo = sphereSegment(1, FRONT - 0.95, 1.9, Math.PI * 0.28, Math.PI * 0.5, 22);
   remapUV(faceGeo);
@@ -161,6 +195,24 @@ export function makeCharacter(spec) {
     backHair(Math.PI * 0.3, Math.PI * 0.42, 1.12);
   } else if (spec.hairStyle === 'bald') {
     backHair(Math.PI * 0.38, Math.PI * 0.24, 1.035);
+  } else if (spec.hairStyle === 'buzz') {
+    // almost no hair: a very short, thin layer
+    cap(Math.PI * 0.29, 1.012);
+    backHair(Math.PI * 0.27, Math.PI * 0.24, 1.012);
+  } else if (spec.hairStyle === 'spiky') {
+    cap(Math.PI * 0.3, 1.04);
+    backHair(Math.PI * 0.28, Math.PI * 0.27, 1.04);
+    const cone = new THREE.ConeGeometry(hr * 0.2, hr * 0.55, 6);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const r = i === 0 ? 0 : hr * 0.5;
+      const m = hp(add(head, cone, hair, Math.cos(a) * r, hcy + hr * (i === 0 ? 1.25 : 1.05), Math.sin(a) * r * 0.9 + hr * 0.1));
+      m.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5 * (i === 0 ? 0 : 1));
+    }
+  } else if (spec.hairStyle === 'long') {
+    cap(Math.PI * 0.32, 1.05);
+    backHair(Math.PI * 0.28, Math.PI * 0.5, 1.07);
+    hp(ball(head, hair, hr * 1.7, hr * 1.2, hr * 0.9, 0, hcy - hr * 0.55, hr * 0.55));
   } else if (spec.hairStyle === 'side') {
     cap(Math.PI * 0.3, 1.045);
     backHair(Math.PI * 0.28, Math.PI * 0.3, 1.045);
@@ -181,10 +233,18 @@ export function makeCharacter(spec) {
   }
   if (spec.glasses) {
     const gm = mat(spec.glasses, 'shiny');
-    const ring = new THREE.TorusGeometry(hr * 0.26, hr * 0.035, 6, 18);
-    for (const sx of [-1, 1]) add(head, ring, gm, sx * hr * 0.34, hcy + hr * 0.12, -hr * 1.02);
-    add(head, new THREE.BoxGeometry(hr * 0.2, hr * 0.04, hr * 0.04), gm, 0, hcy + hr * 0.15, -hr * 1.02);
+    const big = spec.glassesBig ? 1.4 : 1;
+    const ring = new THREE.TorusGeometry(hr * 0.26 * big, hr * (spec.glassesBig ? 0.075 : 0.035), 8, 20);
+    for (const sx of [-1, 1]) add(head, ring, gm, sx * hr * 0.36 * (spec.glassesBig ? 1.08 : 1), hcy + hr * 0.12, -hr * (spec.glassesBig ? 1.06 : 1.02));
+    add(head, new THREE.BoxGeometry(hr * 0.2, hr * 0.04 * big, hr * 0.04 * big), gm, 0, hcy + hr * 0.15, -hr * (spec.glassesBig ? 1.06 : 1.02));
+    if (spec.glassesBig) {
+      // thick lenses that catch the light, and the arms back to the ears
+      const lens = new THREE.CylinderGeometry(hr * 0.26 * big, hr * 0.26 * big, hr * 0.04, 20);
+      for (const sx of [-1, 1]) add(head, lens, glassMat, sx * hr * 0.39, hcy + hr * 0.12, -hr * 1.07).rotation.x = Math.PI / 2;
+      for (const sx of [-1, 1]) add(head, new THREE.BoxGeometry(hr * 0.05, hr * 0.05, hr * 0.95), gm, sx * hr * 0.86, hcy + hr * 0.15, -hr * 0.55);
+    }
   }
+  if (spec.hat) makeHat(head, spec, hr, hcy, hp);
   if (spec.beard) {
     const bm = new THREE.Mesh(sphereSegment(1, FRONT - 1.1, 2.2, Math.PI * 0.6, Math.PI * 0.32, 18), hair);
     bm.scale.set(hr * 1.02, hr * 1.16, hr * 1.1);
@@ -310,6 +370,88 @@ export function makeCharacter(spec) {
       ft.offset.x = m / 5;
     },
   };
+}
+
+// hats for the player's outfits (and August's beanie)
+function makeHat(head, spec, hr, hcy, hp) {
+  const col = spec.hatColor || '#c0392b';
+  const m = mat(col);
+  const dome = (theta, scale, y) => {
+    const d = new THREE.Mesh(sphereSegment(1, 0, Math.PI * 2, 0, theta, 20), m);
+    d.scale.set(hr * scale, hr * scale * 1.08, hr * scale * 1.04);
+    d.position.y = hcy + (y || 0);
+    head.add(d);
+    return hp(d);
+  };
+  const ring = (r, tube, y, material) => {
+    const t = add(head, new THREE.TorusGeometry(r, tube, 8, 22), material || m, 0, y, 0);
+    t.rotation.x = Math.PI / 2;
+    return hp(t);
+  };
+  if (spec.hat === 'beanie') {
+    dome(Math.PI * 0.42, 1.1, hr * 0.06);
+    ring(hr * 1.04, hr * 0.13, hcy + hr * 0.42);
+    hp(ball(head, mat('#ecf0f1'), hr * 0.42, hr * 0.42, hr * 0.42, 0, hcy + hr * 1.32, 0, true));
+  } else if (spec.hat === 'nightcap') {
+    ring(hr * 1.02, hr * 0.12, hcy + hr * 0.5, mat('#ffffff'));
+    const c = hp(add(head, new THREE.ConeGeometry(hr * 1.0, hr * 2.0, 16), m, 0, hcy + hr * 1.35, hr * 0.45));
+    c.rotation.x = 0.65;
+    hp(ball(head, mat('#ffffff'), hr * 0.32, hr * 0.32, hr * 0.32, 0, hcy + hr * 1.95, hr * 1.25, true));
+  } else if (spec.hat === 'chef') {
+    const w = mat('#fdfdfd');
+    hp(add(head, new THREE.CylinderGeometry(hr * 0.98, hr * 0.94, hr * 0.85, 18), w, 0, hcy + hr * 0.85, 0));
+    hp(ball(head, w, hr * 2.5, hr * 1.1, hr * 2.4, 0, hcy + hr * 1.45, 0));
+  } else if (spec.hat === 'crown') {
+    const gold = mat('#f1c40f', 'shiny');
+    hp(add(head, new THREE.CylinderGeometry(hr * 0.86, hr * 0.82, hr * 0.38, 20, 1, true), gold, 0, hcy + hr * 0.92, 0));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      hp(add(head, new THREE.ConeGeometry(hr * 0.16, hr * 0.42, 6), gold, Math.cos(a) * hr * 0.82, hcy + hr * 1.3, Math.sin(a) * hr * 0.82));
+      hp(ball(head, mat(i % 2 ? '#e74c3c' : '#3498db', 'shiny'), hr * 0.13, hr * 0.13, hr * 0.13, Math.cos(a) * hr * 0.87, hcy + hr * 0.92, Math.sin(a) * hr * 0.87, true));
+    }
+  } else if (spec.hat === 'helmet') {
+    dome(Math.PI * 0.45, 1.18, hr * 0.05);
+    const brim = hp(add(head, new THREE.CylinderGeometry(hr * 1.55, hr * 1.6, hr * 0.06, 22), m, 0, hcy + hr * 0.33, hr * 0.12));
+    brim.rotation.x = -0.12;
+    hp(add(head, new THREE.BoxGeometry(hr * 0.5, hr * 0.42, hr * 0.06), mat('#f5f5f5', 'shiny'), 0, hcy + hr * 0.8, -hr * 1.12));
+  } else if (spec.hat === 'bandana') {
+    dome(Math.PI * 0.36, 1.06, 0);
+    hp(ball(head, m, hr * 0.36, hr * 0.32, hr * 0.32, 0, hcy + hr * 0.2, hr * 1.08, true));
+    for (const sx of [-1, 1]) {
+      const t = hp(add(head, new THREE.BoxGeometry(hr * 0.18, hr * 0.7, hr * 0.06), m, sx * hr * 0.16, hcy - hr * 0.2, hr * 1.12));
+      t.rotation.z = sx * 0.3;
+    }
+  } else if (spec.hat === 'space') {
+    const g = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), glassMat);
+    g.scale.set(hr * 1.55, hr * 1.6, hr * 1.55);
+    g.position.y = hcy + hr * 0.1;
+    g.renderOrder = 2;
+    head.add(g);
+    ring(hr * 1.12, hr * 0.16, hcy - hr * 0.95, mat('#b0bec5', 'shiny'));
+  } else if (spec.hat === 'headphones') {
+    const band = hp(add(head, new THREE.TorusGeometry(hr * 1.1, hr * 0.08, 8, 20, Math.PI), mat('#222222', 'shiny'), 0, hcy + hr * 0.05, 0));
+    band.rotation.y = 0;
+    for (const sx of [-1, 1]) {
+      const cup = hp(add(head, new THREE.CylinderGeometry(hr * 0.34, hr * 0.34, hr * 0.26, 16), m, sx * hr * 1.08, hcy, 0));
+      cup.rotation.z = Math.PI / 2;
+    }
+  }
+}
+
+// Free the GPU memory of a character that is not used any more (shop previews, old clothes).
+export function disposeCharacter(ch) {
+  if (!ch) return;
+  const sharedGeo = new Set([sphereGeo, lowSphere, ...geoCache.values()]);
+  const sharedMat = new Set([...matCache.values(), ...sidedCache.values(), glassMat, shadowMat]);
+  ch.root.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!sharedGeo.has(o.geometry)) o.geometry.dispose();
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) if (!sharedMat.has(m)) {
+      if (m.map) m.map.dispose();
+      m.dispose();
+    }
+  });
 }
 
 function mergeMeshes(list) {
@@ -496,6 +638,39 @@ function drawFace(g, ox, o, mood) {
     g.moveTo(cx - 20, 190);
     g.quadraticCurveTo(cx, 199, cx + 20, 190);
     g.stroke();
+  }
+  if (o.teeth || o.braces) {
+    // two big front teeth (and braces) – where they show depends on the face
+    const top = mood === 1 ? 174 : mood === 2 || mood === 3 ? 192 : 187;
+    if (mood === 0) {
+      // a toothy grin instead of the plain smile
+      g.fillStyle = '#5a1f22';
+      g.beginPath();
+      g.moveTo(cx - 28, 184);
+      g.quadraticCurveTo(cx, 218, cx + 28, 184);
+      g.closePath();
+      g.fill();
+    }
+    g.fillStyle = '#fbfaf2';
+    g.strokeStyle = 'rgba(80,60,50,0.55)';
+    g.lineWidth = 1.5;
+    for (const sx of [-1, 1]) {
+      g.beginPath();
+      g.roundRect(cx + (sx < 0 ? -16 : 1), top, 15, 24, [1, 1, 5, 5]);
+      g.fill();
+      g.stroke();
+    }
+    if (o.braces) {
+      g.strokeStyle = '#9aa4ad';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.lineWidth = 3;
+      g.moveTo(cx - 26, top + 11);
+      g.lineTo(cx + 26, top + 11);
+      g.stroke();
+      g.fillStyle = '#c9d1d8';
+      for (const bx of [-24, -12, 5, 17]) g.fillRect(cx + bx, top + 7, 7, 8);
+    }
   }
   g.restore();
 }

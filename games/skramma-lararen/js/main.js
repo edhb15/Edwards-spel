@@ -9,7 +9,9 @@ import { initStaff, animateStaff, staff, updateStaff, level as staffLevel } from
 import { initInput, input, requestLock, pointerLocked } from './input.js';
 import * as ui from './ui.js';
 import { initAudio, sfx, setMuted, setMusic, audioState, setChase, setAmbience, resumeAudio } from './audio.js';
-import { game, newGame, update, hudInfo, gameHooks, pause, resume, saveScore, staffForMap, debug, START_COINS, addCoins, addScore, view } from './game.js';
+import { game, newGame, update, hudInfo, gameHooks, pause, resume, saveScore, staffForMap, debug, START_COINS, addCoins, addScore, view, quitRound, pendingBank } from './game.js';
+import { makeCharacter, animate, disposeCharacter, PLAYER_LOOK } from './characters.js';
+import { initShop, openShop } from './shop.js';
 import { initFun, updateFun, juice } from './fun.js';
 import * as P from './progress.js';
 import { initFx, updateFx } from './fx.js';
@@ -91,7 +93,7 @@ async function boot() {
   initStaff(scene, gameHooks);
   initFx(scene);
   initFun({ game, player, scene, addCoins, addScore });
-  setPlayerLook(scene, P.currentOutfit().look);
+  setPlayerLook(scene, P.lookFor());
   const projV = new THREE.Vector3();
   view.project = (x, y, z) => {
     projV.set(x, y, z).project(camera);
@@ -181,10 +183,12 @@ function resize() {
 }
 
 // ------------------------------------------------------------------------- menus
-function showMenu() {
+function showMenu(justBanked) {
   const prog = P.progress();
   const st = prog.stats;
   const bits = [];
+  document.getElementById('menu-bank').textContent = P.bank().toLocaleString('sv-SE').replace(/\s/g, ' ');
+  if (justBanked) bits.push(`🐷 <b>+${justBanked.toLocaleString('sv-SE')}</b> till spargrisen`);
   if (st.bestScore !== null) bits.push(`Ditt bästa: <b>${st.bestScore.toLocaleString('sv-SE')}</b> poäng`);
   bits.push(`🖍️ ${P.crayonsFound()}/${P.CRAYON_COUNT}`);
   bits.push(`🏅 ${Object.keys(prog.achievements).length}/${P.ACHIEVEMENTS.length}`);
@@ -193,7 +197,8 @@ function showMenu() {
 }
 
 function startGame() {
-  setPlayerLook(scene, P.currentOutfit().look);
+  const banked = quitRound(); // "start over" from the pause menu: keep what you earned
+  setPlayerLook(scene, P.lookFor());
   applyEnvMap(player.ch.root);
   initAudio();
   setMuted(!settings.sound);
@@ -208,10 +213,13 @@ function startGame() {
   requestLock();
   ui.toast('Skräm lärarna och nå <b>5 ★</b>! Välter du något vet alla var du är …', 'info', 4200);
   if (input.touchMode) ui.toast('Vänster tumme: gå · höger: titta · <b>BU!</b> skrämmer', 'info', 5000);
+  if (banked) ui.toast(`🐷 <b>+${banked}</b> från förra rundan till spargrisen`, 'good', 3500);
+  const pk = P.currentPerson();
+  if (pk.perk) ui.toast(`${pk.name}s specialförmåga: <b>${pk.perk.text}</b>`, 'info', 4200);
 }
 
 function toMenu() {
-  if (game.state === 'playing' || game.state === 'caught' || game.state === 'paused') game.state = 'menu';
+  const banked = quitRound();
   game.state = 'menu';
   input.enabled = false;
   setChase(0);
@@ -221,13 +229,19 @@ function toMenu() {
   ui.setVignette('');
   menuMode = true;
   player.ch.root.visible = false;
-  showMenu();
+  showMenu(banked);
+}
+
+function showPause() {
+  const n = pendingBank();
+  ui.setPausePiggy(n ? `🐷 Slutar du nu får du <b>+${n.toLocaleString('sv-SE')}</b> i spargrisen – vinner du blir det dubbelt.` : '');
+  ui.showScreen('pause');
 }
 
 function onPauseKey() {
   const scr = ui.currentScreen();
   if (game.state === 'playing' || game.state === 'caught') {
-    if (pause()) ui.showScreen('pause');
+    if (pause()) showPause();
   } else if (game.state === 'paused' && scr === 'pause') {
     doResume();
   } else if (scr === 'map' || scr === 'howto' || scr === 'board') {
@@ -267,8 +281,12 @@ function setupUI() {
     },
     bigmap: openMap,
     unlocks: () => {
-      ui.renderUnlocks(P, () => {});
+      ui.renderUnlocks(P);
       ui.showScreen('unlocks', true);
+    },
+    shop: () => {
+      ui.showScreen('shop', true);
+      openShop();
     },
     closemap: () => ui.back(),
     backTo: (prev) => {
@@ -284,6 +302,16 @@ function setupUI() {
       document.getElementById('set-sound').checked = settings.sound;
     },
     save: (name) => saveScore(name),
+  });
+  initShop({
+    thumb: shopThumb,
+    showcase: shopShowcase,
+    changed: () => {
+      // new person or clothes: dress the player right away
+      setPlayerLook(scene, P.lookFor());
+      applyEnvMap(player.ch.root);
+      thumbJobs.length = 0;
+    },
   });
   document.getElementById('howto-start').textContent = START_COINS.toLocaleString('sv-SE').replace(/ /g, ' ');
   ui.setSoundLabel(settings.sound);
@@ -329,18 +357,18 @@ function setupUI() {
     el.addEventListener('click', fn);
   };
   tap($('btn-pause'), () => {
-    if (pause()) ui.showScreen('pause');
+    if (pause()) showPause();
   });
   tap($('minimap'), openMap);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && (game.state === 'playing' || game.state === 'caught')) {
-      if (pause()) ui.showScreen('pause');
+      if (pause()) showPause();
     }
   });
   // losing the mouse lock (Esc in the browser) pauses the game
   document.addEventListener('pointerlockchange', () => {
     if (!pointerLocked() && game.state === 'playing' && !input.touchMode && ui.currentScreen() === 'none') {
-      if (pause()) ui.showScreen('pause');
+      if (pause()) showPause();
     }
   });
 }
@@ -461,8 +489,117 @@ function frame(t) {
       s.icon.visible = false;
     }
   }
+  renderShopPictures(realDt);
   renderer.render(scene, camera);
   adaptQuality(realDt);
+}
+
+// ------------------------------------------------------------------------- shop pictures
+// People and clothes in the shop are drawn by the game's own renderer (same reflections and
+// tone mapping) into a corner of the screen and copied to the shop's canvases – right before
+// the normal picture is drawn over that corner again, so it is never seen there.
+const shopScene = new THREE.Scene();
+shopScene.background = new THREE.Color('#2c2452');
+shopScene.add(new THREE.HemisphereLight(0xfff4ea, 0x3c3a5a, 1.7));
+const shopKey = new THREE.DirectionalLight(0xffffff, 2.0);
+shopKey.position.set(-1.4, 2.4, -2.8);
+shopScene.add(shopKey);
+const shopRim = new THREE.DirectionalLight(0xbfd8ff, 1.1);
+shopRim.position.set(2, 1.5, 2.5);
+shopScene.add(shopRim);
+const shopCam = new THREE.PerspectiveCamera(24, 0.8, 0.1, 40);
+const thumbCache = new Map(); // key -> canvas with the finished picture
+const thumbJobs = [];
+let showcase = null; // { canvas, key, look, ch, t }
+const sizeTmp = new THREE.Vector2();
+
+function copyCanvas(from, to) {
+  const g = to.getContext('2d');
+  g.clearRect(0, 0, to.width, to.height);
+  g.drawImage(from, 0, 0, to.width, to.height);
+}
+function shopThumb(canvas, look, key) {
+  const c = thumbCache.get(key);
+  if (c) {
+    copyCanvas(c, canvas);
+    return;
+  }
+  for (let i = thumbJobs.length - 1; i >= 0; i--) if (thumbJobs[i].canvas === canvas) thumbJobs.splice(i, 1);
+  thumbJobs.push({ canvas, look, key });
+}
+function shopShowcase(canvas, look, key) {
+  if (showcase && showcase.key === key && showcase.canvas === canvas) return;
+  const t = showcase ? showcase.t : 0;
+  if (showcase && showcase.ch) disposeCharacter(showcase.ch);
+  showcase = { canvas, key, look, ch: null, t };
+}
+function shopCharacter(look) {
+  const ch = makeCharacter(Object.assign({}, PLAYER_LOOK, look));
+  applyEnvMap(ch.root);
+  animate(ch, 0.016, { speed: 0, pose: 'idle', t: 1 });
+  return ch;
+}
+function drawShopCharacter(ch, canvas, yaw) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const gl = renderer.domElement;
+  if (w < 2 || h < 2) return false;
+  // the game may be drawing at a lower resolution right now: then draw smaller and scale up
+  const fit = Math.min(1, gl.width / w, gl.height / h);
+  const rw = Math.floor(w * fit);
+  const rh = Math.floor(h * fit);
+  const pr = renderer.getPixelRatio();
+  ch.root.rotation.y = yaw;
+  ch.root.updateMatrixWorld(true);
+  shopScene.add(ch.root);
+  // frame the whole person (hats included), a bit from the side
+  const top = ch.H + 0.16;
+  const midY = top * 0.5;
+  shopCam.aspect = w / h;
+  const halfV = Math.tan((shopCam.fov / 2) * (Math.PI / 180));
+  const need = Math.max((top * 0.53) / halfV, 0.5 / (halfV * shopCam.aspect));
+  shopCam.position.set(Math.sin(0.38) * need, midY + 0.12, -Math.cos(0.38) * need);
+  shopCam.lookAt(0, midY, 0);
+  shopCam.updateProjectionMatrix();
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, rw / pr, rh / pr);
+  renderer.setScissor(0, 0, rw / pr, rh / pr);
+  renderer.render(shopScene, shopCam);
+  const g = canvas.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  g.drawImage(gl, 0, gl.height - rh, rw, rh, 0, 0, w, h);
+  shopScene.remove(ch.root);
+  return true;
+}
+function renderShopPictures(dt) {
+  if (ui.currentScreen() !== 'shop') return;
+  let drew = false;
+  if (showcase && showcase.canvas.isConnected) {
+    if (!showcase.ch) showcase.ch = shopCharacter(showcase.look);
+    showcase.t += dt;
+    animate(showcase.ch, dt, { speed: 0, pose: 'idle', t: showcase.t });
+    drawShopCharacter(showcase.ch, showcase.canvas, Math.sin(showcase.t * 0.5) * 1.15);
+    drew = true;
+  }
+  for (let n = 0; n < 4 && thumbJobs.length; n++) {
+    const j = thumbJobs.shift();
+    if (!j.canvas.isConnected) continue;
+    const ch = shopCharacter(j.look);
+    if (drawShopCharacter(ch, j.canvas, 0)) {
+      const c = document.createElement('canvas');
+      c.width = j.canvas.width;
+      c.height = j.canvas.height;
+      c.getContext('2d').drawImage(j.canvas, 0, 0);
+      thumbCache.set(j.key, c);
+    }
+    disposeCharacter(ch);
+    drew = true;
+  }
+  if (drew) {
+    renderer.setScissorTest(false);
+    renderer.getSize(sizeTmp);
+    renderer.setViewport(0, 0, sizeTmp.x, sizeTmp.y);
+  }
 }
 
 // Testing aid: run the game logic for a number of seconds without drawing anything.

@@ -1,6 +1,6 @@
 // The player: a kid in an orange hoodie, seen from behind (third person).
 import * as THREE from '../lib/three.min.js';
-import { makeCharacter, animate, PLAYER_LOOK } from './characters.js';
+import { makeCharacter, animate, disposeCharacter, PLAYER_LOOK } from './characters.js';
 import { moveCircle, fall } from './collide.js';
 import { queryBoxes, levelOfY, stairAt } from './world.js';
 import { LEVEL_H as H, PLAYER_START } from './map.js';
@@ -19,6 +19,7 @@ export const player = {
   hidden: null, frozen: false, ch: null, pose: 'idle', poseT: 0,
   L: 0, stepT: 0, landed: false, justJumped: false,
   lastSeenHiddenT: 0,
+  perk: {}, // the chosen person's special ability (see PEOPLE in progress.js)
 };
 
 export function initPlayer(scene) {
@@ -30,7 +31,10 @@ export function initPlayer(scene) {
 // New clothes: build the character again with the outfit's colours.
 export function setPlayerLook(scene, outfitLook) {
   const vis = player.ch ? player.ch.root.visible : true;
-  if (player.ch) scene.remove(player.ch.root);
+  if (player.ch) {
+    scene.remove(player.ch.root);
+    disposeCharacter(player.ch);
+  }
   player.ch = makeCharacter(Object.assign({}, PLAYER_LOOK, outfitLook || {}));
   player.ch.root.visible = vis;
   scene.add(player.ch.root);
@@ -91,7 +95,8 @@ export function updatePlayer(dt, look) {
   }
   const analogSneak = input.touchMode && mag > 0 && mag < 0.6;
   player.sneaking = input.sneakHeld || input.sneakToggle || analogSneak;
-  const target = mag > 0 ? (player.sneaking ? SNEAK : RUN) * (input.touchMode && !player.sneaking ? Math.max(0.75, mag) : 1) : 0;
+  const speedUp = player.sneaking ? player.perk.sneak || 1 : player.perk.run || 1;
+  const target = mag > 0 ? (player.sneaking ? SNEAK : RUN) * speedUp * (input.touchMode && !player.sneaking ? Math.max(0.75, mag) : 1) : 0;
   const accel = player.onGround ? 28 : 9;
   const tvx = wx * target;
   const tvz = wz * target;

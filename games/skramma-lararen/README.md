@@ -24,8 +24,26 @@ Sätt att skrämma: hoppa ut ur ett skåp eller en toalett, dyk upp runt ett hö
 - **🔥 Kombo** – skräm någon igen inom 15 sekunder: ×2, ×3 … ger extra poäng och pengar. Varje skrämsel ger också poäng (stjärnor × 50).
 - **🖍️ Guldkritor** – tolv är gömda i skolan. +150 pengar och +200 poäng var, och samlingen sparas mellan rundorna.
 - **🔔 Händelser** – ungefär varannan minut: *Rast* (personalen tar kaffe – bra för pranks), *Lektionen börjar* (lärarna står vid tavlan) eller *Brandövning* (alla går till gympasalen).
-- **🏅 Utmärkelser & kläder** – 14 utmärkelser som sparas på enheten. Många låser upp nya kläder (ninja, racerjacka, spökdräkt, guld …) som du väljer i menyn.
+- **🐷 Spargrisen** – allt du tjänar i en runda (pengar per sekund, uppdrag, guldkritor, skrämslar) läggs i spargrisen när rundan är slut – **dubbelt om du vinner**. Slutar du mitt i en runda får du behålla det du tjänat. Du börjar med 1 000 i spargrisen.
+- **🛒 Affären** – köp nya personer och kläder för pengarna i spargrisen. Du ser dem i 3D innan du köper.
+- **🏅 Utmärkelser** – 14 utmärkelser som sparas på enheten. Många ger dessutom ett klädesplagg gratis (annars kan du köpa det).
 - Slow motion och skakningar när det händer något stort, och ditt personliga rekord visas när rundan är slut.
+
+### Personer (2 500 🐷 styck)
+
+| Person | Utseende | Specialförmåga |
+|---|---|---|
+| Nya eleven | Orange hoodie (gratis) | – |
+| Maxi | Lockigt blont hår, röd tröja | Springer 8 % snabbare |
+| Isak | Glasögon, grön tröja | Smyger 25 % snabbare – och är ändå tyst |
+| Henry | Rött hår, blå keps | Dubbel hoppbonus när du skrämmer mitt i ett hopp |
+| Valter | Blå rock och blå byxor, nästan inget hår, stora tjocka glasögon, två stora framtänder och tandställning | Skrämslar ger 25 % mer poäng |
+| August | Långt svart hår, mössa, orange tröja | Personalen märker dig 15 % senare |
+| Edward | Röd keps bakochfram, randig tröja | Kombotiden är 20 sekunder i stället för 15 |
+
+### Kläder (400–5 000 🐷)
+
+24 klädset som passar alla personer: egna kläder, grön hoodie, pyjamas med tofsmössa, Sverigetröjan, vinterjacka, kamouflage, busfrö, kock, brandman, guldkeps, pirat, neon, lava, is, racer, kung, DJ med hörlurar, galax, ninja, superhjälte med mantel, spökdräkt, astronaut, kunglig med krona och mantel, och guld.
 
 **Dator:** WASD gå · mus titta (klicka i spelet) · Shift smyg · Space hoppa · E skräm/göm/bus · M karta · Esc paus
 **Mobil:** dra med vänster tumme (litet drag = smyg) · dra med höger tumme för att titta · knapparna BU!, Hoppa och Smyg
@@ -64,7 +82,8 @@ Vill du flytta ett rum, en dörr eller en trappa: ändra siffrorna i `js/map.js`
 | `js/staff.js`, `js/characters.js` | Personalens AI och utseende/animationer |
 | `js/player.js`, `js/input.js`, `js/collide.js` | Spelaren, kameran och styrningen |
 | `js/game.js` | Reglerna: pengar, poäng, stjärnor, skrämslar, fångad, vinst och förlust |
-| `js/fun.js`, `js/missions.js`, `js/progress.js` | Uppdrag, kombos, guldkritor, händelser, utmärkelser, kläder och det som sparas mellan rundorna |
+| `js/fun.js`, `js/missions.js`, `js/progress.js` | Uppdrag, kombos, guldkritor, händelser, utmärkelser, spargrisen, personer, kläder och det som sparas mellan rundorna |
+| `js/shop.js` | Affären (bilderna ritas av `js/main.js` med spelets egen 3D-motor) |
 | `js/ui.js`, `js/audio.js`, `js/fx.js` | HUD, kartor, ljud (allt genererat i koden) och effekter |
 | `js/leaderboard.js`, `js/config.js` | Topplistan |
 | `lib/` | Three.js (r186, med RoomEnvironment) och cannon-es, nedbantade och minifierade – inga CDN behövs |
