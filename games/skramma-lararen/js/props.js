@@ -5,7 +5,7 @@ import { CATALOG, geometryOf } from './catalog.js';
 import { rng, appendGeometry, Shape } from './geo.js';
 import { tileOf, lightUV } from './tiles.js';
 import { world, cellI, cellK, idx, inside, addBox, WALL, losClear, finishStructure } from './world.js';
-import { CELL as C, OX, OZ, NX, NZ } from './map.js';
+import { CELL as C, OX, OZ, NX, NZ, YARD } from './map.js';
 import { whiteboardTexture } from './textures.js';
 import { isReachable, reachableNear } from './nav.js';
 
@@ -576,7 +576,7 @@ function decorateHalls() {
   for (const lv of world.levels) {
     const L = lv.L;
     const runs = [];
-    const hallCell = (c) => lv.floor[c] && !lv.wall[c] && !lv.hole[c] && lv.room[c] === 0;
+    const hallCell = (c) => lv.floor[c] && !lv.wall[c] && !lv.hole[c] && lv.room[c] === 0 && !lv.outdoor[c];
     // collect wall faces that look into the hall
     for (let k = 1; k < NZ - 1; k++) {
       for (const [nk, dir] of [[k + 1, 's'], [k - 1, 'n']]) {
@@ -674,11 +674,76 @@ function specials() {
   hall(3, 55, 20, -Math.PI / 2, 'look');
 }
 
+// --------------------------------------------------------------------------- the schoolyard
+function schoolyard() {
+  const L = 0;
+  const outdoorStation = (x, z, yaw, act) => props.stations.push({ id: props.stations.length, L, x, z, yaw, act, room: null, prank: null, ax: x, az: z, outdoor: true });
+  // trees along the fence
+  for (let x = 3; x <= 57.5; x += 6.8) place('tree', L, x + R() * 0.8, -27.2, R() * 6);
+  for (const z of [-21.5, -13.5, -5.5]) {
+    place('tree', L, 0.8, z + R(), R() * 6);
+    place('tree', L, 59.2, z + R(), R() * 6);
+  }
+  // the football pitch
+  const P = YARD.pitch;
+  const mz = (P.z0 + P.z1) / 2;
+  place('footballGoal', L, P.x0 - 0.5, mz, -Math.PI / 2, { pad: 0 });
+  place('footballGoal', L, P.x1 + 0.5, mz, Math.PI / 2, { pad: 0 });
+  place('football', L, (P.x0 + P.x1) / 2, mz, 0);
+  place('football', L, P.x0 + 5, mz - 3, 0);
+  for (let k = 0; k < 4; k++) place('cone', L, P.x0 + 7 + k * 2.2, P.z1 - 1.2, 0);
+  for (const x of [P.x0 + 4, P.x1 - 4]) place('parkBench', L, x, -6.4, Math.PI);
+  outdoorStation((P.x0 + P.x1) / 2, -6.3, 0, 'whistle');
+  // basketball
+  place('basketHoop', L, YARD.court.x, YARD.court.z, Math.PI);
+  place('basketball', L, YARD.court.x + 1.5, YARD.court.z + 4, 0);
+  // the playground
+  place('swingSet', L, 8.5, -23.4, 0);
+  place('slide', L, 4.2, -19.2, Math.PI);
+  place('climbFrame', L, 23, -22.4, 0.2);
+  place('seesaw', L, 18.3, -20.6, 0);
+  place('springRider', L, 27.4, -20.2, Math.PI);
+  place('springRider', L, 27.4, -23.6, Math.PI);
+  // the tool shed and some bushes – places to hide
+  const shed = place('shed', L, 2.4, -11.5, -Math.PI / 2, { pad: 0 });
+  hide(null, shed, 'locker', 'redskapsboden');
+  for (const [x, z, rot] of [[34.2, -26.4, 0], [58.4, -2.2, Math.PI / 2], [2.3, -5.2, -Math.PI / 2]]) {
+    const b = place('bush', L, x, z, rot, { pad: 0 });
+    hide(null, b, 'locker', 'en buske');
+  }
+  place('bush', L, 14.5, -26.6, 0);
+  place('bush', L, 47.6, -26.4, 0.5);
+  // along the school wall: benches, bins, bikes, flowers
+  for (const x of [9, 15.2, 19.6, 33.5, 40, 46.5, 53]) {
+    place('parkBench', L, x, -0.95, 0);
+    place('trashCan', L, x + 1.3, -0.7, 0);
+  }
+  place('bikeRack', L, 11.9, -0.65, 0);
+  const tints = ['#e74c3c', '#2980b9', '#27ae60', '#f39c12', '#8e44ad'];
+  [10.9, 11.7, 12.5, 13.1].forEach((x, i) => place('bike', L, x, -2.15, 0.05 - i * 0.04, { tint: tints[i % tints.length], pad: 0.01 }));
+  place('bikeRack', L, 36.8, -0.65, 0);
+  [35.8, 36.6, 37.6].forEach((x, i) => place('bike', L, x, -2.15, -0.05 + i * 0.05, { tint: tints[(i + 2) % tints.length], pad: 0.01 }));
+  place('planter', L, 29.6, -0.75, 0);
+  place('planter', L, 6.95, -0.75, 0);
+  place('planter', L, 43.3, -0.75, 0);
+  place('flagPole', L, 17.2, -3.2, Math.PI / 2);
+  // picnic tables and lamp posts
+  place('picnicTable', L, 13, -10.8, 0);
+  place('picnicTable', L, 17.4, -10.8, 0.1);
+  place('picnicTable', L, 25.5, -25.4, Math.PI / 2);
+  for (const [x, z] of [[20.2, -16.4], [10.5, -14], [31, -4.2], [45, -4.4], [31.2, -26]]) place('lampPost', L, x, z, R() * 6);
+  // staff out on break supervision
+  outdoorStation(24.5, -4.2, 0, 'look');
+  outdoorStation(15.5, -6.5, Math.PI / 2, 'phone');
+  outdoorStation(11, -17, 0, 'look');
+}
+
 // --------------------------------------------------------------------------- build
 const LAYOUTS = { classroom, science, kinder, wc, office, staff: staffRoom, meeting, library, gym, changing, storage, woodwork, machine, homeec, canteen };
 
 export function furnish() {
   specials();
+  schoolyard();
   for (const room of world.rooms) {
     const fn = LAYOUTS[room.type];
     if (fn) fn(room);

@@ -13,15 +13,16 @@
 // Things the drawings do not show and that are filled in here:
 //   * the canteen at the bottom of floor 2's "Stairs to canteen" (one room under floor 2),
 //   * floor 4 and the far end of the Carl Larsson staircase (closed gates),
-//   * where exactly the doors are.
+//   * where exactly the doors are,
+//   * the schoolyard north of the two entrances (see YARD below).
 
 export const LEVEL_H = 3.6;
 export const LEVELS = 4;
 export const CELL = 0.25;
 export const OX = -1;
-export const OZ = -1;
+export const OZ = -29;
 export const NX = 248; // covers x -1 … 61
-export const NZ = 220; // covers z -1 … 54
+export const NZ = 332; // covers z -29 … 54 (the schoolyard is north of z = 0)
 
 export const LEVEL_NAMES = ['Våning 0', 'Våning 1', 'Våning 2', 'Våning 3'];
 
@@ -123,10 +124,25 @@ export const CLOSED_STAIRS = [
   { level: 0, x0: 1, x1: 5.5, z0: 47.5, z1: 52.5, up: 's', sign: 'Carl Larsson-trappan – stängd' },
 ];
 
-// Main entrances (in the north wall of floor 0). They are locked – school is in session!
+// Main entrances: open doorways in the north wall of floor 0 that lead out to the schoolyard.
 export const ENTRANCES = [
   { level: 0, x: 24.5, z: 0, w: 4, name: 'Entré 1' },
   { level: 0, x: 3.5, z: 0, w: 4, name: 'Entré 2' },
 ];
+
+// The schoolyard: outside the entrances on floor 0, with a fence around it. [x0, z0, x1, z1]
+// The school building's north wall (z = 0) is its southern edge.
+export const YARD = {
+  rect: [0, -28, 60, 0],
+  name: 'Skolgården',
+  // ground: asphalt everywhere except these patches
+  grass: [[0, -28, 60, -26.5], [0, -26.5, 1.5, 0], [58.5, -26.5, 60, 0], [30.5, -26.5, 58.5, -24.75], [30.5, -7.25, 58.5, -5.5], [30.5, -24.75, 32, -7.25], [57, -24.75, 58.5, -7.25]],
+  turf: [[32, -24.75, 57, -7.25]], // the football pitch (artificial grass)
+  sand: [[2, -25.5, 15.5, -15]], // the playground
+  rubber: [[16, -25.5, 29, -19]], // soft red ground under the climbing frame and the picnic tables
+  pitch: { x0: 32.6, z0: -24.2, x1: 56.4, z1: -7.8 },
+  court: { x: 24.5, z: -13.6 }, // basketball hoop (faces the school)
+  hopscotch: { x: 8, z: -8 },
+};
 
 export const PLAYER_START = { level: 0, x: 24.5, z: 4.5, yaw: Math.PI }; // just inside Entré 1, facing into the school

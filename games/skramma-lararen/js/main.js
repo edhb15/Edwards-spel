@@ -6,6 +6,7 @@ import { buildNav } from './nav.js';
 import { initPhysics, stepPhysics } from './physics.js';
 import { initPlayer, player, animatePlayer, updateCamera, setPlayerLook } from './player.js';
 import { initStaff, animateStaff, staff, updateStaff, level as staffLevel } from './staff.js';
+import { initStudents, updateStudents, animateStudents, cullStudents, students } from './students.js';
 import { initInput, input, requestLock, pointerLocked } from './input.js';
 import * as ui from './ui.js';
 import { initAudio, sfx, setMuted, setMusic, audioState, setChase, setAmbience, resumeAudio } from './audio.js';
@@ -16,6 +17,7 @@ import { initFun, updateFun, juice } from './fun.js';
 import * as P from './progress.js';
 import { initFx, updateFx } from './fx.js';
 import { topScores, tickPlayTime } from './leaderboard.js';
+import { buildOutside, updateOutside, outside } from './yard.js';
 
 const canvas = document.getElementById('game');
 const isMobile = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
@@ -79,6 +81,7 @@ async function boot() {
   await nextFrame();
   furnish();
   buildPropMeshes();
+  buildOutside(scene);
   ui.setLoading(0.5, 'Tänder lamporna …');
   await nextFrame();
   bakeLighting();
@@ -91,6 +94,7 @@ async function boot() {
   await nextFrame();
   initPlayer(scene);
   initStaff(scene, gameHooks);
+  initStudents(scene, gameHooks);
   initFx(scene);
   initFun({ game, player, scene, addCoins, addScore });
   setPlayerLook(scene, P.lookFor());
@@ -111,13 +115,14 @@ async function boot() {
   applyEnvMap(scene);
   showEverything(true);
   for (const g of props.groups) g.mesh.visible = true;
+  outside.facade.visible = outside.sky.visible = true;
   renderer.compile(scene, camera);
   ui.setLoading(1, 'Klart!');
   player.ch.root.visible = false;
   menuMode = true;
   showMenu();
   requestAnimationFrame(frame);
-  window.__skramma = { game, player, staff, props, world, debug, scene, camera, renderer, input, settings, simulate };
+  window.__skramma = { game, player, staff, students, props, world, debug, scene, camera, renderer, input, settings, simulate };
 }
 
 let envMap = null;
@@ -424,7 +429,9 @@ function frame(t) {
   if (menuMode) {
     viewL = menuCamera(dt);
     updateStaff(dt, offPlayer, performance.now(), true);
+    updateStudents(dt, offPlayer, performance.now(), true);
     animateStaff(dt, camera);
+    animateStudents(dt, camera);
     updateFun(dt, false);
   } else {
     const running = game.state === 'playing' || game.state === 'caught';
@@ -436,6 +443,7 @@ function frame(t) {
     if (running || game.state === 'won' || game.state === 'lost') {
       animatePlayer(dt);
       animateStaff(dt, camera);
+      animateStudents(dt, camera);
       updateFx(dt);
     }
     if (!running) updateFun(dt, false);
@@ -464,6 +472,7 @@ function frame(t) {
   actors.length = 0;
   if (!menuMode) actors.push(player);
   for (const s of staff) actors.push(s);
+  for (const s of students) actors.push(s);
   updateDoors(dt, actors, (d, open, dx, dz) => {
     if (menuMode) return;
     const dist = Math.hypot(dx - player.x, dz - player.z) + Math.abs(d.L * 3.6 - player.y) * 5;
@@ -489,6 +498,8 @@ function frame(t) {
       s.icon.visible = false;
     }
   }
+  cullStudents(tileVisible, camera);
+  updateOutside(camera, scene, world.yardVisible);
   renderShopPictures(realDt);
   renderer.render(scene, camera);
   adaptQuality(realDt);

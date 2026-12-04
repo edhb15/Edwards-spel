@@ -89,7 +89,7 @@ const rand = Math.random;
 const pick = (a) => a[Math.floor(rand() * a.length)];
 
 // ---------------------------------------------------------------------------- sprites
-function makeSprite(w, h) {
+export function makeSprite(w, h) {
   const c = document.createElement('canvas');
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -100,7 +100,7 @@ function makeSprite(w, h) {
   s.visible = false;
   return s;
 }
-function setSpriteText(sprite, text, opts) {
+export function setSpriteText(sprite, text, opts) {
   const c = textCanvas(text, opts);
   sprite.material.map.image = c;
   sprite.material.map.needsUpdate = true;

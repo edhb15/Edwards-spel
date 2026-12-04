@@ -1,6 +1,6 @@
 // Everything on top of the 3D view: HUD, notifications, menus, maps and the leaderboard.
-import { world, LEVEL_COLORS, WALL, RAIL, BLOCK } from './world.js';
-import { NX, NZ, OX, OZ, CELL, LEVEL_NAMES, FOOTPRINTS } from './map.js';
+import { world, LEVEL_COLORS, WALL, RAIL, BLOCK, FENCE } from './world.js';
+import { NX, NZ, OX, OZ, CELL, LEVEL_NAMES, FOOTPRINTS, YARD } from './map.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(n).toLocaleString('sv-SE').replace(/ /g, ' ').replace('-', '−');
@@ -307,7 +307,9 @@ function levelImage(L) {
       if (lv.wall[n] === WALL) col = [40, 34, 58];
       else if (lv.wall[n] === RAIL) col = [80, 120, 170];
       else if (lv.wall[n] === BLOCK) col = [150, 110, 110];
+      else if (lv.wall[n] === FENCE) col = [60, 110, 70];
       else if (lv.hole[n]) col = [255, 170, 60];
+      else if (lv.outdoor[n]) col = OUTDOOR_MAP[lv.outdoor[n]];
       else if (lv.floor[n]) col = lv.room[n] ? roomColor(lv.room[n]) : [236, 232, 222];
       if (lv.occ[n] && !lv.wall[n] && lv.floor[n]) col = col.map((v) => v * 0.82);
       if (col) {
@@ -334,6 +336,9 @@ function levelImage(L) {
   levelImages[L] = c;
   return c;
 }
+
+// map colours of the schoolyard ground (asphalt, grass, football pitch, sand, rubber)
+const OUTDOOR_MAP = { 1: [170, 172, 176], 2: [150, 205, 120], 3: [96, 176, 88], 4: [236, 214, 160], 5: [214, 120, 100] };
 
 function hsl(h, s, l) {
   const a = s * Math.min(l, 1 - l);
@@ -366,7 +371,7 @@ export function drawMinimap(L, p, people) {
     if (s.L !== L) continue;
     g.fillStyle = s.color;
     g.beginPath();
-    g.arc(toPx(s.x), toPz(s.z), 3.4, 0, Math.PI * 2);
+    g.arc(toPx(s.x), toPz(s.z), s.r || 3.4, 0, Math.PI * 2);
     g.fill();
     if (s.hunting) {
       g.strokeStyle = '#ff2d4b';
@@ -425,7 +430,7 @@ function drawBigMap() {
   let bz0 = Infinity;
   let bx1 = -Infinity;
   let bz1 = -Infinity;
-  for (const r of FOOTPRINTS[mapLevel]) {
+  for (const r of mapLevel === 0 ? [...FOOTPRINTS[0], YARD.rect] : FOOTPRINTS[mapLevel]) {
     bx0 = Math.min(bx0, toPx(r[0]) - 4);
     bz0 = Math.min(bz0, toPz(r[1]) - 4);
     bx1 = Math.max(bx1, toPx(r[2]) + 5);
@@ -450,6 +455,11 @@ function drawBigMap() {
     g.fillStyle = '#2a1f45';
     g.fillText(r.name, toPx(r.cx) * s, toPz(r.cz) * s);
   }
+  if (mapLevel === 0) {
+    g.font = 'bold 22px Trebuchet MS, sans-serif';
+    g.fillStyle = '#1f4d22';
+    g.fillText('🌳 ' + YARD.name, toPx((YARD.rect[0] + YARD.rect[2]) / 2 - 14) * s, toPz(-20) * s);
+  }
   for (const st of world.stairs) {
     for (const end of [st.bottom, st.top]) {
       if (end.L !== mapLevel) continue;
@@ -463,10 +473,10 @@ function drawBigMap() {
     if (p.L !== mapLevel) continue;
     g.fillStyle = p.color;
     g.beginPath();
-    g.arc(toPx(p.x) * s, toPz(p.z) * s, 9, 0, Math.PI * 2);
+    g.arc(toPx(p.x) * s, toPz(p.z) * s, p.r ? p.r * 2.4 : 9, 0, Math.PI * 2);
     g.fill();
     g.strokeStyle = p.hunting ? '#ff2d4b' : '#fff';
-    g.lineWidth = 3;
+    g.lineWidth = p.r ? 1.5 : 3;
     g.stroke();
   }
   if (mapPlayer && mapPlayer.L === mapLevel) {
@@ -492,7 +502,7 @@ function drawBigMap() {
   g.textAlign = 'left';
   g.fillText('N ↑', 14, 24);
   [...$('map-tabs').children].forEach((b, i) => b.classList.toggle('on', i === mapLevel));
-  $('map-legend').textContent = 'Orange = trappa · Du är den orange pilen' + (mapPeople.length ? ' · Prickar = personal (röd ring = jagar dig)' : '');
+  $('map-legend').textContent = 'Orange = trappa · Du är den orange pilen' + (mapPeople.length ? ' · Stora prickar = personal, små gula = elever (röd ring = jagar dig)' : '');
 }
 
 // ---------------------------------------------------------------------------- missions, events, combo
