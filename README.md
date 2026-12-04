@@ -4,7 +4,7 @@ Den nya startsidan för Edwards och Johns spel. I stället för en lista med spe
 
 **▶ Spela:** https://edhb15.github.io/edwards-spel/ (när GitHub Pages är påslaget)
 
-Själva spelen ligger kvar i [EoJ-spel](https://github.com/edhb15/EoJ-spel) och länkas därifrån, så de behöver inte flyttas.
+Själva spelen ligger kvar i [EoJ-spel](https://github.com/edhb15/EoJ-spel) och länkas därifrån, så de behöver inte flyttas. Undantaget är Skrämma läraren, som ligger i det här repot (se nedan).
 
 ## Vad finns i världen?
 
@@ -16,7 +16,7 @@ Själva spelen ligger kvar i [EoJ-spel](https://github.com/edhb15/EoJ-spel) och 
 | 🧬 Spel som utvecklas efter dig | DNA-labbet | Spelprofil (typ, nivå, XP), spel-DNA per kategori, 4 personliga utmaningar varje dag, spelhistorik, utmärkelser och saker som låses upp (grottan, maratonspelare). |
 | 🎲 Game Roulette | Knappen SURPRISE ME! / Lyckohjulet | Slumpat spel + slumpad utmaning + tidsgräns. Timern följer med när man kommer tillbaka. Utmana kompisar med en länk. |
 | 🏠 Eget spelrum | Mitt rum / Granngatan | 12×8-rum med möbler, troféhylla (dina utmärkelser) och favoritspel på väggen. Köp saker för mynt, lås upp specialsaker. Visa upp på Granngatan och besök andras rum. |
-| ⚔️ Utmana andra | Duellhallen | Bäst i ett spel (Stunt Rider, Ski to Death, Smita, Teacher Meltdown, Impossible Rooms) eller Bäst av tre. 48 timmar på sig, resultaten räknas automatiskt. Veckans rival och vinster/förluster på profilen. |
+| ⚔️ Utmana andra | Duellhallen | Bäst i ett spel (Stunt Rider, Ski to Death, Smita, Teacher Meltdown, Impossible Rooms, Skrämma läraren) eller Bäst av tre. 48 timmar på sig, resultaten räknas automatiskt. Veckans rival och vinster/förluster på profilen. |
 | 🕵️ Hemliga upptäckter | Överallt | 11 hemligheter (hemliga knappar, en grotta, koder, påskägg). Hall of Fame visar hur många communityn har hittat tillsammans. |
 | 📺 Gaming Live Feed | Live-tavlan + listen längst ner | Nya rekord, bossattacker, hemligheter, "X personer spelar Y just nu". Andra spelare syns som figurer i världen. |
 | 🎯 Community Challenges | Monumentet | En gemensam utmaning per vecka. Når alla målet syns belöningen i världen (guldfontän, fyrverkerier, UFO …) och en sak låses upp till rummet. |
@@ -25,6 +25,7 @@ Själva spelen ligger kvar i [EoJ-spel](https://github.com/edhb15/EoJ-spel) och 
 ## Spel i det här repot
 
 - **[Skrämma läraren](games/skramma-lararen/)** – 3D-spel där du smyger runt i skolan (byggd efter riktiga planritningar), skrämmer lärarna och försöker bli 5 stjärnor efterlyst utan att gå pank. Funkar på iPhone och dator. Se [games/skramma-lararen/README.md](games/skramma-lararen/README.md).
+  På kartan är det den stora tegelskolan med klocktornet (och ett spöke på taket) längst ner i Skolgården. Spelet skickar själv `u:time:skramma` och `u:res:skramma-lararen`, så det räknas för bossen, live-flödet och utmaningarna precis som de andra spelen.
 
 ## Online-delen
 
@@ -33,7 +34,7 @@ Allt delat (boss, live-flöde, mysteriet, rum, dueller) sparas i **samma Supabas
 | Board | Betyder |
 |---|---|
 | `u:play:<spel>` | Någon startade ett spel |
-| `u:time:<spel>` | 2 minuters speltid (skickas av spelen själva via `shared/eoj.js` i EoJ-spel) → 100 skada |
+| `u:time:<spel>` | 2 minuters speltid (skickas av spelen själva via `shared/eoj.js` i EoJ-spel; Skrämma läraren från sin `js/leaderboard.js`) → 100 skada |
 | `u:res:<topplista>` | Ett resultat i ett spel (skickas av spelen) → skada och duellresultat |
 | `u:boss-n:<nr>:<start>:<k/w>` | En ny boss har kommit (k = förra dog, w = förra vann) |
 | `u:mystery:<datum>` | Löste dagens mysterium (score = poäng) |
@@ -50,6 +51,7 @@ Om databasen inte svarar (t.ex. pausat gratisprojekt) fungerar allt ändå – d
 
 1. Lägg till spelet i `GAMES` med `x`/`y` (var dörren står på kartan) och vilket distrikt `d` det hör till.
 2. Ge det 5 ledtrådar i `CLUES` och några utmaningar i `ROULETTE`.
+3. Har det en topplista: sätt `board` på spelet och lägg till den i `BOARDS` (enhet, hur mycket skada ett resultat gör, och `offset` om spelet sparar poängen med ett tillägg – som Skrämma läraren, där poängen kan bli minus).
 
 ## Filer
 

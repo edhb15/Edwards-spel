@@ -11,7 +11,7 @@
     fart: { name: 'Fartdistriktet', icon: '🏎️', color: '#3b4256', ground: '#2b3040', desc: 'Fordon, flyg och fart', x: 180, y: 140, w: 760, h: 560 },
     action: { name: 'Actionkvarteren', icon: '💥', color: '#5a2a3a', ground: '#3a1f2a', desc: 'Action och kaos i stan', x: 1460, y: 140, w: 780, h: 560 },
     sport: { name: 'Arenan', icon: '⚽', color: '#1f5a3a', ground: '#1d4a32', desc: 'Sport mot kompisar', x: 1720, y: 740, w: 560, h: 420 },
-    skola: { name: 'Skolgården', icon: '🏫', color: '#5a4a1f', ground: '#4a3d1c', desc: 'Skolkaos och rymningar', x: 1460, y: 1200, w: 780, h: 520 },
+    skola: { name: 'Skolgården', icon: '🏫', color: '#5a4a1f', ground: '#4a3d1c', desc: 'Skolkaos och rymningar', x: 1460, y: 1200, w: 780, h: 600 },
     hjarna: { name: 'Hjärnberget', icon: '🧠', color: '#2a2f6a', ground: '#23284f', desc: 'Pussel och strategi', x: 180, y: 1200, w: 760, h: 520 },
     aventyr: { name: 'Äventyrsskogen', icon: '🌲', color: '#1f4a2a', ground: '#18361f', desc: 'Äventyr och fantasy', x: 120, y: 740, w: 560, h: 420 },
   };
@@ -45,6 +45,10 @@
     { id: 'teacher', name: 'Teacher Meltdown', d: 'skola', x: 2040, y: 1500, w: 200, h: 150, kind: 'school', roof: '#ff3d6e', board: 'teacher-meltdown:fastest', low: true,
       url: OLD + 'games/teacher-meltdown/index.html', img: PREV + 'teacher-meltdown.jpg', video: PREV + 'teacher-meltdown.mp4',
       tag: '2D • Kaos', added: '2026-11-12', desc: 'Gör läraren så arg som möjligt – kasta pappersbollar, råma och fråga dumma frågor utan att bli utkastad!' },
+    // Lives in this repo (games/skramma-lararen), not on the old site.
+    { id: 'skramma', name: 'Skrämma läraren', d: 'skola', x: 1850, y: 1762, w: 240, h: 190, kind: 'bigschool', roof: '#9b6bff', board: 'skramma-lararen',
+      url: 'games/skramma-lararen/index.html', img: 'games/skramma-lararen/preview.jpg', video: 'games/skramma-lararen/preview.mp4',
+      tag: '3D • Skolkaos', added: '2026-12-03', desc: 'Smyg runt i en hel skola på fyra våningar, hoppa ut ur skåp och skräm lärarna tills du är 5 stjärnor efterlyst – men bli inte fångad, då försvinner pengarna. Uppdrag, kombos, guldkritor och nya kläder att låsa upp. Fungerar på mobil och dator.' },
     { id: 'rooms', name: 'Impossible Rooms 3D', d: 'hjarna', x: 380, y: 1480, w: 190, h: 160, kind: 'cube', roof: '#a970ff', board: 'impossible-rooms:full', low: true,
       url: OLD + 'games/impossible-rooms-3d/index.html', img: PREV + 'Impossible-rooms-3d.jpg', video: PREV + 'Impossible-rooms-3d.mp4',
       tag: '3D • Pussel', desc: 'Försök att ta dig ut ur förvridna rum i 3D. Lycka till – det kommer du att behöva!' },
@@ -68,6 +72,7 @@
     matchdag: ['En boll är inblandad.', 'Du kan bygga ett stadium.', 'Spela mot kompisar online.', 'Köp spelare.', 'Det heter som en dag.'],
     smita: ['Någon letar efter dig.', 'Alla andra står på rad.', 'Läraren får inte se dig.', 'Ju längre, desto bättre.', 'Du lämnar en kö.'],
     teacher: ['Pappersbollar.', 'Någon blir väldigt arg.', 'Råma som en ko.', 'Dumma frågor rekommenderas.', 'Ett sammanbrott.'],
+    skramma: ['Skolan har fyra våningar.', 'Ett skåp är ett bra gömställe.', 'Fem stjärnor är målet.', 'Rektorn heter Ståhl.', 'BU!'],
     rooms: ['Dörren leder inte dit du tror.', 'Väggarna ljuger.', 'Förstapersonsperspektiv.', 'Ta dig ut.', 'Omöjligt.'],
     world: ['Hela planeten.', 'Spioner och allianser.', 'Välj ett land.', 'Diplomati kan hjälpa.', 'Ta över allt.'],
     tvattbert: ['Ett bett räcker.', 'Du har fem minuter på dig.', 'Botemedlet finns på ett sjukhus.', 'En kyrka på en kulle är en fristad.', 'De döda vandrar i Göteborg.'],
@@ -84,6 +89,7 @@
     matchdag: [['Vinn en match med minst 3 mål', 10], ['Håll nollan en hel match', 10], ['Göra mål från din egen planhalva', 8]],
     smita: [['Håll dig undan i 60 sekunder', 4], ['Slå ditt eget rekord', 5], ['Smit utan att springa', 5]],
     teacher: [['Få sammanbrott på under 2 minuter', 3], ['Gör läraren arg bara med frågor', 5], ['Råma 10 gånger utan att åka ut', 4]],
+    skramma: [['Skräm rektor Ståhl', 8], ['Gör en kombo ×3', 6], ['Vinn utan att bli fångad en enda gång', 12]],
     rooms: [['Klara en nivå utan att gå baklänges', 6], ['Klara Del 1 på under 10 minuter', 10], ['Hitta utgången i första rummet på 30 sekunder', 2]],
     world: [['Bilda en allians inom 5 minuter', 5], ['Ta över ett grannland utan krig', 10], ['Spela som det minsta landet du hittar', 10]],
     tvattbert: [['Ta dig från Masthuggskyrkan till Slottsskogen utan att bli biten', 8], ['Döda 10 zombier med bara kniven', 8], ['Hitta ett nytt vapen inom 5 minuter', 5]],
@@ -121,13 +127,15 @@
     'teacher-meltdown': { g: 'teacher', unit: 't', low: true, dmg: (s) => 2400 - s * 5 },
     'impossible-rooms': { g: 'rooms', unit: 't', low: true, dmg: (s) => 4000 - s },
     'chicago-bois': { g: 'chicago', unit: 'p', dmg: (s) => 100 + Math.sqrt(s) * 6 },
+    // offset: the game saves score + 1 000 000 (scores can be negative, the table only takes >= 0)
+    'skramma-lararen': { g: 'skramma', unit: 'p', offset: 1000000, dmg: (s) => 100 + Math.sqrt(Math.max(0, s - 1000000)) * 6 },
   };
 
   // Community challenges (one per week). metric is counted from everyone's activity this week.
   const COMMUNITY = [
     { metric: 'damage', goal: 60000, text: 'Gör 60 000 skada på bossar tillsammans', reward: 'gold-fountain', rewardName: 'Guldfontänen i Torget + 🏆 Guldpokal till ditt rum' },
     { metric: 'plays', goal: 150, text: 'Starta 150 spel tillsammans', reward: 'fireworks', rewardName: 'Fyrverkerier över världen + 🎆 Raket till ditt rum' },
-    { metric: 'games', goal: 12, text: 'Spela alla 12 spelen minst en gång (tillsammans)', reward: 'rainbow', rewardName: 'Regnbågsväg i hela världen + 🌈 Regnbågsmatta' },
+    { metric: 'games', goal: 13, text: 'Spela alla 13 spelen minst en gång (tillsammans)', reward: 'rainbow', rewardName: 'Regnbågsväg i hela världen + 🌈 Regnbågsmatta' },
     { metric: 'secrets', goal: 25, text: 'Hitta hemligheter 25 gånger tillsammans', reward: 'ufo', rewardName: 'Ett UFO svävar över Torget + 🛸 UFO-modell' },
     { metric: 'mystery', goal: 40, text: 'Lös dagens mysterium 40 gånger tillsammans', reward: 'detective', rewardName: 'Detektivstaty + 🔍 Förstoringsglas' },
   ];

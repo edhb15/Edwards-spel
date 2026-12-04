@@ -68,6 +68,7 @@ Vill du flytta ett rum, en dörr eller en trappa: ändra siffrorna i `js/map.js`
 | `js/ui.js`, `js/audio.js`, `js/fx.js` | HUD, kartor, ljud (allt genererat i koden) och effekter |
 | `js/leaderboard.js`, `js/config.js` | Topplistan |
 | `lib/` | Three.js (r186, med RoomEnvironment) och cannon-es, nedbantade och minifierade – inga CDN behövs |
+| `preview.jpg`, `preview.mp4` | Bild och film för byggnaden i världen |
 
 Alla siffror som styr balansen (startpengar, straff, hur många stjärnor saker ger) finns överst i `js/game.js` och `js/catalog.js`.
 
@@ -76,6 +77,15 @@ Alla siffror som styr balansen (startpengar, straff, hur många stjärnor saker 
 Spelet använder **samma Supabase-tabell `scores`** som de andra spelen (inställningarna i `js/config.js`), med `board = 'skramma-lararen'`.
 Tabellen tillåter bara poäng ≥ 0, men här kan poängen bli negativ – därför sparas `poäng + 1 000 000` online och dras av igen när listan visas.
 Varje resultat blir en ny rad, inget skrivs över. Går databasen inte att nå sparas resultatet på enheten (localStorage) och listan visar de lokala resultaten.
+
+## I världen (Edwards och Johns spel)
+
+Spelet står som en byggnad i **Skolgården** på kartan (`js/data.js` i roten, id `skramma`). Precis som de andra spelen säger det till världen hur mycket det spelas, i samma tabell:
+
+- `u:time:skramma` (score 120) efter varje 2 minuter som en runda faktiskt pågår (inte i menyn eller när spelet är pausat) → skada på bossen och speltid.
+- `u:res:skramma-lararen` (poäng + 1 000 000) när ett vinstresultat sparas → syns i live-flödet och räknas för bossen och dueller.
+
+`preview.jpg` och `preview.mp4` är bilden och filmen som visas på byggnaden och i spelets ruta i världen.
 
 ## Lägga ut spelet på en webbplats
 
