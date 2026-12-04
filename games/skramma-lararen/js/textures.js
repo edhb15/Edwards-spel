@@ -647,6 +647,201 @@ export function ceilingSurface() {
   });
 }
 
+// ============================================================================ the schoolyard
+// asphalt with small stones and a few cracks (covers 4 m)
+export function asphaltSurface() {
+  return surface(512, 201, 1.8, (g, hg, r, S) => {
+    g.fillStyle = '#d2d2d0';
+    g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 24; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const grd = g.createRadialGradient(x, y, 0, x, y, 40 + r() * 90);
+      const v = 170 + Math.floor(r() * 60);
+      grd.addColorStop(0, `rgba(${v},${v},${v - 4},0.35)`);
+      grd.addColorStop(1, 'rgba(200,200,200,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, S, S);
+    }
+    noiseDots(g, r, S, 9000, 120, 250, 0.55, 1.3);
+    noiseDots(hg, r, S, 9000, 60, 230, 0.6, 1.6);
+    for (let i = 0; i < 5; i++) {
+      let x = r() * S;
+      let y = r() * S;
+      g.strokeStyle = 'rgba(60,60,60,0.35)';
+      hg.strokeStyle = 'rgba(20,20,20,0.9)';
+      g.lineWidth = hg.lineWidth = 1.2;
+      g.beginPath();
+      hg.beginPath();
+      g.moveTo(x, y);
+      hg.moveTo(x, y);
+      for (let k = 0; k < 8; k++) {
+        x += (r() - 0.5) * 30;
+        y += (r() - 0.5) * 30;
+        g.lineTo(x, y);
+        hg.lineTo(x, y);
+      }
+      g.stroke();
+      hg.stroke();
+    }
+  });
+}
+
+// lawn: lots of short blades in different greens (covers 3 m)
+export function grassSurface() {
+  return surface(512, 202, 2.4, (g, hg, r, S) => {
+    g.fillStyle = '#b9d59a';
+    g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 30; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const grd = g.createRadialGradient(x, y, 0, x, y, 30 + r() * 70);
+      grd.addColorStop(0, r() < 0.5 ? 'rgba(150,190,110,0.5)' : 'rgba(215,230,160,0.4)');
+      grd.addColorStop(1, 'rgba(190,215,150,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, S, S);
+    }
+    for (let i = 0; i < 14000; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const v = r();
+      g.strokeStyle = v < 0.33 ? 'rgba(120,170,80,0.7)' : v < 0.66 ? 'rgba(205,230,165,0.65)' : 'rgba(160,200,110,0.7)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + (r() - 0.5) * 3, y - 2 - r() * 4);
+      g.stroke();
+    }
+    noiseDots(hg, r, S, 12000, 70, 230, 0.6, 1.5);
+  });
+}
+
+// artificial grass on the football pitch: stripes from the mower look (covers 2 m)
+export function turfSurface() {
+  return surface(256, 203, 1.6, (g, hg, r, S) => {
+    g.fillStyle = '#e6f2df';
+    g.fillRect(0, 0, S, S);
+    g.fillStyle = 'rgba(190,215,180,0.55)';
+    g.fillRect(0, 0, S / 2, S);
+    noiseDots(g, r, S, 7000, 180, 255, 0.45, 0.9);
+    noiseDots(hg, r, S, 9000, 80, 200, 0.7, 1.1);
+  });
+}
+
+// sand in the playground (covers 3 m)
+export function sandSurface() {
+  return surface(256, 204, 2.0, (g, hg, r, S) => {
+    g.fillStyle = '#f4ead2';
+    g.fillRect(0, 0, S, S);
+    noiseDots(g, r, S, 8000, 170, 255, 0.5, 1.1);
+    for (let i = 0; i < 16; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const grd = hg.createRadialGradient(x, y, 0, x, y, 10 + r() * 30);
+      grd.addColorStop(0, `rgba(${r() < 0.5 ? 40 : 220},128,128,0.5)`);
+      grd.addColorStop(1, 'rgba(128,128,128,0)');
+      hg.fillStyle = grd;
+      hg.fillRect(0, 0, S, S);
+    }
+    noiseDots(hg, r, S, 6000, 60, 220, 0.6, 1.2);
+  });
+}
+
+// soft rubber tiles under the climbing frame (covers 2 m)
+export function rubberSurface() {
+  return surface(256, 205, 2.4, (g, hg, r, S) => {
+    g.fillStyle = '#ecdcd8';
+    g.fillRect(0, 0, S, S);
+    noiseDots(g, r, S, 9000, 150, 255, 0.5, 1.0);
+    noiseDots(hg, r, S, 9000, 90, 200, 0.6, 1.2);
+    for (const ctx of [g, hg]) {
+      ctx.strokeStyle = ctx === g ? 'rgba(80,40,30,0.25)' : 'rgba(30,30,30,0.9)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * (S / 2), 0);
+        ctx.lineTo(i * (S / 2), S);
+        ctx.moveTo(0, i * (S / 2));
+        ctx.lineTo(S, i * (S / 2));
+        ctx.stroke();
+      }
+    }
+  });
+}
+
+// red brick for the outside of the school (texture covers 1 × 1 m)
+export function brickSurface() {
+  return surface(256, 206, 2.6, (g, hg, r, S) => {
+    g.fillStyle = '#d9d2c6';
+    g.fillRect(0, 0, S, S);
+    hg.fillStyle = '#202020';
+    hg.fillRect(0, 0, S, S);
+    const rows = 16;
+    const bh = S / rows;
+    const bw = S / 4;
+    for (let row = 0; row < rows; row++) {
+      const off = row % 2 ? bw / 2 : 0;
+      for (let k = -1; k < 5; k++) {
+        const x = k * bw + off;
+        const v = 0.78 + r() * 0.3;
+        g.fillStyle = `rgb(${Math.round(255 * v)},${Math.round(205 * v)},${Math.round(190 * v)})`;
+        g.fillRect(x + 1.5, row * bh + 1.5, bw - 3, bh - 3);
+        hg.fillStyle = `rgb(${150 + Math.floor(r() * 40)},128,128)`;
+        hg.fillRect(x + 1.5, row * bh + 1.5, bw - 3, bh - 3);
+      }
+    }
+    noiseDots(g, r, S, 2500, 120, 255, 0.25, 1);
+  });
+}
+
+// the sky above the schoolyard (a dome around the camera)
+export function skyTexture() {
+  const c = canvas(32, 256);
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 256);
+  grd.addColorStop(0, '#3f86d6');
+  grd.addColorStop(0.42, '#7fb7ea');
+  grd.addColorStop(0.5, '#d4e8f8');
+  grd.addColorStop(1, '#e9eef0');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 32, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// soft white clouds (a ring of sprites in the sky)
+export function cloudTexture(seed) {
+  const c = canvas(256, 128);
+  const g = c.getContext('2d');
+  const r = rng(seed || 301);
+  for (let k = 0; k < 14; k++) {
+    const x = 50 + r() * 156;
+    const y = 50 + r() * 40;
+    const rad = 18 + r() * 30;
+    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+    grd.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grd.addColorStop(0.7, 'rgba(250,252,255,0.6)');
+    grd.addColorStop(1, 'rgba(240,245,255,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 256, 128);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// a painted line texture for the yard (white lines, transparent around them)
+export function paintTexture(draw, w, h) {
+  const c = canvas(w, h);
+  const g = c.getContext('2d');
+  draw(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
 // What you see through the windows: sky, clouds, trees and houses (a wide panorama).
 export function outsideTexture() {
   const W = 2048;

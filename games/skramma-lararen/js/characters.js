@@ -710,8 +710,9 @@ export function animate(ch, dt, st) {
   const sw = Math.sin(ph);
   lL.hip.rotation.x = sw * amp * 0.9;
   lR.hip.rotation.x = -sw * amp * 0.9;
-  lL.knee.rotation.x = Math.max(0, -Math.cos(ph)) * amp * 1.3;
-  lR.knee.rotation.x = Math.max(0, Math.cos(ph)) * amp * 1.3;
+  // the knee bends while the leg swings forward (the foot lifts behind you) and is straight when the heel lands
+  lL.knee.rotation.x = Math.max(0, Math.cos(ph + 0.8)) * amp * 1.4;
+  lR.knee.rotation.x = Math.max(0, -Math.cos(ph + 0.8)) * amp * 1.4;
   aL.shoulder.rotation.x = -sw * amp * 0.8;
   aR.shoulder.rotation.x = sw * amp * 0.8;
   aL.elbow.rotation.x = -0.3 - amp * 0.6;
@@ -937,6 +938,31 @@ export function animate(ch, dt, st) {
   }
   if (sp < 0.1 && pose === 'idle') {
     ch.head.rotation.y = Math.sin(performance.now() / 1900 + ch.phase) * 0.25;
+  }
+  mirrorPose(ch);
+}
+
+// The poses above are written for a body that faces +z, but the people face -z (that is where
+// the face, the nose and the tips of the shoes are). Mirror front ↔ back so the knees bend
+// backwards, the feet push off behind you, runners lean forward and arms reach out in front.
+function mirrorPose(ch) {
+  const flip = (o) => {
+    o.rotation.x = -o.rotation.x;
+    o.rotation.y = -o.rotation.y;
+  };
+  flip(ch.body);
+  ch.body.position.z = -ch.body.position.z;
+  flip(ch.hips);
+  flip(ch.torso);
+  flip(ch.neck);
+  flip(ch.head);
+  for (const a of ch.arms) {
+    flip(a.shoulder);
+    flip(a.elbow);
+  }
+  for (const l of ch.legs) {
+    flip(l.hip);
+    flip(l.knee);
   }
 }
 

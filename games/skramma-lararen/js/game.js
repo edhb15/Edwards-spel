@@ -5,7 +5,8 @@ import { staff, DEFS, ROLE_MULT, updateStaff, alertAll, noise, canBeScared, isBu
 import { props, knockablesNear, clearOccupancy, restoreOccupancy, setUprightMatrix } from './props.js';
 import { topple, resetKnocked } from './physics.js';
 import { refreshArea, reachableNear, isReachable } from './nav.js';
-import { losClear, roomName, levelOfY, world } from './world.js';
+import { losClear, roomName, roomAt, levelOfY, world } from './world.js';
+import { updateStudents, resetStudents, intrude, chasingStudents, endStudentChase, changingRoomExit, studentCandidate, scareStudent, studentsForMap, GIRLS_ROOM } from './students.js';
 import { LEVEL_H as H } from './map.js';
 import { input, consume, releaseLock, requestLock, resetInput } from './input.js';
 import * as ui from './ui.js';
@@ -28,6 +29,11 @@ export const WIN_TENTHS = 50; // 5.0 stars
 const KNOCK_SPEED = 3.0; // faster than this and you knock things over (sneaking is 2.2)
 const SCARE_RANGE = 2.7;
 const GRACE = 4; // seconds after being caught when nobody can catch you
+const INTRUDE_TENTHS = 10; // walking into the girls' changing room: one whole star …
+const INTRUDE_COOLDOWN = 40; // … at most once every 40 seconds
+const THROWN_COINS = 300; // caught by the girls and thrown out
+const THROWN_SCORE = 500;
+const STUDENT_SCORE = 150; // scaring a student (no stars – they are not staff)
 
 const SCARE = {
   locker: { base: 0.8, name: 'Skåpskräck!' },
@@ -193,6 +199,9 @@ export function newGame() {
   }
   resetPlayer();
   resetStaff();
+  resetStudents();
+  game.inGirls = false;
+  game.intrudeCD = 0;
   updateActivation(false);
   resetInput();
   clearFx();
@@ -393,6 +402,19 @@ function doScare(c) {
   addStars(tenths);
 }
 
+function doScareStudent(s) {
+  scareStudent(s, player);
+  setPlayerPose('boo');
+  sfx.boo();
+  setTimeout(() => sfx.scream(1.65 + Math.random() * 0.35, 0.85), 120);
+  scareBurst(s.x, s.y + s.ch.H + 0.2, s.z);
+  addScore(STUDENT_SCORE);
+  fun.onStudentScare(s);
+  ui.toast(`👻 Du skrämde <b>${s.name}</b>! <span class="plus">+${STUDENT_SCORE} poäng</span>`, 'good', 2000);
+  // a scream – staff close by come and have a look
+  noise(s.x, s.z, s.y, 9, 0.3);
+}
+
 function flyFrom(s, tenths) {
   if (!view.project) return;
   const q = view.project(s.x, s.y + s.ch.H, s.z);
@@ -526,6 +548,8 @@ function onAction() {
   if (st) return armPrank(st, sceneRef);
   const h = nearHide();
   if (h) return hide(h);
+  const kid = studentCandidate(player, SCARE_RANGE);
+  if (kid) return doScareStudent(kid);
   if (c && !c.kind) {
     ui.toast(`😬 ${c.s.def.name} ${c.why}`, 'info');
     return;
@@ -545,8 +569,55 @@ function promptText() {
   if (st) return st.prank === 'chair' ? '<kbd>E</kbd> Lägg en prutt-kudde på stolen' : '<kbd>E</kbd> Häll salt i kaffet';
   const h = nearHide();
   if (h) return `<kbd>E</kbd> Göm dig i ${h.name}`;
+  const kid = studentCandidate(player, SCARE_RANGE);
+  if (kid) return `<kbd>E</kbd> <span data-scare>Skräm ${kid.name}</span> (elev) <span class="bonus">+${STUDENT_SCORE} poäng</span>`;
   if (c && !c.kind) return `${c.s.def.short} ${c.why}`;
   return '';
+}
+
+// ------------------------------------------------------------------ the wrong changing room
+// Every player person is a boy, so the girls' changing room is the wrong one: walking in gives a
+// star (the whole school hears the screams) and the girls in there chase you out.
+function checkChangingRoom(dt) {
+  if (game.intrudeCD > 0) game.intrudeCD -= dt;
+  const L = levelOfY(player.y + 0.2);
+  const r = L === 0 && !player.hidden ? roomAt(0, player.x, player.z) : null;
+  const inside = !!r && r.id === GIRLS_ROOM;
+  if (inside && !game.inGirls) {
+    const girls = intrude(player);
+    fun.onIntrude(girls.length);
+    if (girls.length) {
+      sfx.scream(1.8, 1);
+      setTimeout(() => sfx.scream(2.0, 0.8), 220);
+      if (girls.length > 2) setTimeout(() => sfx.scream(1.65, 0.7), 420);
+    }
+    if (game.intrudeCD <= 0) {
+      game.intrudeCD = INTRUDE_COOLDOWN;
+      ui.toast(`🚺 <b>Fel omklädningsrum!</b> ${girls.length ? 'Tjejerna skriker och jagar dig!' : 'Tänk om någon kommer …'} <span class="plus">+${starStr(INTRUDE_TENTHS)} ★</span>`, 'bad', 3400);
+      if (girls.length) flyFrom(girls[0], INTRUDE_TENTHS);
+      alertAll(player);
+      addStars(INTRUDE_TENTHS);
+    } else if (girls.length) ui.toast('🚺 Tjejerna känner igen dig – UT!', 'bad', 2200);
+  }
+  game.inGirls = inside;
+}
+
+// A girl caught you: out you go, into the corridor (and it costs a little).
+function onThrowOut(s) {
+  if (game.state !== 'playing') return;
+  const q = changingRoomExit(player.x, player.z);
+  endStudentChase(true);
+  if (q) teleport(q.x, 0, q.z, q.yaw);
+  game.inGirls = false;
+  game.graceT = Math.max(game.graceT, 1.2);
+  fun.onThrown();
+  sfx.door(true, 1);
+  sfx.coinLoss();
+  noise(player.x, player.z, player.y, 10, 0.4);
+  const ok = spend(THROWN_COINS, `${s.name} kastade ut dig ur tjejernas omklädningsrum och du hade inte råd med böterna (−300 🪙).`);
+  game.score -= THROWN_SCORE;
+  if (!ok) return;
+  ui.toast(`🚪 <b>${s.name}</b> kastade ut dig ur tjejernas omklädningsrum! <span class="minus">−${THROWN_COINS} 🪙</span> <span class="minus">−${THROWN_SCORE} poäng</span>`, 'bad', 3400);
 }
 
 // ------------------------------------------------------------------ getting caught
@@ -599,6 +670,7 @@ function respawn() {
   player.frozen = false;
   setPlayerPose('idle');
   afterCatch(game.catcher);
+  endStudentChase(false);
   game.catcher = null;
   game.graceT = GRACE;
   game.state = 'playing';
@@ -627,6 +699,7 @@ export function update(dt, realDt, scene) {
     }
     updatePlayer(dt, { dx: 0, dy: 0, jump: false });
     updateStaff(dt, player, now, true);
+    updateStudents(dt, player, now, true);
     if (game.caughtT > 2.8 && game.state === 'caught') respawn();
     return;
   }
@@ -654,6 +727,9 @@ export function update(dt, realDt, scene) {
   if (game.state !== 'playing') return;
   for (const st of props.stations) if (st.cooldown > 0) st.cooldown -= dt;
   updateStaff(dt, player, now, game.graceT > 0);
+  updateStudents(dt, player, now, game.graceT > 0);
+  checkChangingRoom(dt);
+  if (game.state !== 'playing') return;
   // staff footsteps
   for (const s of staff) {
     if (s.speed < 0.5 || Math.abs(s.y - player.y) > 2) continue;
@@ -690,6 +766,11 @@ export function hudInfo() {
     } else if (s.state === 'scared') text = s.def.short + ' är skraj';
     chasers.push({ cls, text, icon: s.def.icon });
   }
+  const girls = chasingStudents();
+  if (girls.length) {
+    chasers.unshift({ cls: 'hunt', text: girls.length > 1 ? 'Tjejerna jagar dig!' : `${girls[0].name} jagar dig!`, icon: '👧' });
+    chase = 1;
+  }
   return { L, chasers, chase };
 }
 
@@ -702,6 +783,7 @@ export function speakFor(s, text) {
 
 export const gameHooks = {
   onCatch,
+  onThrowOut,
   onPrank,
   onSay: (s, text) => speakFor(s, text),
   onChaseStart: (s) => {
@@ -731,9 +813,9 @@ export function resume() {
 }
 
 export function staffForMap() {
-  return staff.map((s) => ({ x: s.x, z: s.z, L: staffLevel(s), color: s.def.color, hunting: s.state === 'chase' }));
+  return [...studentsForMap(), ...staff.map((s) => ({ x: s.x, z: s.z, L: staffLevel(s), color: s.def.color, hunting: s.state === 'chase' }))];
 }
 
 // For automated tests and debugging in the browser console.
-export const debug = { fun, knock, addStars, spend, onCatch, scareCandidate, doScare, hide, unhide, nearHide, nearPrank, armPrank: (st) => armPrank(st, sceneRef), onPrank, world, DEFS, say, shouldBeActive };
+export const debug = { fun, knock, addStars, checkChangingRoom, onThrowOut, doScareStudent, spend, onCatch, scareCandidate, doScare, hide, unhide, nearHide, nearPrank, armPrank: (st) => armPrank(st, sceneRef), onPrank, world, DEFS, say, shouldBeActive };
 void THREE;

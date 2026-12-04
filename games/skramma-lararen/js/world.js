@@ -20,6 +20,11 @@ export const idx = (i, k) => k * NX + i;
 export const WALL = 1; // full wall
 export const RAIL = 2; // stair railing (collides, does not block sight)
 export const BLOCK = 3; // invisible blocker (closed staircases)
+export const FENCE = 4; // the schoolyard fence (collides, you can see through it)
+// ground outside (lv.outdoor): 1 asphalt, 2 grass, 3 artificial grass, 4 sand, 5 soft rubber
+export const OUT = { asphalt: 1, grass: 2, turf: 3, sand: 4, rubber: 5 };
+const OUT_FLOOR = { 1: ['asphalt', '#9a9a97'], 2: ['grass', '#8fbf6a'], 3: ['turf', '#5fae4e'], 4: ['sand', '#e8d4a2'], 5: ['rubber', '#c8553d'] };
+const OUTSIDE_KEY = 9999; // wall faces that look out into the schoolyard
 export const STEP = 0.5; // how high you can step up
 
 export const LEVEL_COLORS = ['#2f86d6', '#2fa860', '#f0932b', '#d93a55'];
@@ -45,6 +50,10 @@ const SIGN_COLORS = {
 };
 
 export const world = {
+  facadeWindows: [], // windows in the north wall (yard.js draws them on the outside too)
+  facadeRuns: [], // wall faces on floor 0 that look out into the schoolyard
+  yardTiles: [], // tiles on floor 0 that have schoolyard in them
+  yardVisible: false,
   levels: [],
   rooms: [],
   doors: [],
@@ -64,6 +73,7 @@ function makeLevel(L) {
     outer: new Uint8Array(n),
     hole: new Uint8Array(n),
     room: new Uint8Array(n),
+    outdoor: new Uint8Array(n), // schoolyard ground type (see OUT), 0 = inside
     keep: new Uint8Array(n), // keep clear of furniture (doors, stairs)
     occ: new Int16Array(n), // furniture: 0 = free, >0 static furniture id+1, <0 knockable -(id+1)
     boxes: [],
@@ -133,6 +143,8 @@ function buildGrids() {
       }
     });
   }
+  // 2b. the schoolyard on floor 0 (its fence is worked out separately from the building's walls)
+  buildYardGrid(levels[0]);
   // 3. rooms
   for (const room of world.rooms) {
     const lv = levels[room.level];
@@ -251,10 +263,74 @@ function buildGrids() {
         }
     }
   }
-  // entrances: keep clear
+  // entrances: open onto the schoolyard, and keep clear on both sides
   for (const e of M.ENTRANCES) {
     const lv = levels[e.level];
-    for (let k = ck(e.z); k < ck(e.z + 2.5); k++) for (let i = ci(e.x - e.w / 2 - 0.5); i < ci(e.x + e.w / 2 + 0.5); i++) lv.keep[idx(i, k)] = 1;
+    const k = ck(e.z);
+    for (let i = ci(e.x - e.w / 2); i < ci(e.x + e.w / 2); i++) {
+      lv.wall[idx(i, k)] = 0;
+      lv.floor[idx(i, k)] = 1;
+    }
+    for (let k2 = ck(e.z - 3); k2 < ck(e.z + 2.5); k2++) for (let i = ci(e.x - e.w / 2 - 0.5); i < ci(e.x + e.w / 2 + 0.5); i++) if (inside(i, k2)) lv.keep[idx(i, k2)] = 1;
+  }
+}
+
+function inRects(list, x, z) {
+  for (const r of list || []) if (x >= r[0] && x < r[2] && z >= r[1] && z < r[3]) return true;
+  return false;
+}
+function yardGround(x, z) {
+  const Y = M.YARD;
+  if (inRects(Y.turf, x, z)) return OUT.turf;
+  if (inRects(Y.sand, x, z)) return OUT.sand;
+  if (inRects(Y.rubber, x, z)) return OUT.rubber;
+  if (inRects(Y.grass, x, z)) return OUT.grass;
+  return OUT.asphalt;
+}
+// Ground cells north of the building. The cells on the edge become the fence – except along the
+// building, where the yard runs right up to the school's outer wall (or becomes that wall where
+// floor 0 has no rooms behind it).
+function buildYardGrid(lv) {
+  const [x0, z0, x1, z1] = M.YARD.rect;
+  const mask = new Uint8Array(NX * NZ);
+  const building = (c) => lv.floor[c] || lv.wall[c];
+  for (let k = 0; k < NZ; k++)
+    for (let i = 0; i < NX; i++) {
+      const x = centerX(i);
+      const z = centerZ(k);
+      if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+      if (building(idx(i, k))) continue;
+      mask[idx(i, k)] = 1;
+    }
+  const cells = [];
+  for (let k = 0; k < NZ; k++)
+    for (let i = 0; i < NX; i++) {
+      const c = idx(i, k);
+      if (!mask[c]) continue;
+      let edge = false;
+      let towardsSchool = false;
+      for (let dk = -1; dk <= 1; dk++)
+        for (let di = -1; di <= 1; di++) {
+          const a = i + di;
+          const b = k + dk;
+          if (!inside(a, b)) {
+            edge = true;
+            continue;
+          }
+          const n = idx(a, b);
+          if (mask[n] || building(n)) continue;
+          edge = true;
+          if (dk > 0 && centerZ(b) > z1 - 0.01) towardsSchool = true;
+        }
+      cells.push([c, edge, towardsSchool]);
+    }
+  for (const [c, edge, towardsSchool] of cells) {
+    lv.floor[c] = 1;
+    lv.outdoor[c] = yardGround(centerX(c % NX), centerZ(Math.floor(c / NX)));
+    if (edge) {
+      lv.wall[c] = towardsSchool ? WALL : FENCE;
+      if (towardsSchool) lv.outer[c] = 1;
+    }
   }
 }
 
@@ -341,6 +417,11 @@ function buildCollision() {
       addBox(lv, { x0: d.c - d.w / 2, x1: d.c + d.w / 2, z0: z, z1: z + C, y0: lv.y + top, y1: lv.y + H, kind: 'lintel' });
     }
   }
+  for (const e of M.ENTRANCES) {
+    const lv = world.levels[e.level];
+    const z = OZ + ck(e.z) * C;
+    addBox(lv, { x0: e.x - e.w / 2, x1: e.x + e.w / 2, z0: z, z1: z + C, y0: lv.y + 2.6, y1: lv.y + H, kind: 'lintel' });
+  }
   for (const lv of world.levels) {
     const rects = greedy((i, k) => lv.wall[idx(i, k)]);
     for (const r of rects) {
@@ -351,7 +432,7 @@ function buildCollision() {
         z1: OZ + (r.k1 + 1) * C,
         y0: lv.y,
         y1: lv.y + H,
-        kind: r.key === WALL ? 'wall' : r.key === RAIL ? 'rail' : 'block',
+        kind: r.key === WALL ? 'wall' : r.key === RAIL ? 'rail' : r.key === FENCE ? 'fence' : 'block',
       });
     }
   }
@@ -430,7 +511,17 @@ export function roomName(L, x, z) {
   if (r) return r.name;
   const s = stairAt(x, z, L);
   if (s) return s.name;
+  if (isOutdoor(L, x, z)) return M.YARD.name;
   return M.HALL_NAMES[L];
+}
+
+// Is (x, z) out in the schoolyard? (0 = no, otherwise the kind of ground, see OUT)
+export function isOutdoor(L, x, z) {
+  const lv = world.levels[L];
+  const i = cellI(x);
+  const k = cellK(z);
+  if (!lv || !inside(i, k)) return 0;
+  return lv.outdoor[idx(i, k)];
 }
 
 export function isFree(L, x, z) {
@@ -469,6 +560,11 @@ function makeSharedTextures() {
   surfaces.wood = T.woodSurface();
   surfaces.concrete = T.concreteSurface();
   surfaces.ceiling = T.ceilingSurface();
+  surfaces.asphalt = T.asphaltSurface();
+  surfaces.grass = T.grassSurface();
+  surfaces.turf = T.turfSurface();
+  surfaces.sand = T.sandSurface();
+  surfaces.rubber = T.rubberSurface();
   shared.outside = T.outsideTexture();
   shared.lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.35, 2.2) });
   shared.glass = new THREE.MeshBasicMaterial({ map: shared.outside, vertexColors: true });
@@ -505,13 +601,18 @@ function levelMaterials(lv) {
     tile: floor(surfaces.tile, 0.2, 0.25, 0.8),
     wood: floor(surfaces.wood, 0.38, 0.2, 0.7),
     concrete: floor(surfaces.concrete, 0.78, 0.1, 0.6),
+    asphalt: floor(surfaces.asphalt, 0.9, 0.05, 0.8),
+    grass: floor(surfaces.grass, 0.95, 0.03, 1.0),
+    turf: floor(surfaces.turf, 0.85, 0.04, 0.8),
+    sand: floor(surfaces.sand, 0.97, 0.02, 1.0),
+    rubber: floor(surfaces.rubber, 0.9, 0.04, 0.7),
     ceiling: std({ map: surfaces.ceiling.map, normalMap: surfaces.ceiling.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.92, envMapIntensity: 0.08 }),
     furn: std({ roughness: 0.55, envMapIntensity: 0.2 }),
     board: std({ roughness: 0.15, envMapIntensity: 0.35, vertexColors: false }),
   };
 }
 
-const UV_SCALE = { lino: 2, carpet: 1.5, tile: 0.6, wood: 2.5, concrete: 2.5 };
+const UV_SCALE = { lino: 2, carpet: 1.5, tile: 0.6, wood: 2.5, concrete: 2.5, asphalt: 4, grass: 3, turf: 2, sand: 3, rubber: 2 };
 
 function makeTiles(lv) {
   lv.tiles = [];
@@ -533,6 +634,7 @@ function buildWalls(lv) {
   const walkable = (c) => (lv.floor[c] || lv.hole[c]) && lv.wall[c] !== WALL;
   const emit = (dir, line, a0, a1, key) => {
     // dir: 0 = face looking -z, 1 = +z, 2 = -x, 3 = +x ; key = room index + 1 of the side we look from
+    if (key === OUTSIDE_KEY) return emitFacade(b, dir, line, a0, a1, y0);
     const base = col(wallColorFor(lv.L, key - 1));
     const isHall = key - 1 === 0 || ['stairs', 'lobby'].includes(world.rooms[key - 2] ? world.rooms[key - 2].type : '');
     // soft darkening near the floor and the ceiling (ambient occlusion)
@@ -559,7 +661,7 @@ function buildWalls(lv) {
       let run = null;
       for (let i = 0; i <= NX; i++) {
         let key = 0;
-        if (i < NX && inside(i, nk) && lv.wall[idx(i, k)] === WALL && walkable(idx(i, nk))) key = lv.room[idx(i, nk)] + 1;
+        if (i < NX && inside(i, nk) && lv.wall[idx(i, k)] === WALL && walkable(idx(i, nk))) key = lv.outdoor[idx(i, nk)] ? OUTSIDE_KEY : lv.room[idx(i, nk)] + 1;
         if (run && (key !== run.key || !key)) {
           emit(dir, zl, OX + run.i0 * C, OX + i * C, run.key);
           run = null;
@@ -573,7 +675,7 @@ function buildWalls(lv) {
       let run = null;
       for (let k = 0; k <= NZ; k++) {
         let key = 0;
-        if (k < NZ && inside(ni, k) && lv.wall[idx(i, k)] === WALL && walkable(idx(ni, k))) key = lv.room[idx(ni, k)] + 1;
+        if (k < NZ && inside(ni, k) && lv.wall[idx(i, k)] === WALL && walkable(idx(ni, k))) key = lv.outdoor[idx(ni, k)] ? OUTSIDE_KEY : lv.room[idx(ni, k)] + 1;
         if (run && (key !== run.key || !key)) {
           emit(dir, xl, OZ + run.k0 * C, OZ + k * C, run.key);
           run = null;
@@ -651,11 +753,24 @@ function buildWalls(lv) {
     }
   }
   for (const e of M.ENTRANCES.filter((e) => e.level === lv.L)) {
-    const z = e.z + C + 0.02;
-    b.box(e.x - e.w / 2 - 0.1, lv.y, z, e.x + e.w / 2 + 0.1, lv.y + 2.6, z + 0.08, col('#2e3a46'));
-    b.box(e.x - e.w / 2, lv.y + 0.001, z + 0.1, e.x + e.w / 2, lv.y + 0.02, z + 1.6, col('#3a332c'));
+    // an open doorway: wall above (plaster inside, brick outside), a dark metal frame and door mats
+    const z = OZ + ck(e.z) * C;
+    const x0 = e.x - e.w / 2;
+    const x1 = e.x + e.w / 2;
+    const metal = col('#2e3a46');
+    b.box(x0, lv.y + 2.6, z, x1, lv.y + H, z + C, col(TYPE_WALL.hall));
+    b.box(x0, lv.y + 2.5, z - 0.03, x1, lv.y + 2.62, z + C + 0.03, metal);
+    for (const x of [x0, x1 - 0.1]) b.box(x, lv.y, z - 0.03, x + 0.1, lv.y + 2.6, z + C + 0.03, metal);
+    b.box(x0 + 0.1, lv.y + 0.001, z + C, x1 - 0.1, lv.y + 0.015, z + C + 1.6, col('#3a332c'));
+    b.box(x0 + 0.1, lv.y + 0.001, z - 1.4, x1 - 0.1, lv.y + 0.015, z, col('#3a332c'));
   }
   lv.structBatch = b; // light fixtures and window frames are added later
+}
+
+// Wall faces that look out into the schoolyard are drawn by yard.js as one brick facade
+// (with the floors above), so here they are only remembered.
+function emitFacade(b, dir, line, a0, a1, y0) {
+  world.facadeRuns.push({ dir, line, a0, a1, y0 });
 }
 
 function stairSteps(b, x0, x1, z0, z1, up, y0, rise, n) {
@@ -685,11 +800,12 @@ function buildFloors(lv) {
   const rects = greedy((i, k) => {
     const c = idx(i, k);
     if (!lv.floor[c] || lv.wall[c] === WALL) return 0;
+    if (lv.outdoor[c]) return 1000 + lv.outdoor[c];
     return lv.room[c] + 1;
   });
   let gymRoom = null;
   for (const r of rects) {
-    const [kind, color] = floorFor(r.key - 1);
+    const [kind, color] = r.key > 1000 ? OUT_FLOOR[r.key - 1000] : floorFor(r.key - 1);
     if (kind === 'gym') {
       gymRoom = world.rooms[r.key - 2];
       continue;
@@ -723,6 +839,7 @@ function buildCeiling(lv) {
   const rects = greedy((i, k) => {
     const c = idx(i, k);
     if (!lv.floor[c] && !lv.wall[c] && !lv.hole[c]) return 0;
+    if (lv.outdoor[c]) return 0;
     if (above && above.hole[c]) return 0;
     return 1;
   });
@@ -744,7 +861,7 @@ function buildCeiling(lv) {
           break;
         }
         const c = idx(i, k);
-        if ((!lv.floor[c] && !lv.hole[c]) || lv.wall[c] || (above && above.hole[c])) ok = false;
+        if ((!lv.floor[c] && !lv.hole[c]) || lv.wall[c] || lv.outdoor[c] || (above && above.hole[c])) ok = false;
       }
       if (!ok) continue;
       sb.box(x - 0.66, lv.y + H - 0.06, z - 0.26, x + 0.66, lv.y + H, z + 0.26, housing, false);
@@ -794,6 +911,9 @@ function buildWindows(lv) {
         const zs = [Math.min(line, line + nrm * 0.2), Math.max(line, line + nrm * 0.2)];
         sb.box(m - w / 2 - 0.12, y0 - 0.09, zs[0], m + w / 2 + 0.12, y0 - 0.05, zs[1], sill);
         lv.windowLights.push({ x: m, z: line + nrm * 0.35, nx: 0, nz: nrm });
+        // the same window seen from the schoolyard
+        const back = line - nrm * C;
+        if (nrm > 0 && Math.abs(back) < 0.01) world.facadeWindows.push({ L: lv.L, x: m, z: back, w, y0, y1 });
       } else {
         const x = line + off;
         const a = nrm < 0 ? [m - w / 2, m + w / 2] : [m + w / 2, m - w / 2];
@@ -817,8 +937,8 @@ function buildWindows(lv) {
     for (const [dir, nk, zl] of [[0, k - 1, OZ + k * C], [1, k + 1, OZ + (k + 1) * C]]) {
       let run = null;
       for (let i = 0; i <= NX; i++) {
-        const ok = i < NX && inside(i, nk) && lv.outer[idx(i, k)] && lv.wall[idx(i, k)] === WALL && lv.floor[idx(i, nk)] && !lv.wall[idx(i, nk)];
-        const okLevel = lv.L > 0 || k <= 5;
+        const ok = i < NX && inside(i, nk) && lv.outer[idx(i, k)] && lv.wall[idx(i, k)] === WALL && lv.floor[idx(i, nk)] && !lv.wall[idx(i, nk)] && !lv.outdoor[idx(i, nk)];
+        const okLevel = lv.L > 0 || OZ + k * C <= 0.5;
         if (run && !(ok && okLevel)) {
           place(dir, zl, OX + run * C, OX + i * C);
           run = null;
@@ -832,7 +952,7 @@ function buildWindows(lv) {
       for (const [dir, ni, xl] of [[2, i - 1, OX + i * C], [3, i + 1, OX + (i + 1) * C]]) {
         let run = null;
         for (let k = 0; k <= NZ; k++) {
-          const ok = k < NZ && inside(ni, k) && lv.outer[idx(i, k)] && lv.wall[idx(i, k)] === WALL && lv.floor[idx(ni, k)] && !lv.wall[idx(ni, k)];
+          const ok = k < NZ && inside(ni, k) && lv.outer[idx(i, k)] && lv.wall[idx(i, k)] === WALL && lv.floor[idx(ni, k)] && !lv.wall[idx(ni, k)] && !lv.outdoor[idx(ni, k)];
           if (run !== null && !ok) {
             place(dir, xl, OZ + run * C, OZ + k * C);
             run = null;
@@ -841,13 +961,9 @@ function buildWindows(lv) {
         }
       }
     }
-  // entrances: big glass doors looking out at the schoolyard
+  // entrances: daylight comes in through the open doors
   for (const e of M.ENTRANCES.filter((e) => e.level === lv.L)) {
-    const z = e.z + C + 0.11;
-    const u0 = e.x / 30;
-    const u1 = (e.x + e.w) / 30;
-    glass.quad([e.x - e.w / 2, lv.y, z], [e.x + e.w / 2, lv.y, z], [e.x + e.w / 2, lv.y + 2.5, z], [e.x - e.w / 2, lv.y + 2.5, z], [0, 0, 1], glassCol, [[u0, 0.05], [u1, 0.05], [u1, 0.6], [u0, 0.6]]);
-    sb.box(e.x - 0.04, lv.y, z + 0.005, e.x + 0.04, lv.y + 2.5, z + 0.03, col('#2e3a46'));
+    const z = OZ + ck(e.z) * C + C;
     lv.windowLights.push({ x: e.x, z: z + 0.5, nx: 0, nz: 1, big: true });
   }
 }
@@ -977,8 +1093,11 @@ function buildSigns(lv, atlas) {
     }
   }
   for (const e of M.ENTRANCES.filter((e) => e.level === lv.L)) {
-    const uv = atlas.add(e.name.toUpperCase(), '#2e3a46', '#ffffff', 'Låst under skoltid');
-    put(e.x, lv.y + 2.65, e.z + C + 0.13, 1.6, 0.4, 's', uv);
+    const z = OZ + ck(e.z) * C;
+    const uvIn = atlas.add(e.name.toUpperCase(), '#2e3a46', '#ffffff', 'Ut till skolgården');
+    put(e.x, lv.y + 2.85, z + C + 0.015, 1.6, 0.4, 's', uvIn);
+    const uvOut = atlas.add(e.name.toUpperCase(), '#2e3a46', '#ffffff', 'Välkommen!');
+    put(e.x, lv.y + 3.4, -1.53, 1.6, 0.4, 'n', uvOut); // standing on the front edge of the canopy (yard.js)
   }
   for (const s of M.CLOSED_STAIRS.filter((s) => s.level === lv.L)) {
     const uv = atlas.add(s.sign, '#b3261e', '#ffffff');
@@ -994,6 +1113,10 @@ export function buildWorld(scene) {
   makeSharedTextures();
   buildGrids();
   buildCollision();
+  const lv0 = world.levels[0];
+  const yt = new Set();
+  for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) if (lv0.outdoor[idx(i, k)]) yt.add(tileOf(centerX(i), centerZ(k)));
+  world.yardTiles = [...yt];
   const atlas = new T.SignAtlas();
   world.signAtlas = atlas;
   for (const lv of world.levels) {
@@ -1028,6 +1151,7 @@ export function finishStructure() {
 const LAMP_COLOR = [1.0, 0.97, 0.9];
 const WIN_COLOR = [0.78, 0.9, 1.08];
 const AMBIENT = [0.2, 0.195, 0.19];
+const DAYLIGHT = [1.22, 1.2, 1.12]; // out in the schoolyard
 export function bakeLighting() {
   const CW = NX / 2;
   const CH = NZ / 2;
@@ -1041,6 +1165,13 @@ export function bakeLighting() {
         const z = OZ + (b + 0.5) * 0.5;
         const c = idx(a * 2, b * 2);
         if (!lv.floor[c] && !lv.hole[c]) continue;
+        if (lv.outdoor[c]) {
+          const o = (b * CW + a) * 3;
+          E[o] = DAYLIGHT[0];
+          E[o + 1] = DAYLIGHT[1];
+          E[o + 2] = DAYLIGHT[2];
+          continue;
+        }
         let r = AMBIENT[0];
         let g = AMBIENT[1];
         let bl = AMBIENT[2];
@@ -1077,6 +1208,9 @@ export function bakeLighting() {
     // 2. soft shadows on the fine grid
     const blockedWall = (i, k) => !inside(i, k) || lv.wall[idx(i, k)] === WALL || (!lv.floor[idx(i, k)] && !lv.hole[idx(i, k)]);
     const blockedAll = (i, k) => blockedWall(i, k) || lv.occ[idx(i, k)] > 0;
+    // outside, only real walls (and things standing on the ground) shade: the open sky is all around
+    const blockedOut = (i, k) => inside(i, k) && lv.wall[idx(i, k)] === WALL;
+    const blockedOutAll = (i, k) => blockedOut(i, k) || (inside(i, k) && lv.occ[idx(i, k)] > 0);
     const ao = (i, k, fn, R, strength) => {
       let w = 0;
       let o = 0;
@@ -1107,8 +1241,9 @@ export function bakeLighting() {
         const b0 = Math.floor(fz);
         const tx = fx - a0;
         const tz = fz - b0;
-        const aoW = ao(i, k, blockedWall, 4, 0.55);
-        const aoA = Math.min(aoW, ao(i, k, blockedAll, 3, 0.6)) * (lv.occ[c] > 0 ? 0.55 : 1);
+        const out = lv.outdoor[c];
+        const aoW = ao(i, k, out ? blockedOut : blockedWall, 4, out ? 0.35 : 0.55);
+        const aoA = Math.min(aoW, ao(i, k, out ? blockedOutAll : blockedAll, 3, 0.6)) * (lv.occ[c] > 0 ? 0.55 : 1);
         for (let ch = 0; ch < 3; ch++) {
           const e00 = E[(b0 * CW + a0) * 3 + ch];
           const e10 = E[(b0 * CW + a0 + 1) * 3 + ch];
@@ -1282,8 +1417,14 @@ export function updateVisibility(L, eyes, player) {
   for (const lv of world.levels) lv.tileVis.fill(0);
   const lv = world.levels[L];
   let any = false;
-  for (const e of eyes) if (fov(lv, e.x, e.z, 42)) any = true;
+  let outside = false;
+  for (const e of eyes) {
+    if (fov(lv, e.x, e.z, 42)) any = true;
+    if (L === 0 && isOutdoor(0, e.x, e.z)) outside = true;
+  }
   markAround(lv, player.x, player.z);
+  // out in the schoolyard you can see all of it
+  if (outside) for (const t of world.yardTiles) lv.tileVis[t] = 1;
   if (!any) lv.tileVis.fill(1); // camera somewhere odd: draw the whole floor rather than nothing
   // stairwells: look up / down to the next floor
   for (const s of world.stairs) {
@@ -1297,6 +1438,7 @@ export function updateVisibility(L, eyes, player) {
     for (const e of eyes) fov(other, e.x, e.z, 18);
     markAround(other, cx, cz);
   }
+  world.yardVisible = L === 0 && world.yardTiles.some((t) => world.levels[0].tileVis[t] === 1);
   const drawn = [];
   for (const l of world.levels) {
     let n = 0;

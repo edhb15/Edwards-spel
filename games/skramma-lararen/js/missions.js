@@ -82,6 +82,24 @@ function templates(ctx) {
       },
     },
     {
+      id: 'students',
+      make() {
+        return { text: 'Skräm 3 elever', goal: 3, reward: 250, test: (e) => e.type === 'student' };
+      },
+    },
+    {
+      id: 'yard',
+      make() {
+        return { text: 'Spring ut på skolgården', goal: 1, reward: 150, test: (e) => e.type === 'yard' };
+      },
+    },
+    {
+      id: 'girls',
+      make() {
+        return { text: 'Smyg in i fel omklädningsrum (tjejernas!)', goal: 1, reward: 300, test: (e) => e.type === 'intrude' };
+      },
+    },
+    {
       id: 'scare-n',
       make() {
         return { text: 'Skräm 3 olika personer', goal: 3, reward: 450, seen: new Set(), test(e) {

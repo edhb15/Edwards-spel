@@ -3,13 +3,14 @@
 import * as THREE from '../lib/three.min.js';
 import { Missions } from './missions.js';
 import * as P from './progress.js';
-import { world, levelOfY, roomAt, tileVisible } from './world.js';
+import { world, levelOfY, roomAt, tileVisible, isOutdoor } from './world.js';
 import { props } from './props.js';
 import { reachableNear } from './nav.js';
 import { LEVEL_H as H } from './map.js';
 import * as ui from './ui.js';
 import { sfx } from './audio.js';
 import { staff, setStationOverride, redirectStaff } from './staff.js';
+import { chasingStudents, studentsEvent } from './students.js';
 import { rng } from './geo.js';
 
 let ctx = null; // { game, player, scene, addCoins, addScore }
@@ -28,6 +29,8 @@ function resetRun() {
     calmT: 0,
     roomId: null,
     roomT: 0,
+    outside: false,
+    studentScares: 0,
     newAchievements: [],
     crayons: 0,
     missionsDone: 0,
@@ -157,6 +160,23 @@ export function onPrank(s, kind, tenths) {
   return pts;
 }
 
+export function onStudentScare(s) {
+  run.studentScares++;
+  missions.event({ type: 'student', student: s });
+  renderMissions();
+}
+
+export function onIntrude(n) {
+  missions.event({ type: 'intrude', girls: n });
+  renderMissions();
+}
+
+// thrown out of the girls' changing room: that is not "getting away"
+export function onThrown() {
+  run.wasChased = false;
+  run.calmT = 0;
+}
+
 export function onKnock(o) {
   P.progress().stats.knocks++;
   P.save();
@@ -227,7 +247,7 @@ export function updateFun(dt, playing) {
     if (Math.hypot(c.x - p.x, c.z - p.z) < 0.95) takeCrayon(c);
   }
   // escaping a chase
-  const chasing = staff.some((s) => s.state === 'chase');
+  const chasing = staff.some((s) => s.state === 'chase') || chasingStudents().length > 0;
   const hunting = staff.some((s) => ['chase', 'search', 'alerted'].includes(s.state));
   if (chasing) {
     run.wasChased = true;
@@ -250,6 +270,12 @@ export function updateFun(dt, playing) {
     run.roomT = 0.3;
     const r = roomAt(L, p.x, p.z);
     const id = r ? r.id : null;
+    const outside = L === 0 && isOutdoor(0, p.x, p.z) > 0;
+    if (outside && !run.outside) {
+      missions.event({ type: 'yard' });
+      renderMissions();
+    }
+    run.outside = outside;
     if (id !== run.roomId) {
       run.roomId = id;
       if (r) {
@@ -378,6 +404,7 @@ function updateEvents(dt) {
       event.nextIn = 75 + Math.random() * 40;
       ui.showEvent(null);
       redirectStaff(() => true);
+      studentsEvent(null);
     }
     return;
   }
@@ -392,6 +419,7 @@ function updateEvents(dt) {
   ui.showEvent(EVENTS[type]);
   // everybody who is not chasing you goes to the event
   redirectStaff((s) => s.state !== 'chase');
+  studentsEvent(type);
 }
 export function currentEvent() {
   return event.type;

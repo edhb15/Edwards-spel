@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.min.js';
 import { makeCharacter, animate, disposeCharacter, PLAYER_LOOK } from './characters.js';
 import { moveCircle, fall } from './collide.js';
-import { queryBoxes, levelOfY, stairAt } from './world.js';
+import { queryBoxes, levelOfY, stairAt, isOutdoor } from './world.js';
 import { LEVEL_H as H, PLAYER_START } from './map.js';
 import { input } from './input.js';
 
@@ -228,14 +228,14 @@ export function updateCamera(camera, dt, override) {
   if (L + 1 < 4) queryBoxes(L + 1, tx, tz, want + 1, boxes);
   for (const b of boxes) {
     if (b.kind === 'furn' && b.y1 - b.y0 < 1.6) continue;
-    if (b.kind === 'block') continue;
+    if (b.kind === 'block' || b.kind === 'fence') continue;
     const h = rayBox(tx, ty, tz, dx, dy, dz, b);
     if (h < t) t = h;
   }
   // ceiling and floor
   const levelY = L * H;
   const onStairs = stairAt(player.x, player.z, L);
-  const ceil = onStairs ? levelY + 2 * H - 0.4 : levelY + H - 0.25;
+  const ceil = onStairs ? levelY + 2 * H - 0.4 : isOutdoor(L, player.x, player.z) ? levelY + 12 : levelY + H - 0.25;
   if (ty + dy * t > ceil) t = Math.min(t, (ceil - ty) / dy);
   if (ty + dy * t < player.y + 0.25 && dy < 0) t = Math.min(t, (player.y + 0.25 - ty) / dy);
   const target = Math.max(0.25, want * t - 0.15);
