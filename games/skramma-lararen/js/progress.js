@@ -4,7 +4,7 @@ const KEY = 'skramma-lararen:progress';
 export const START_BANK = 1000; // a welcome gift in the piggy bank, so you can buy something right away
 
 const defaults = () => ({
-  stats: { games: 0, wins: 0, scares: 0, pranks: 0, knocks: 0, caught: 0, missions: 0, lockerScares: 0, bestScore: null, fastestWin: null, banked: 0 },
+  stats: { games: 0, wins: 0, scares: 0, pranks: 0, knocks: 0, caught: 0, missions: 0, lockerScares: 0, bestScore: null, fastestWin: null, banked: 0, matches: 0, footballWins: 0, basketWins: 0 },
   crayons: {},
   achievements: {},
   outfit: 'standard',
@@ -185,6 +185,9 @@ export const ACHIEVEMENTS = [
   { id: 'escape', icon: '🐍', name: 'Hal som en ål', desc: 'Undkom 3 jakter i samma runda.' },
   { id: 'zero', icon: '🪙', name: 'På håret', desc: 'Ha exakt 0 pengar – och klara dig.' },
   { id: 'regular', icon: '🎮', name: 'Stammis', desc: 'Spela 10 rundor.' },
+  { id: 'match-win', icon: '⚽', name: 'Skolgårdens stjärna', desc: 'Vinn en match mot eleverna.' },
+  { id: 'both-sports', icon: '🏀', name: 'Allround', desc: 'Vinn både en fotbollsmatch och en basketmatch (totalt).' },
+  { id: 'shutout', icon: '🧤', name: 'Nolla', desc: 'Vinn en match utan att eleverna får ett enda mål eller en enda korg.' },
 ];
 
 // Unlock an achievement. Returns the achievement if it is new.

@@ -166,6 +166,20 @@ export function onStudentScare(s) {
   renderMissions();
 }
 
+// a match against the students (match.js) ended
+export function onMatch(sport, won, info) {
+  missions.event({ type: 'match', sport, won });
+  const st = P.progress().stats;
+  if (won) achieve('match-win');
+  if ((st.footballWins || 0) > 0 && (st.basketWins || 0) > 0) achieve('both-sports');
+  if (won && info.score[1] === 0 && !info.forfeit) achieve('shutout');
+  renderMissions();
+}
+export function onMatchGoal(sport, info) {
+  missions.event({ type: 'match-goal', sport, three: !!info.three });
+  renderMissions();
+}
+
 export function onIntrude(n) {
   missions.event({ type: 'intrude', girls: n });
   renderMissions();

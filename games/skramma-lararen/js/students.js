@@ -37,7 +37,8 @@ const EYES = ['#4a7fb5', '#3e2723', '#3f6b3a', '#5d6d7e', '#6d4c41'];
 
 // Where the students are and what they do there. act: what they do when they stand still.
 const GROUPS = [
-  { zone: 'pitch', n: 4, play: true },
+  { zone: 'pitch', n: 6, play: true },
+  { zone: 'court', n: 3, play: true },
   { zone: 'yard', n: 5, acts: ['idle', 'phone', 'look', 'idle', 'read'] },
   { zone: 'hall0', n: 2, acts: ['idle', 'phone', 'read'] },
   { zone: 'hall1', n: 2, acts: ['idle', 'phone', 'read', 'look'] },
@@ -61,6 +62,10 @@ function inPitch(x, z) {
   const p = YARD.pitch;
   return x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1;
 }
+export function inCourt(x, z) {
+  const c = YARD.courtArea;
+  return x > c[0] && x < c[2] && z > c[1] && z < c[3];
+}
 function hallTest(L) {
   return (x, z) => !isOutdoor(L, x, z) && !roomAt(L, x, z);
 }
@@ -72,7 +77,8 @@ function roomTest(L, id) {
 }
 const ZONES = {
   pitch: { L: 0, rects: () => [[YARD.pitch.x0 + 1, YARD.pitch.z0 + 1, YARD.pitch.x1 - 1, YARD.pitch.z1 - 1]], test: (x, z) => isOutdoor(0, x, z) > 0 },
-  yard: { L: 0, rects: () => [[YARD.rect[0] + 1, YARD.rect[1] + 1, YARD.rect[2] - 1, YARD.rect[3] - 1.2]], test: (x, z) => isOutdoor(0, x, z) > 0 && !inPitch(x + 0.5, z + 0.5) && !inPitch(x - 0.5, z - 0.5) },
+  court: { L: 0, rects: () => [[YARD.courtArea[0] + 1, YARD.courtArea[1] + 1.2, YARD.courtArea[2] - 1, YARD.courtArea[3] - 0.6]], test: (x, z) => isOutdoor(0, x, z) > 0 },
+  yard: { L: 0, rects: () => [[YARD.rect[0] + 1, YARD.rect[1] + 1, YARD.rect[2] - 1, YARD.rect[3] - 1.2]], test: (x, z) => isOutdoor(0, x, z) > 0 && !inPitch(x + 0.5, z + 0.5) && !inPitch(x - 0.5, z - 0.5) && !inCourt(x + 0.5, z + 0.5) && !inCourt(x - 0.5, z - 0.5) },
   hall0: { L: 0, rects: () => [[0, 0, 30, 52]], test: hallTest(0) },
   hall1: { L: 1, rects: () => [[0, 0, 60, 50]], test: hallTest(1) },
   hall2: { L: 2, rects: () => [[0, 0, 60, 37]], test: hallTest(2) },
@@ -332,13 +338,14 @@ export function updateStudents(dt, p, now, grace) {
   searches = 0;
   if (helloT > 0) helloT -= dt;
   const pL = levelOfY(p.y + 0.1);
-  for (const s of students) updateOne(s, dt, p, pL, grace);
+  for (const s of students) if (s.state !== 'match') updateOne(s, dt, p, pL, grace);
   // keep people from walking inside each other (students give way to staff and the player)
   for (let i = 0; i < students.length; i++) {
     const a = students[i];
-    if (!a.visible) continue;
+    if (!a.visible || a.state === 'match') continue;
     for (let j = i + 1; j < students.length; j++) {
       const b = students[j];
+      if (b.state === 'match') continue;
       const k = overlap(a, b, 0.55);
       if (k) {
         nudge(a, -k.x * 0.5, -k.z * 0.5);
@@ -606,11 +613,39 @@ export function scareStudent(s, p) {
   faceTo(s, Math.atan2(-(p.x - s.x), -(p.z - s.z)), 1, 1);
 }
 
+// ---------------------------------------------------------------------------- matches
+// The matches (match.js) borrow students: while they play, the match moves and poses them.
+export function claimStudent(s) {
+  setState(s, 'match');
+  s.pose = 'idle';
+  s.poseRestart = true;
+  s.vy = 0;
+  s.bubbleT = 0;
+  if (s.bubble) s.bubble.visible = false;
+}
+export function releaseStudent(s) {
+  setState(s, 'idle');
+  s.y = 0;
+  s.vy = 0;
+  s.speed = 0;
+  s.zone = s.home;
+  s.idleT = 1 + rand() * 3;
+  s.act = pick(s.acts);
+  s.pose = s.play ? 'idle' : s.act;
+  s.poseRestart = true;
+  s.ch.poseSide = 0;
+  s.ch.setMood(0);
+}
+// Students outside on the ground floor who are free to play (not scared, not chasing anybody).
+export function freeOutside() {
+  return students.filter((s) => (s.state === 'idle' || s.state === 'walk') && studentLevel(s) === 0 && isOutdoor(0, s.x, s.z) > 0);
+}
+
 // ---------------------------------------------------------------------------- school events
 // During the break and the fire drill the kids in the halls on the lower floors go outside.
 export function studentsEvent(type) {
   for (const s of students) {
-    if (['girls', 'pitch', 'yard', 'matsal'].includes(s.home)) continue;
+    if (['girls', 'pitch', 'court', 'yard', 'matsal'].includes(s.home)) continue;
     const out = (type === 'rast' && (s.home === 'hall0' || s.home === 'hall1' || s.home === 'boys')) || (type === 'brand' && ['hall0', 'hall1', 'boys'].includes(s.home));
     const zone = out ? 'yard' : s.home;
     if (zone === s.zone) continue;
@@ -631,10 +666,12 @@ export function animateStudents(dt, camera) {
     ch.root.position.set(s.x, s.y, s.z);
     ch.root.rotation.y = s.yaw;
     const moving = s.speed > 0.2;
-    const pose = moving && s.state !== 'scared' && s.state !== 'shock' ? 'idle' : s.pose || 'idle';
-    if (pose !== s.animPose) {
+    // in a match the match decides the pose (kicks, shots …), also while running
+    const pose = moving && s.state !== 'scared' && s.state !== 'shock' && s.state !== 'match' ? 'idle' : s.pose || 'idle';
+    if (pose !== s.animPose || s.poseRestart) {
       s.animPose = pose;
       s.poseT = 0;
+      s.poseRestart = false;
     }
     s.poseT = (s.poseT || 0) + dt;
     animate(ch, dt, { speed: s.speed, pose, t: s.poseT });

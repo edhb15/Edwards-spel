@@ -802,3 +802,149 @@ body.touch #missions .m small { font-size: 10px; }
   .shop-note { display: none; }
   .card.wide .btn.shop-back { padding: 6px 18px; font-size: 14px; }
 }
+
+/* ------------------------------------------------------------------ matches against the students */
+.card.challenge { width: min(520px, 100%); }
+.card.challenge .sub { margin: 0 0 10px; }
+.stakes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 10px; }
+.stakes > div { border-radius: 16px; padding: 8px 6px 10px; border: 2px solid; }
+.stakes small { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.85; }
+.stakes b { font-family: var(--display); font-size: 26px; }
+.stakes .win { border-color: var(--accent); background: rgba(255, 204, 51, 0.14); color: var(--accent); }
+.stakes .lose { border-color: #ff8b8b; background: rgba(255, 93, 115, 0.12); color: #ffb3b3; }
+.card.challenge .teams { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; font-size: 14.5px; }
+.card.challenge .teams b { color: var(--accent); }
+.card.challenge ul { text-align: left; }
+.card.challenge .note { text-align: left; font-size: 13px; margin: 8px 0; }
+.card.challenge .touch-keys { display: none; }
+body.touch .card.challenge .keys { display: none; }
+body.touch .card.challenge .touch-keys { display: block; }
+
+/* during a match the hunting HUD makes room for the scoreboard */
+body.in-match #minimap, body.in-match #missions, body.in-match #where, body.in-match #chasers,
+body.in-match #event, body.in-match #combo, body.in-match #prompt, body.in-match #st-wanted,
+body.in-match #joy-hint { display: none !important; }
+body.in-match #toasts { top: calc(78px + var(--safe-t)); }
+#match-hud { position: absolute; inset: 0; pointer-events: none; }
+.mh-board {
+  position: absolute;
+  top: calc(8px + var(--safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  column-gap: 10px;
+  background: rgba(20, 14, 40, 0.86);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 16px;
+  padding: 4px 14px 5px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+}
+.mh-team { font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.mh-team.us { justify-content: flex-end; }
+.mh-team i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+.mh-team.us i { background: #ffd23f; }
+.mh-team.them i { background: #2f80ed; }
+#mh-score { font-family: var(--display); font-size: 28px; line-height: 1; color: #fff; text-align: center; min-width: 70px; }
+.mh-clock { grid-column: 1 / -1; text-align: center; font-size: 12.5px; line-height: 1.1; }
+.mh-clock b { font-size: 15px; color: var(--accent); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.mh-clock small { opacity: 0.85; font-size: 12px; }
+#mh-banner {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.7);
+  font-family: var(--display);
+  font-size: clamp(24px, 6vmin, 46px);
+  color: #fff;
+  text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.25s;
+}
+#mh-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#mh-banner.good { color: var(--accent); }
+#mh-banner.bad { color: #ff8b8b; }
+#mh-meter {
+  position: absolute;
+  left: 50%;
+  bottom: calc(92px + var(--safe-b));
+  transform: translateX(-50%);
+  width: min(300px, 60vw);
+  height: 16px;
+  border-radius: 10px;
+  background: rgba(20, 14, 40, 0.85);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  overflow: hidden;
+}
+#mh-meter .fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #ffe27a, #ff7a2a, #e0244a); }
+#mh-meter .sweet { position: absolute; top: 0; bottom: 0; background: rgba(54, 196, 111, 0.75); display: none; }
+#mh-meter.timing .sweet { display: block; }
+#mh-meter.timing .fill { background: rgba(255, 255, 255, 0.55); }
+#mh-stamina {
+  position: absolute;
+  left: 50%;
+  bottom: calc(76px + var(--safe-b));
+  transform: translateX(-50%);
+  width: min(160px, 40vw);
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+#mh-stamina i { display: block; height: 100%; width: 100%; background: #7dffb0; transition: width 0.1s linear; }
+#mh-stamina.low i { background: #ff8b8b; }
+#mh-keys {
+  position: absolute;
+  left: 50%;
+  bottom: calc(26px + var(--safe-b));
+  transform: translateX(-50%);
+  background: rgba(20, 14, 40, 0.78);
+  border-radius: 14px;
+  padding: 6px 14px;
+  font-size: 14px;
+  white-space: nowrap;
+  max-width: 94vw;
+}
+#mh-keys:empty { display: none; }
+@media (max-width: 760px) { #mh-keys { white-space: normal; text-align: center; width: 90vw; } }
+body.touch #mh-keys { display: none; }
+body.touch #mh-meter { bottom: calc(150px + var(--safe-b)); }
+body.touch #mh-stamina { bottom: calc(136px + var(--safe-b)); }
+#mh-result {
+  position: absolute;
+  top: 62%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: rgba(20, 14, 40, 0.9);
+  border: 3px solid var(--accent);
+  border-radius: 24px;
+  padding: 14px 28px 16px;
+  animation: toastIn 0.35s ease-out;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+#mh-result.lost { border-color: #ff8b8b; }
+#mh-result b { font-family: var(--display); font-size: clamp(26px, 7vmin, 44px); color: var(--accent); }
+#mh-result.lost b { color: #ffb3b3; }
+#mh-result span { font-family: var(--display); font-size: 30px; }
+#mh-result em { font-style: normal; font-weight: 900; font-size: 22px; }
+#mh-result em.plus { color: var(--accent); }
+#mh-result em.minus { color: #ff8b8b; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .mh-board { padding: 2px 10px 3px; }
+  #mh-score { font-size: 22px; }
+  body.in-match #toasts { top: calc(60px + var(--safe-t)); }
+  #mh-keys { font-size: 12px; padding: 4px 10px; }
+}
+@media (max-width: 560px) {
+  .mh-board { top: calc(54px + var(--safe-t)); padding: 2px 10px 3px; }
+  .mh-team { font-size: 12.5px; }
+  #mh-score { font-size: 22px; min-width: 56px; }
+  body.in-match #toasts { top: calc(118px + var(--safe-t)); width: 86vw; }
+}

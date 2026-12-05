@@ -9,7 +9,7 @@ Gjort för iPhone först, men går lika bra att spela på dator (Safari, Chrome,
 
 | | Hur det funkar |
 |---|---|
-| 🪙 Pengar | Börjar på 2 000. +2 varje sekund. Välta något: −500. Bli fångad: −1 000. Utkastad ur fel omklädningsrum: −300. Under 0 = förlust direkt (exakt 0 går bra). |
+| 🪙 Pengar | Börjar på 2 000. +2 varje sekund. Välta något: −500. Bli fångad: −1 000. Utkastad ur fel omklädningsrum: −300. Vinna en match mot eleverna: +1 000, förlora: −500. Under 0 = förlust direkt (exakt 0 går bra). |
 | 🏆 Poäng | +1 varje sekund, plus bonus för skrämslar, kombos, uppdrag, guldkritor och när du kommer undan en jakt. Välta något: −500. Bli fångad: −2 500. Utkastad: −500. Kan bli minus. Sparas på topplistan när du vinner. |
 | ⭐ Efterlyst | 0–5 stjärnor. Små saker 0,1, mellanstora 0,3–0,5, stora upp till 1. Skrämslar 0,25–0,8 (×1,5 för biträdande rektor, ×2 för rektorn). Fel omklädningsrum 1. 5 stjärnor = vinst. |
 
@@ -28,11 +28,12 @@ Sätt att skrämma: hoppa ut ur ett skåp eller en toalett, dyk upp runt ett hö
 - **📋 Uppdrag** – du har alltid tre (t.ex. "skräm rektorn", "ta dig till 2A", "hoppa ut ur ett skåp", "skräm 3 elever", "spring ut på skolgården"). Varje klart uppdrag ger pengar och poäng och ett nytt dyker upp.
 - **🔥 Kombo** – skräm någon igen inom 15 sekunder: ×2, ×3 … ger extra poäng och pengar. Varje skrämsel ger också poäng (stjärnor × 50).
 - **🖍️ Guldkritor** – tolv är gömda i skolan. +150 pengar och +200 poäng var, och samlingen sparas mellan rundorna.
-- **🧒 Elever** – 25 elever spelar fotboll och hänger på skolgården, står i korridorerna på alla våningar, i matsalen och i omklädningsrummen. De jagar dig inte (utom tjejerna, se ovan) och säger hej när du går förbi. Skräm dem för **+150 poäng** (inga stjärnor) – men skriken hörs, så personal i närheten kommer och kollar.
+- **🧒 Elever** – 30 elever spelar fotboll och basket och hänger på skolgården, står i korridorerna på alla våningar, i matsalen och i omklädningsrummen. De jagar dig inte (utom tjejerna, se ovan) och säger hej när du går förbi. Skräm dem för **+150 poäng** (inga stjärnor) – men skriken hörs, så personal i närheten kommer och kollar.
 - **🔔 Händelser** – ungefär varannan minut: *Rast* (personalen tar kaffe – bra för pranks – och eleverna på våning 0 och 1 går ut på skolgården), *Lektionen börjar* (lärarna står vid tavlan) eller *Brandövning* (personalen går till gympasalen och eleverna ut på skolgården).
 - **🐷 Spargrisen** – allt du tjänar i en runda (pengar per sekund, uppdrag, guldkritor, skrämslar) läggs i spargrisen när rundan är slut – **dubbelt om du vinner**. Slutar du mitt i en runda får du behålla det du tjänat. Du börjar med 1 000 i spargrisen.
 - **🛒 Affären** – köp nya personer och kläder för pengarna i spargrisen. Du ser dem i 3D innan du köper.
-- **🏅 Utmärkelser** – 14 utmärkelser som sparas på enheten. Många ger dessutom ett klädesplagg gratis (annars kan du köpa det).
+- **⚽🏀 Matcher** – utmana eleverna i fotboll eller basket på skolgården (se nedan).
+- **🏅 Utmärkelser** – 17 utmärkelser som sparas på enheten. Många ger dessutom ett klädesplagg gratis (annars kan du köpa det).
 - Slow motion och skakningar när det händer något stort, och ditt personliga rekord visas när rundan är slut.
 
 ### Personer (2 500 🐷 styck)
@@ -63,6 +64,37 @@ Kartan är byggd från de fyra handritade planritningarna (våning 0, 1, 2 och 3
   entrétrappan (våning 0 → 1) i nordost, trappan till våning 2 i nordväst, och två trappor mellan våning 2 och 3.
 - Saker som inte finns på ritningarna och därför är gissade: **matsalen** längst ner i "Stairs to canteen",
   var exakt dörrarna sitter, och att våning 4 och Carl Larsson-trappan är stängda.
+
+## Matcher mot eleverna ⚽🏀
+
+Gå till fotbollsplanen eller basketkorgen på skolgården och tryck **E** (eller knappen på mobilen) för att utmana eleverna som spelar där.
+Du ser vilka som är med och vad som står på spel innan du säger ja: **vinner ni får du +1 000 pengar, förlorar ni betalar du 500**.
+Du måste ha minst 500 pengar och ingen får jaga dig när du utmanar. Under matchen bryr sig personalen inte om dig, och klockan för pengar och poäng går som vanligt.
+Kameran blir en TV-kamera från sidan, och alla har västar i lagets färg och en ring under fötterna (din är gul med en pil över).
+Ger du upp (paus → *Ge upp matchen*) räknas det som en förlust. Eleverna blir lite bättre för varje match du vinner.
+
+**⚽ Fotboll** – 3 mot 3 med målvakter: du och två elever mot tre elever, och en elev är domare. Två halvlekar på 1½ minut, lagen byter sida i halvtid, och blir det lika avgör nästa mål (förlängning).
+Det finns inkast, hörnor, målsparkar och frisparkar, och tacklar du bakifrån kan det bli frispark – eller straff i straffområdet, där målvakten gissar åt vilket håll den ska kasta sig.
+Bollen studsar, rullar och kan träffa stolpen och ribban, och målvakterna räddar, kastar sig och kastar ut bollen.
+
+| | Med bollen | Utan bollen |
+|---|---|---|
+| **E** | Skjut – håll inne för hårdare skott, sikta med W/S | Tackla (glidtackling) – eller ropa på bollen om en lagkompis har den |
+| **Space** | Passa (åt det håll du springer) | Hoppa / nicka |
+| **Shift** | Spurta (tar ork) | Spurta |
+
+Vid inkast, hörnor och frisparkar som du tar siktar du med W/A/S/D, passar med Space och skjuter eller slår ett inlägg med E.
+
+**🏀 Basket** – 2 mot 2 på halvplan: du och en elev mot två elever. En korg ger 2 poäng, bakom trepoängslinjen 3. Först till 11 vinner – eller den som leder efter 3 minuter (lika: nästa korg vinner).
+Efter en returtagning eller en snodd boll måste bollen ut bakom trepoängslinjen innan laget får skjuta, och det finns en skottklocka på 14 sekunder.
+Skott: håll inne **E** – du hoppar och en mätare fylls; släpp när den är i det **gröna** för bästa chans. Nära korgen blir det en layup.
+Bollen studsar mot ringen och plankan på riktigt. Försvarare kan hoppa och blocka, och står de nära dig när du skjuter är det svårare att träffa.
+
+| | Med bollen | Utan bollen |
+|---|---|---|
+| **E** | Skjut (håll, släpp i det gröna) | Sno bollen – eller ropa på den |
+| **Space** | Passa till din lagkompis | Hoppa / blocka |
+| **Shift** | Spurta | Spurta |
 
 Vill du flytta ett rum, en dörr eller en trappa: ändra siffrorna i `js/map.js` och ladda om sidan.
 
@@ -96,8 +128,11 @@ Redskapsboden och tre buskar är gömställen, och personalen har några station
 | `js/staff.js`, `js/characters.js` | Personalens AI och utseende/animationer |
 | `js/students.js` | Eleverna: utseende, var de hänger, enkel AI, skrämslar och tjejerna som jagar ut dig ur fel omklädningsrum |
 | `js/yard.js` | Skolgården utifrån: tegelfasaden, staketet, linjerna på marken och himlen |
+| `js/match.js` | Matcher mot eleverna: utmaningen, lagen, västarna, kameran, resultattavlan och pengarna |
+| `js/football.js`, `js/basket.js` | Reglerna, bollen och hur alla spelar i fotboll och basket |
+| `js/sportkit.js` | Det som sporterna delar: bollens fysik, att springa och styra, ringar och lite matte |
 | `js/player.js`, `js/input.js`, `js/collide.js` | Spelaren, kameran och styrningen |
-| `js/game.js` | Reglerna: pengar, poäng, stjärnor, skrämslar, fångad, vinst och förlust |
+| `js/game.js` | Reglerna: pengar, poäng, stjärnor, skrämslar, fångad, matcher, vinst och förlust |
 | `js/fun.js`, `js/missions.js`, `js/progress.js` | Uppdrag, kombos, guldkritor, händelser, utmärkelser, spargrisen, personer, kläder och det som sparas mellan rundorna |
 | `js/shop.js` | Affären (bilderna ritas av `js/main.js` med spelets egen 3D-motor) |
 | `js/ui.js`, `js/audio.js`, `js/fx.js` | HUD, kartor, ljud (allt genererat i koden) och effekter |

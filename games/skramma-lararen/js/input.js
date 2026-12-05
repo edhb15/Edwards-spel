@@ -8,6 +8,7 @@ export const input = {
   lookDY: 0,
   jump: false,
   action: false,
+  actionHeld: false, // E / mouse button / BU! still held down (charging a shot in the matches)
   touchMode: false,
   sensitivity: 1,
   enabled: false,
@@ -18,6 +19,7 @@ export const input = {
 
 const keys = new Set();
 let canvas = null;
+let mouseHeld = false;
 let lastTouchAt = 0;
 
 function setTouchMode(on) {
@@ -195,17 +197,23 @@ export function initInput(cv) {
     }
     keys.add(e.code);
     if (e.code === 'Space') input.jump = true;
-    if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') input.action = true;
+    if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') {
+      input.action = true;
+      input.actionHeld = true;
+    }
     if (e.code === 'KeyM' && input.onMap) input.onMap();
     updateKeys();
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
+    if (!keys.has('KeyE') && !keys.has('KeyF') && !keys.has('Enter') && !mouseHeld) input.actionHeld = false;
     updateKeys();
   });
   window.addEventListener('blur', () => {
     keys.clear();
+    mouseHeld = false;
+    input.actionHeld = false;
     updateKeys();
   });
   // mouse look
@@ -237,9 +245,17 @@ export function initInput(cv) {
       ly = e.clientY;
     } else if (e.button === 0) {
       input.action = true;
+      input.actionHeld = true;
+      mouseHeld = true;
     }
   });
-  window.addEventListener('mouseup', () => (dragging = false));
+  window.addEventListener('mouseup', () => {
+    dragging = false;
+    if (mouseHeld) {
+      mouseHeld = false;
+      if (!keys.has('KeyE') && !keys.has('KeyF') && !keys.has('Enter')) input.actionHeld = false;
+    }
+  });
   // touch
   const opts = { passive: false };
   document.addEventListener('touchstart', onTouchStart, opts);
@@ -249,7 +265,14 @@ export function initInput(cv) {
   // no pinch zoom / double tap zoom in Safari
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   document.addEventListener('dblclick', (e) => e.preventDefault());
-  bindButton(document.getElementById('btn-action'), () => (input.action = true));
+  bindButton(
+    document.getElementById('btn-action'),
+    () => {
+      input.action = true;
+      input.actionHeld = true;
+    },
+    () => (input.actionHeld = false),
+  );
   bindButton(document.getElementById('btn-jump'), () => (input.jump = true));
   bindButton(document.getElementById('btn-sneak'), () => {
     input.sneakToggle = !input.sneakToggle;
@@ -263,6 +286,8 @@ export function resetInput() {
   input.moveX = input.moveY = 0;
   input.lookDX = input.lookDY = 0;
   input.jump = input.action = false;
+  input.actionHeld = false;
+  mouseHeld = false;
   joy.active = false;
   lookTouch = null;
   if (joyBase) {

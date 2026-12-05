@@ -100,6 +100,26 @@ function templates(ctx) {
       },
     },
     {
+      id: 'match-win',
+      make() {
+        return pick([
+          { text: 'Vinn en match mot eleverna (fotboll eller basket)', goal: 1, reward: 400, test: (e) => e.type === 'match' && e.won },
+          { text: 'Vinn en fotbollsmatch mot eleverna', goal: 1, reward: 450, test: (e) => e.type === 'match' && e.won && e.sport === 'football' },
+          { text: 'Vinn en basketmatch mot eleverna', goal: 1, reward: 450, test: (e) => e.type === 'match' && e.won && e.sport === 'basket' },
+        ]);
+      },
+    },
+    {
+      id: 'match-goal',
+      make() {
+        return pick([
+          { text: 'Gör ett mål i en fotbollsmatch', goal: 1, reward: 250, test: (e) => e.type === 'match-goal' && e.sport === 'football' },
+          { text: 'Sätt 3 korgar i basket', goal: 3, reward: 300, test: (e) => e.type === 'match-goal' && e.sport === 'basket' },
+          { text: 'Sätt en trepoängare i basket', goal: 1, reward: 300, test: (e) => e.type === 'match-goal' && e.three },
+        ]);
+      },
+    },
+    {
       id: 'scare-n',
       make() {
         return { text: 'Skräm 3 olika personer', goal: 3, reward: 450, seen: new Set(), test(e) {

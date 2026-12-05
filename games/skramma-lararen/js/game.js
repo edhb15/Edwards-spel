@@ -15,6 +15,7 @@ import { scareBurst, dustBurst, floatText, clearFx } from './fx.js';
 import { submitScore, topScores, savedName } from './leaderboard.js';
 import * as fun from './fun.js';
 import * as P from './progress.js';
+import { inMatch, updateMatch, challengeAt, makeOffer, abortMatch, tickMatchCooldown, WIN_COINS, LOSE_COINS } from './match.js';
 
 // ------------------------------------------------------------------ the numbers from the rules
 export const START_COINS = 2000;
@@ -170,6 +171,7 @@ function updateActivation(announce) {
 
 // ------------------------------------------------------------------ start / end
 export function newGame() {
+  abortMatch();
   game.state = 'playing';
   game.coins = START_COINS;
   game.score = 0;
@@ -216,6 +218,7 @@ export function newGame() {
 }
 
 function endGame() {
+  abortMatch();
   input.enabled = false;
   resetInput();
   releaseLock();
@@ -548,8 +551,14 @@ function onAction() {
   if (st) return armPrank(st, sceneRef);
   const h = nearHide();
   if (h) return hide(h);
+  const ch = challengeAt(player);
+  if (ch && ch.enough) return challenge(ch.sport);
   const kid = studentCandidate(player, SCARE_RANGE);
   if (kid) return doScareStudent(kid);
+  if (ch) {
+    ui.toast(`${ch.sport.icon} Det är för få elever här för en match just nu – kom tillbaka sen!`, 'info');
+    return;
+  }
   if (c && !c.kind) {
     ui.toast(`😬 ${c.s.def.name} ${c.why}`, 'info');
     return;
@@ -569,11 +578,68 @@ function promptText() {
   if (st) return st.prank === 'chair' ? '<kbd>E</kbd> Lägg en prutt-kudde på stolen' : '<kbd>E</kbd> Häll salt i kaffet';
   const h = nearHide();
   if (h) return `<kbd>E</kbd> Göm dig i ${h.name}`;
+  const ch = challengeAt(player);
+  if (ch && ch.enough) return `<kbd>E</kbd> <span data-scare>Utmana eleverna i ${ch.sport.label} ${ch.sport.icon}</span> <span class="bonus">vinst +${fmt(WIN_COINS)} 🪙</span> · förlust −${LOSE_COINS} 🪙`;
   const kid = studentCandidate(player, SCARE_RANGE);
   if (kid) return `<kbd>E</kbd> <span data-scare>Skräm ${kid.name}</span> (elev) <span class="bonus">+${STUDENT_SCORE} poäng</span>`;
+  if (ch) return `${ch.sport.icon} För få elever här för en match just nu`;
   if (c && !c.kind) return `${c.s.def.short} ${c.why}`;
   return '';
 }
+
+// ------------------------------------------------------------------ matches against the students
+// Challenge the students on the pitch or at the hoop (match.js plays the match). Win: +1 000 coins,
+// lose: −500. You have to be able to pay, and nobody may be chasing you.
+function challenge(sport) {
+  if (staff.some((s) => s.state === 'chase') || chasingStudents().length) {
+    ui.toast('😬 Inte nu – du är jagad! Skaka av dig dem först.', 'bad');
+    return;
+  }
+  if (game.coins < LOSE_COINS) {
+    ui.toast(`🪙 Du behöver minst ${LOSE_COINS} pengar för att utmana – förlorar du kostar det ${LOSE_COINS}.`, 'info', 3000);
+    return;
+  }
+  const o = makeOffer(sport);
+  if (!o) {
+    ui.toast(`${sport.icon} Det är för få elever här för en match just nu.`, 'info');
+    return;
+  }
+  if (!pause()) return;
+  sfx.click();
+  ui.openChallenge(o, { win: fmt(WIN_COINS), lose: fmt(LOSE_COINS) });
+}
+
+const matchName = (sport) => sport.title.toLowerCase() + 'en';
+export const matchHooks = {
+  result(sport, won, info) {
+    if (game.state !== 'playing' && game.state !== 'caught') return;
+    const st = P.progress().stats;
+    const sc = `${info.score[0]}–${info.score[1]}`;
+    if (won) {
+      addCoins(WIN_COINS);
+      ui.toast(`🏆 <b>Ni vann ${matchName(sport)}</b> med ${sc}! <span class="plus">+${fmt(WIN_COINS)} 🪙</span>`, 'good', 4600);
+    } else {
+      sfx.coinLoss();
+      const ok = spend(LOSE_COINS, `Du förlorade ${matchName(sport)} och hade inte råd att betala (−${LOSE_COINS} 🪙).`);
+      if (!ok) return;
+      ui.toast(`${info.forfeit ? '🏳️ Du gav upp' : '😞 Ni förlorade'} ${matchName(sport)} med ${sc}. <span class="minus">−${LOSE_COINS} 🪙</span>`, 'bad', 4600);
+    }
+    st.matches = (st.matches || 0) + 1;
+    if (won) {
+      if (sport.key === 'football') st.footballWins = (st.footballWins || 0) + 1;
+      else st.basketWins = (st.basketWins || 0) + 1;
+    }
+    P.save();
+    fun.onMatch(sport.key, won, info);
+  },
+  goal(sport, team, info) {
+    if (team === 0 && info.scorer && info.scorer.isPlayer && !info.own) fun.onMatchGoal(sport.key, info);
+  },
+  ended() {
+    // a moment to get going again before anybody can catch you
+    game.graceT = Math.max(game.graceT, 2);
+  },
+};
 
 // ------------------------------------------------------------------ the wrong changing room
 // Every player person is a boy, so the girls' changing room is the wrong one: walking in gives a
@@ -680,6 +746,8 @@ function respawn() {
 
 // ------------------------------------------------------------------ frame update
 let stepTimer = new Map();
+// what the staff are told about you during a match: nothing to see, nowhere near
+const OFF_FIELD = { x: -100, y: -100, z: -100, vx: 0, vy: 0, vz: 0, hidden: { L: 9 }, sneaking: true, speed: 0, perk: {} };
 export function update(dt, realDt, scene) {
   sceneRef = scene;
   const now = performance.now();
@@ -687,6 +755,17 @@ export function update(dt, realDt, scene) {
   if (game.state !== 'playing' && game.state !== 'caught') return;
 
   const look = consume();
+  if (inMatch()) {
+    // a match is on: the match moves you; the staff do not see you (you are busy playing)
+    if (game.graceT > 0) game.graceT -= dt;
+    updateMatch(dt, look);
+    updateStaff(dt, OFF_FIELD, now, true);
+    updateStudents(dt, player, now, true);
+    fun.updateFun(dt, true);
+    ui.setPrompt('');
+    return;
+  }
+  tickMatchCooldown(dt);
   if (game.state === 'caught') {
     game.caughtT += dt;
     const s = game.catcher;

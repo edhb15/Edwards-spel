@@ -361,7 +361,7 @@ export function makeCharacter(spec) {
 
   return {
     root, body, hips, torso, neck, head, arms, legs, face, faceMat, held, hairParts, shadow,
-    H, legLen, torsoLen, headS: headS * 1.3,
+    H, legLen, torsoLen, headS: headS * 1.3, cw, cd,
     phase: Math.random() * 10,
     mood: 0,
     setMood(m) {
@@ -438,11 +438,28 @@ function makeHat(head, spec, hr, hcy, hp) {
   }
 }
 
+// A sports bib (a mesh vest) over the clothes – the teams in the schoolyard matches wear them.
+const bibMats = new Map();
+export function addBib(ch, color) {
+  removeBib(ch);
+  if (!bibMats.has(color)) bibMats.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.75, envMapIntensity: 0.5 }));
+  const m = new THREE.Mesh(capsuleGeo(0.5, 0.75), bibMats.get(color));
+  m.scale.set(ch.cw * 2.14, ch.torsoLen * 0.5, ch.cd * 2.35);
+  m.position.y = ch.torsoLen * 0.52;
+  ch.torso.add(m);
+  ch.bib = m;
+}
+export function removeBib(ch) {
+  if (!ch.bib) return;
+  ch.torso.remove(ch.bib);
+  ch.bib = null;
+}
+
 // Free the GPU memory of a character that is not used any more (shop previews, old clothes).
 export function disposeCharacter(ch) {
   if (!ch) return;
   const sharedGeo = new Set([sphereGeo, lowSphere, ...geoCache.values()]);
-  const sharedMat = new Set([...matCache.values(), ...sidedCache.values(), glassMat, shadowMat]);
+  const sharedMat = new Set([...matCache.values(), ...sidedCache.values(), ...bibMats.values(), glassMat, shadowMat]);
   ch.root.traverse((o) => {
     if (!o.isMesh) return;
     if (!sharedGeo.has(o.geometry)) o.geometry.dispose();
@@ -923,6 +940,193 @@ export function animate(ch, dt, st) {
       lR.knee.rotation.x = 0.8;
       lL.hip.rotation.x = -0.5;
       lR.hip.rotation.x = -0.5;
+      break;
+    // ------------------------------------------------ sports (the schoolyard matches)
+    case 'kick': {
+      // right foot: wind up, swing through, follow through
+      let hip;
+      let knee;
+      if (t < 0.12) {
+        const u = t / 0.12;
+        hip = 0.9 * u;
+        knee = 1.3 * u;
+      } else if (t < 0.24) {
+        const u = (t - 0.12) / 0.12;
+        hip = lerp(0.9, -1.15, u);
+        knee = lerp(1.3, 0.1, u);
+      } else {
+        const u = Math.min(1, (t - 0.24) / 0.3);
+        hip = lerp(-1.15, 0, u);
+        knee = lerp(0.1, 0, u);
+      }
+      lR.hip.rotation.x = hip;
+      lR.knee.rotation.x = knee;
+      lL.hip.rotation.x = 0.12;
+      lL.knee.rotation.x = 0.2;
+      aL.shoulder.rotation.z = -0.75;
+      aR.shoulder.rotation.z = 0.45;
+      aL.shoulder.rotation.x = hip < 0 ? -0.5 : 0.2;
+      ch.torso.rotation.x = hip < 0 ? -0.14 : 0.12;
+      break;
+    }
+    case 'tackle': {
+      // slide in with the right foot first
+      let k = Math.min(1, t / 0.15);
+      if (t > 0.5) k *= 1 - Math.min(1, (t - 0.5) / 0.3);
+      ch.hips.position.y = ch.legLen * (1 - 0.38 * k);
+      lR.hip.rotation.x = -1.4 * k;
+      lR.knee.rotation.x = 0.1;
+      lL.hip.rotation.x = 0.4 * k;
+      lL.knee.rotation.x = 1.7 * k;
+      ch.torso.rotation.x = -0.4 * k;
+      aL.shoulder.rotation.z = -1.0 * k;
+      aR.shoulder.rotation.z = 0.8 * k;
+      break;
+    }
+    case 'header': {
+      const u = Math.min(1, t / 0.22);
+      ch.neck.rotation.x = -0.5 + u * 0.95;
+      ch.torso.rotation.x = -0.3 + u * 0.45;
+      aL.shoulder.rotation.z = -1.1;
+      aR.shoulder.rotation.z = 1.1;
+      break;
+    }
+    case 'throw':
+    case 'throwHold': {
+      // throw-in: both hands behind the head, then over it
+      const u = pose === 'throwHold' || t < 0.35 ? 0 : Math.min(1, (t - 0.35) / 0.18);
+      for (const a of ch.arms) {
+        a.shoulder.rotation.x = lerp(-2.95, -1.7, u);
+        a.elbow.rotation.x = lerp(-1.6, -0.1, u);
+      }
+      ch.torso.rotation.x = lerp(-0.28, 0.25, u);
+      break;
+    }
+    case 'holdBall':
+    case 'catchBall':
+      aL.shoulder.rotation.x = pose === 'catchBall' ? -1.35 : -1.05;
+      aR.shoulder.rotation.x = pose === 'catchBall' ? -1.35 : -1.05;
+      aL.elbow.rotation.x = -1.0;
+      aR.elbow.rotation.x = -1.0;
+      aL.shoulder.rotation.z = 0.2;
+      aR.shoulder.rotation.z = -0.2;
+      break;
+    case 'keeper':
+    case 'defend': {
+      // ready stance: low, knees bent, arms out
+      ch.hips.position.y = ch.legLen * 0.88;
+      lL.hip.rotation.x -= 0.35;
+      lR.hip.rotation.x -= 0.35;
+      lL.knee.rotation.x += 0.6;
+      lR.knee.rotation.x += 0.6;
+      lL.hip.rotation.z = 0.12;
+      lR.hip.rotation.z = -0.12;
+      ch.torso.rotation.x = 0.3;
+      aL.shoulder.rotation.x = pose === 'keeper' ? -0.75 : -0.35;
+      aR.shoulder.rotation.x = pose === 'keeper' ? -0.75 : -0.35;
+      aL.shoulder.rotation.z = pose === 'keeper' ? -0.55 : -1.15;
+      aR.shoulder.rotation.z = pose === 'keeper' ? 0.55 : 1.15;
+      aL.elbow.rotation.x = -0.45;
+      aR.elbow.rotation.x = -0.45;
+      break;
+    }
+    case 'dive': {
+      // the keeper throws themself to the side (ch.poseSide: 1 = right, -1 = left)
+      const side = ch.poseSide || 1;
+      const k = Math.min(1, t / 0.25);
+      ch.body.rotation.z = -side * 1.35 * k;
+      ch.body.position.x = side * 0.45 * k;
+      ch.body.position.y = Math.sin(Math.min(1, t / 0.5) * Math.PI) * 0.3 + 0.12 * k;
+      aL.shoulder.rotation.z = -2.9;
+      aR.shoulder.rotation.z = 2.9;
+      lL.hip.rotation.z = 0.15;
+      lR.hip.rotation.z = -0.15;
+      break;
+    }
+    case 'celebrate':
+      aL.shoulder.rotation.z = -2.7;
+      aR.shoulder.rotation.z = 2.7;
+      aL.shoulder.rotation.x = Math.sin(t * 9) * 0.3;
+      aR.shoulder.rotation.x = -Math.sin(t * 9) * 0.3;
+      ch.body.position.y = Math.abs(Math.sin(t * 8)) * 0.22;
+      ch.neck.rotation.x = -0.3;
+      break;
+    case 'sad':
+      ch.neck.rotation.x = 0.6;
+      ch.torso.rotation.x = 0.18;
+      ch.hips.position.y = ch.legLen * 0.98;
+      aL.shoulder.rotation.z = -0.03;
+      aR.shoulder.rotation.z = 0.03;
+      aL.elbow.rotation.x = -0.1;
+      aR.elbow.rotation.x = -0.1;
+      break;
+    case 'shootSet':
+      // basketball: the ball up above the forehead, knees bent
+      aR.shoulder.rotation.x = -2.75;
+      aR.elbow.rotation.x = -1.5;
+      aL.shoulder.rotation.x = -2.4;
+      aL.shoulder.rotation.z = 0.3;
+      aL.elbow.rotation.x = -1.3;
+      if (t < 0.15) {
+        const c = 1 - t / 0.15;
+        ch.hips.position.y = ch.legLen * (1 - 0.12 * c);
+        lL.knee.rotation.x = 0.7 * c;
+        lR.knee.rotation.x = 0.7 * c;
+        lL.hip.rotation.x = -0.35 * c;
+        lR.hip.rotation.x = -0.35 * c;
+      }
+      break;
+    case 'shootRelease':
+      aR.shoulder.rotation.x = -2.95;
+      aR.elbow.rotation.x = -0.15;
+      aL.shoulder.rotation.x = -2.55;
+      aL.shoulder.rotation.z = 0.25;
+      aL.elbow.rotation.x = -0.55;
+      lL.knee.rotation.x = 0.25;
+      lR.knee.rotation.x = 0.25;
+      break;
+    case 'layup':
+      aR.shoulder.rotation.x = -3.0;
+      aR.elbow.rotation.x = -0.2;
+      aL.shoulder.rotation.z = -0.7;
+      lL.hip.rotation.x = -1.3;
+      lL.knee.rotation.x = 1.5;
+      lR.hip.rotation.x = 0.15;
+      lR.knee.rotation.x = 0.1;
+      break;
+    case 'dribble':
+      aR.shoulder.rotation.x = -0.5;
+      aR.shoulder.rotation.z = 0.28;
+      aR.elbow.rotation.x = -0.65 - 0.4 * Math.max(0, Math.sin(t * 11));
+      ch.torso.rotation.x += 0.15;
+      break;
+    case 'block':
+      for (const a of ch.arms) {
+        a.shoulder.rotation.x = -2.95;
+        a.elbow.rotation.x = -0.1;
+      }
+      aL.shoulder.rotation.z = -0.15;
+      aR.shoulder.rotation.z = 0.15;
+      lL.knee.rotation.x = 0.3;
+      lR.knee.rotation.x = 0.3;
+      break;
+    case 'pass': {
+      const u = Math.min(1, t / 0.18);
+      for (const a of ch.arms) {
+        a.shoulder.rotation.x = lerp(-1.0, -1.5, u);
+        a.elbow.rotation.x = lerp(-1.6, -0.1, u);
+      }
+      aL.shoulder.rotation.z = 0.15;
+      aR.shoulder.rotation.z = -0.15;
+      break;
+    }
+    case 'callBall':
+      aR.shoulder.rotation.z = 2.7 + Math.sin(t * 10) * 0.2;
+      aR.elbow.rotation.x = -0.2;
+      break;
+    case 'point':
+      aR.shoulder.rotation.z = 1.45;
+      aR.elbow.rotation.x = -0.05;
       break;
     case 'boo':
       aL.shoulder.rotation.x = -2.3;
