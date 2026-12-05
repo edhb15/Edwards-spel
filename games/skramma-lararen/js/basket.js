@@ -507,6 +507,7 @@ function release(m, p, timing) {
     if (def.o.y > 0.12) pct *= 0.75;
   }
   if (!p.isPlayer) pct *= p.skill;
+  else pct *= 1.12; // your shots go in a little more often
   pct = clamp(pct, 0.03, 0.95);
   const make = rand() < pct;
   // aim: (almost) the middle of the rim for a make, the rim or worse for a miss
@@ -664,7 +665,8 @@ function trySteal(m, p, own) {
   const fx = -Math.sin(own.yaw);
   const fz = -Math.cos(own.yaw);
   const front = ((p.x - own.x) * fx + (p.z - own.z) * fz) / (dist(p, own) || 1);
-  let chance = (p.isPlayer ? 0.24 : 0.2 * p.skill) * (own.isPlayer ? 0.85 : 1 / own.skill);
+  // the students find it harder to steal from you than from each other
+  let chance = (p.isPlayer ? 0.24 : 0.2 * p.skill) * (own.isPlayer ? 0.65 : 1 / own.skill);
   if (front < -0.2) chance *= 0.5;
   if (rand() < chance) {
     if (rand() < 0.5) {

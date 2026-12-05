@@ -153,30 +153,59 @@ export function showHidden(where) {
   if (where) $('hidden-where').textContent = where;
 }
 
-const toasts = [];
+// Messages come one at a time, so they never pile up over the game. A new one waits until the one
+// on screen is done; while others wait, each is shown a little shorter. The same message twice is
+// skipped, and if too many wait, plain info goes first (warnings and rewards are kept).
+const TOAST_MIN = 1400; // ms a message stays at least, also when others wait
+const TOAST_GAP = 380; // ms for the one on screen to fade out
+const TOAST_WAIT = 3; // at most this many waiting
+const queue = [];
+let cur = null; // the message on screen: { el, html, start, end, timer, leaving }
 export function toast(html, kind, ms) {
-  const box = $('toasts');
-  const el = document.createElement('div');
-  el.className = 'toast ' + (kind || '');
-  el.innerHTML = html;
-  box.appendChild(el);
-  toasts.push(el);
-  while (toasts.length > 4) {
-    const old = toasts.shift();
-    old.remove();
+  if ((cur && !cur.leaving && cur.html === html) || queue.some((q) => q.html === html)) return;
+  queue.push({ html, kind: kind || '', ms: ms || 2600 });
+  while (queue.length > TOAST_WAIT) {
+    const i = queue.findIndex((q) => q.kind === 'info' || !q.kind);
+    queue.splice(i >= 0 ? i : 0, 1);
   }
+  if (!cur) nextToast();
+  else if (!cur.leaving && cur.end > cur.start + TOAST_MIN) showUntil(cur, cur.start + TOAST_MIN);
+}
+function nextToast() {
+  const q = queue.shift();
+  if (!q) {
+    cur = null;
+    return;
+  }
+  const el = document.createElement('div');
+  el.className = 'toast ' + q.kind;
+  el.innerHTML = q.html;
+  $('toasts').appendChild(el);
+  const now = performance.now();
+  cur = { el, html: q.html, start: now, end: 0, timer: 0, leaving: false };
+  showUntil(cur, now + (queue.length ? Math.min(q.ms, TOAST_MIN) : q.ms));
+}
+function showUntil(c, end) {
+  clearTimeout(c.timer);
+  c.end = end;
+  c.timer = setTimeout(() => hideToast(c), Math.max(0, end - performance.now()));
+}
+function hideToast(c) {
+  if (c !== cur || c.leaving) return;
+  c.leaving = true;
+  c.el.classList.add('out');
   setTimeout(() => {
-    el.classList.add('out');
-    setTimeout(() => {
-      el.remove();
-      const i = toasts.indexOf(el);
-      if (i >= 0) toasts.splice(i, 1);
-    }, 400);
-  }, ms || 2600);
+    c.el.remove();
+    if (cur === c) nextToast();
+  }, TOAST_GAP);
 }
 export function clearToasts() {
-  for (const t of toasts) t.remove();
-  toasts.length = 0;
+  queue.length = 0;
+  if (cur) {
+    clearTimeout(cur.timer);
+    cur.el.remove();
+    cur = null;
+  }
 }
 
 export function showCaught(on, who, quote) {

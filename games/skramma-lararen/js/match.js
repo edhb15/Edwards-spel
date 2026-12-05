@@ -108,12 +108,14 @@ export function cancelOffer() {
 }
 
 // ---------------------------------------------------------------------------- start and end
-// How good the students are: a little better every time you have beaten them.
+// How good the students are. Your team-mates are a bit better than the other team, so a match is
+// yours to win; the other team gets a little better every time you beat them (but not by much).
+export const SKILL = { them: 0.7, mates: 1.0, spread: 0.1, perWin: 0.01, maxWin: 0.06, comeback: 0.06 };
 function skillFor(team) {
   const st = P.progress().stats;
   const wins = (st.footballWins || 0) + (st.basketWins || 0);
-  const base = team === 1 ? 0.9 + Math.min(0.08, wins * 0.015) : 0.87;
-  return base + rand() * 0.12;
+  const base = team === 1 ? SKILL.them + Math.min(SKILL.maxWin, wins * SKILL.perWin) : SKILL.mates;
+  return base + rand() * SKILL.spread;
 }
 
 function makePerson(src, ch, team, role, isPlayer) {
@@ -334,6 +336,15 @@ function vol(x, z) {
 
 function onGoal(team, info) {
   if (info && info.scorer && info.scorer.isPlayer && !info.own) m.myGoals++;
+  // a chance to come back: while the students lead, they play a little worse (football: per goal,
+  // basketball: per 4 points)
+  const lead = m.score[1] - m.score[0];
+  const steps = Math.max(0, Math.min(3, m.sport.key === 'football' ? lead : Math.floor(lead / 4)));
+  for (const p of m.people) {
+    if (p.team !== 1) continue;
+    if (p.baseSkill === undefined) p.baseSkill = p.skill;
+    p.skill = p.baseSkill - SKILL.comeback * steps;
+  }
   if (hooks.goal) hooks.goal(m.sport, team, info || {});
 }
 function onSave() {}

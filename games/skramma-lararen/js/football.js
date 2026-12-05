@@ -129,6 +129,7 @@ function lineup(m, kickTeam) {
   fb.shot = null;
   fb.pass = null;
   fb.inGoal = -1;
+  fb.throwIn = false;
   fb.pending.length = 0;
   m.ball.owner = null;
   m.ball.held = false;
@@ -802,7 +803,8 @@ function resolveTackle(m, t, own) {
   const az = own.z - t.z;
   const ad = Math.hypot(ax, az) || 1;
   const behind = (fx * ax + fz * az) / ad > 0.35;
-  let chance = (t.isPlayer ? 0.62 : 0.42 * t.skill) * (own.isPlayer ? 0.85 : 1 / own.skill);
+  // the students find it harder to take the ball off you than off each other
+  let chance = (t.isPlayer ? 0.62 : 0.42 * t.skill) * (own.isPlayer ? 0.65 : 1 / own.skill);
   if (behind) chance *= 0.8;
   const foul = rand() < (behind ? (t.isPlayer ? 0.35 : 0.3) : 0.05);
   if (foul) return foulBy(m, t, own);
@@ -859,6 +861,12 @@ function rules(m) {
     if (fb.lastTeam === defTeam) return stop(m, 'corner', 1 - defTeam, LINE[side], zc);
     return stop(m, 'goalkick', defTeam, LINE[side] + (side === 0 ? 1.6 : -1.6), MZ + (b.z < MZ ? -1.4 : 1.4));
   }
+  // a throw-in starts outside the line: the ball is not out again until it has come in (or never does)
+  if (fb.throwIn) {
+    const inside = b.z >= P.z0 && b.z <= P.z1;
+    if (inside || b.owner || fb.phaseT > 1.5) fb.throwIn = false;
+    else return;
+  }
   if (b.z < P.z0 - R || b.z > P.z1 + R) return stop(m, 'throw', fb.lastTeam === 0 ? 1 : 0, clamp(b.x, P.x0 + 0.6, P.x1 - 0.6), b.z < MZ ? P.z0 : P.z1);
 }
 
@@ -906,6 +914,7 @@ function stop(m, kind, team, x, z, fouled) {
   fb.phaseT = 0;
   fb.shot = null;
   fb.pass = null;
+  fb.throwIn = false;
   fb.restart = { kind, team, x, z, fouled };
   m.banner(`${RESTART_NAME[kind]} – ${team === 0 ? 'ert lag' : 'eleverna'}`, kind === 'penalty' ? (team === 0 ? 'good' : 'bad') : 'info', kind === 'penalty' ? 2000 : 1300);
   if (m.ref) m.pose(m.ref, kind === 'free' || kind === 'penalty' ? 'whistle' : 'point', true, 1);
@@ -1075,6 +1084,8 @@ function aiRestart(m, p) {
   if (r.kind === 'penalty') return execRestart(m, p, 'long', r.ax, r.az, 0.72 + rand() * 0.22, null);
   if (r.kind === 'free' && dg < 15 && Math.abs(r.z - MZ) < 6 && rand() < 0.45) return execRestart(m, p, 'long', r.ax, r.az, 0.65 + rand() * 0.3, null);
   if (r.kind === 'corner' || (r.kind === 'goalkick' && rand() < 0.6)) return execRestart(m, p, 'long', r.ax, r.az, 0.6, null);
+  // a throw-in goes into the pitch (r.ax, r.az points in and a little forward), anything else forward
+  if (r.kind === 'throw') return execRestart(m, p, 'pass', r.ax, r.az, 0.5, null);
   execRestart(m, p, 'pass', dirOf(m, p.team), 0, 0.5, null);
 }
 
@@ -1116,8 +1127,15 @@ function execRestart(m, p, how, fx, fz, pw, c) {
           tx = p.x + fx * d;
           tz = p.z + fz * d;
         }
+        // well into the pitch, never along the line – and no further than an arm can throw
         tx = clamp(tx, P.x0 + 0.5, P.x1 - 0.5);
-        tz = clamp(tz, P.z0 + 0.5, P.z1 - 0.5);
+        tz = clamp(tz, P.z0 + 1.5, P.z1 - 1.5);
+        const far = Math.hypot(tx - b.x, tz - b.z);
+        if (far > 10) {
+          tx = b.x + ((tx - b.x) / far) * 10;
+          tz = b.z + ((tz - b.z) / far) * 10;
+        }
+        fb.throwIn = true;
         const d = Math.hypot(tx - b.x, tz - b.z);
         const tt = 0.45 + d * 0.05;
         const vy = (R + 0.3 - b.y + 0.5 * G * tt * tt) / tt;

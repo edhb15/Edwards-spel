@@ -77,7 +77,8 @@ Gå till fotbollsplanen eller basketkorgen på skolgården och tryck **E** (elle
 Du ser vilka som är med och vad som står på spel innan du säger ja: **vinner ni får du +1 000 pengar, förlorar ni betalar du 500**.
 Du måste ha minst 500 pengar och ingen får jaga dig när du utmanar. Under matchen bryr sig personalen inte om dig, och klockan för pengar och poäng går som vanligt.
 Kameran blir en TV-kamera från sidan, och alla har västar i lagets färg och en ring under fötterna (din är gul med en pil över).
-Ger du upp (paus → *Ge upp matchen*) räknas det som en förlust. Eleverna blir lite bättre för varje match du vinner.
+Ger du upp (paus → *Ge upp matchen*) räknas det som en förlust.
+Dina lagkamrater är lite bättre än det andra laget, och eleverna har svårare att ta bollen från dig än från varandra. Leder eleverna spelar de lite sämre tills ni har kommit ikapp (i fotboll för varje mål de leder med, i basket för var fjärde poäng). Varje match du vinner gör eleverna lite bättre nästa gång, men bara lite.
 
 **⚽ Fotboll** – 3 mot 3 med målvakter: du och två elever mot tre elever, och en elev är domare. Två halvlekar på 1½ minut, lagen byter sida i halvtid, och blir det lika avgör nästa mål (förlängning).
 Det finns inkast, hörnor, målsparkar och frisparkar, och tacklar du bakifrån kan det bli frispark – eller straff i straffområdet, där målvakten gissar åt vilket håll den ska kasta sig.
