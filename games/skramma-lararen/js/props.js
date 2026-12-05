@@ -457,13 +457,14 @@ function changing(room) {
   fp(f, 'bag', f.W * 0.25, f.D * 0.3, 1.2);
   fp(f, 'trashCan', 0.4, 0.4, 0);
   for (const r of room.rects) {
-    if (r === room.rects[0]) continue;
+    // the frame's own rectangle (the biggest one) is done above
+    if (r[2] === x1 && r[3] === z1) continue;
     const cx = (r[0] + r[2]) / 2;
     const cz = (r[1] + r[3]) / 2;
     place('bench', f.L, cx, cz, 0);
     place('bag', f.L, cx + 0.8, cz + 0.6, 0.4);
   }
-  void x0, z0, x1, z1;
+  void x0, z0;
 }
 
 function storage(room) {
@@ -729,11 +730,11 @@ function schoolyard() {
   place('flagPole', L, 17.2, -3.2, Math.PI / 2);
   // picnic tables and lamp posts
   place('picnicTable', L, 13, -10.8, 0);
-  place('picnicTable', L, 17.4, -10.8, 0.1);
+  place('picnicTable', L, 15.4, -10.8, 0.1);
   place('picnicTable', L, 25.5, -25.4, Math.PI / 2);
-  for (const [x, z] of [[20.2, -16.4], [10.5, -14], [31, -4.2], [45, -4.4], [31.2, -26]]) place('lampPost', L, x, z, R() * 6);
+  for (const [x, z] of [[20.2, -16.4], [10.5, -14], [32.9, -3.4], [45, -4.4], [31.2, -26]]) place('lampPost', L, x, z, R() * 6);
   // staff out on break supervision
-  outdoorStation(24.5, -4.2, 0, 'look');
+  outdoorStation(24.5, -3.0, 0, 'look');
   outdoorStation(15.5, -6.5, Math.PI / 2, 'phone');
   outdoorStation(11, -17, 0, 'look');
 }
@@ -967,7 +968,9 @@ export function refreshKnockVisibility(tileVisible) {
     }
     let n = 0;
     for (const o of g.list) {
-      if (tileVisible(g.L, o.cx, o.cz)) {
+      // the balls lying on the pitch and the court are put away while a match is on
+      if (o.state === 'match') o.slot = -1;
+      else if (tileVisible(g.L, o.cx, o.cz)) {
         o.slot = n;
         g.mesh.setMatrixAt(n, o.matrix);
         if (g.tinted) g.mesh.setColorAt(n, o.color);

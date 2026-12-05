@@ -228,7 +228,7 @@ function buildPaint() {
   const rimZ = YARD.court.z + 1.12;
   const base = YARD.court.z + 0.25;
   const orange = [1.25, 0.62, 0.25];
-  line(onAsphalt, cx - 7.6, base, cx + 7.6, base, 0.08);
+  line(onAsphalt, YARD.courtArea[0], base, YARD.courtArea[2], base, 0.08);
   fill(onAsphalt, cx - 1.95, base, cx + 1.95, base + 5.8, [0.95, 0.45, 0.3]);
   rect(onAsphalt, cx - 1.95, base, cx + 1.95, base + 5.8, 0.08);
   arc(onAsphalt, cx, base + 5.8, 1.8, 0, Math.PI, 0.08);
@@ -236,6 +236,11 @@ function buildPaint() {
   line(onAsphalt, cx - 6.66, base, cx - 6.66, rimZ + 6.75 * Math.sin(0.16), 0.08);
   line(onAsphalt, cx + 6.66, base, cx + 6.66, rimZ + 6.75 * Math.sin(0.16), 0.08);
   arc(onAsphalt, cx, rimZ, 0.12, 0, Math.PI * 2, 0.16, orange);
+  // the edges of the half court
+  const [ca0, , ca1, caFar] = YARD.courtArea;
+  line(onAsphalt, ca0, base, ca0, caFar, 0.08);
+  line(onAsphalt, ca1, base, ca1, caFar, 0.08);
+  line(onAsphalt, ca0, caFar, ca1, caFar, 0.08);
   // hopscotch: 1 2 (3 4) 5 (6 7) 8 and a half circle "home"
   const hx = YARD.hopscotch.x;
   let hz = YARD.hopscotch.z + 2.6;

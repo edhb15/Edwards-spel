@@ -47,6 +47,19 @@
     <div id="flyers"></div>
     <div id="prompt"></div>
     <div id="vignette"></div>
+    <div id="match-hud" hidden>
+      <div class="mh-board">
+        <span class="mh-team us"><i></i><span id="mh-us">Ni</span></span>
+        <b id="mh-score">0 – 0</b>
+        <span class="mh-team them"><span id="mh-them">Eleverna</span><i></i></span>
+        <div class="mh-clock"><b id="mh-clock">0:00</b><small id="mh-sub"></small></div>
+      </div>
+      <div id="mh-banner"></div>
+      <div id="mh-meter" hidden><i class="sweet"></i><i class="fill"></i></div>
+      <div id="mh-stamina" title="Ork för att spurta"><i></i></div>
+      <div id="mh-keys"></div>
+      <div id="mh-result" hidden></div>
+    </div>
     <div id="hidden-info" hidden>Du gömmer dig i <b id="hidden-where"></b><small>Tryck <kbd>E</kbd> / BU! för att hoppa ut – är någon nära blir det en skräck!</small></div>
   </div>
 
@@ -134,8 +147,11 @@
           <ul>
             <li><b>📋 Uppdrag</b> – du har alltid tre. Klara dem för pengar och poäng.</li>
             <li><b>🖍️ Guldkritor</b> – tolv är gömda i skolan. Hittar du alla får du guldkläderna gratis.</li>
-            <li><b>🧒 Elever</b> – på skolgården, i korridorerna, i matsalen och i omklädningsrummen. Skräm dem för +150 poäng (inga stjärnor) – men skriken hörs!</li>
+            <li><b>🧒 Elever</b> – på skolgården, i korridorerna, i matsalen och i omklädningsrummen. De ser dig precis som personalen: har en elev redan sett dig går det inte att skrämma hen. Skräm dem på samma sätt som lärarna för <b>80–240 poäng</b> (inga stjärnor) – men skriken hörs!</li>
+            <li><b>😠 Arga elever</b> – en elev du har skrämt kommer ihåg dig. Ser hen dig igen kan hen börja jaga dig, men ger upp efter <b>15 sekunder</b>. Hinner hen ifatt får du en knuff (<b>−150 poäng</b>). När jakten är slut skvallrar eleven för en lärare om var du är – men bara <b>1 gång av 10</b>.</li>
+            <li><b>🎽 Gympapåsar</b> – i omklädningsrummen ligger gympapåsar på bänkarna. Ta en och byt om: personalen behöver <b>dubbelt så lång tid</b> på sig att känna igen dig, tills någon ser igenom förklädnaden. Den som jagade dig men inte såg dig byta om tappar bort dig. Varje påse går att använda en gång per runda.</li>
             <li><b>🌳 Skolgården</b> – gå ut genom entréerna: fotbollsplan, basketkorg, lekplats och gömställen i buskarna och redskapsboden.</li>
+            <li><b>⚽🏀 Matcher</b> – tryck <kbd>E</kbd> vid fotbollsplanen eller basketkorgen för att utmana eleverna. Vinner ni får du <b>+1 000 🪙</b>, förlorar ni betalar du <b>500</b>. Fotboll: 3 mot 3 med målvakter och domare. Basket: 2 mot 2, först till 11.</li>
             <li><b>🔔 Händelser</b> – rast, lektion och brandövning ändrar vad personalen och eleverna gör.</li>
             <li><b>🐷 Spargrisen</b> – allt du tjänar i en runda läggs i spargrisen när rundan är slut, <b>dubbelt om du vinner</b>.</li>
             <li><b>🛒 Affären</b> – köp nya personer (Maxi, Isak, Henry, Valter, August och Edward – alla har en egen specialförmåga) och nya kläder för pengarna i spargrisen.</li>
@@ -200,6 +216,25 @@
     </div>
   </section>
 
+  <section id="scr-challenge" class="screen dim">
+    <div class="card challenge">
+      <h2 id="ch-title">Match</h2>
+      <p class="sub">Eleverna antar utmaningen!</p>
+      <div class="stakes">
+        <div class="win"><small>Vinner ni</small><b id="ch-win">+1 000 🪙</b></div>
+        <div class="lose"><small>Förlorar ni</small><b id="ch-lose">−500 🪙</b></div>
+      </div>
+      <p class="teams"><span id="ch-us"></span><span id="ch-them"></span><span id="ch-ref"></span></p>
+      <ul id="ch-rules"></ul>
+      <p class="note keys" id="ch-keys"></p>
+      <p class="note touch-keys">Dra med vänster tumme för att springa. Knapparna ändras efter läget: skjut, passa, tackla, hoppa – och <b>Spurt</b>.</p>
+      <div class="buttons row">
+        <button class="btn primary" data-act="matchgo" type="button">▶ Spela!</button>
+        <button class="btn" data-act="matchno" type="button">Inte nu</button>
+      </div>
+    </div>
+  </section>
+
   <section id="scr-pause" class="screen dim">
     <div class="card split">
       <div class="col-a">
@@ -207,6 +242,7 @@
       <div class="buttons">
         <button class="btn primary" data-act="resume" type="button">▶ Fortsätt</button>
         <button class="btn" data-act="howto" type="button">❓ Så spelar du</button>
+        <button class="btn" id="btn-forfeit" data-act="forfeit" type="button" hidden>🏳️ Ge upp matchen (−500 🪙)</button>
         <button class="btn" data-act="restart" type="button">↻ Börja om</button>
         <button class="btn" data-act="menu" type="button">⌂ Huvudmeny</button>
       </div>

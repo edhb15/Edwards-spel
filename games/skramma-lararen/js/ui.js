@@ -602,6 +602,22 @@ export function renderUnlocks(P) {
   }
 }
 
+// The challenge screen: what the match is, who plays and what is at stake.
+export function openChallenge(o, money) {
+  const sp = o.sport;
+  const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' och ' + a[a.length - 1] : a[0] || '');
+  $('ch-title').textContent = `${sp.icon} ${sp.title}`;
+  $('ch-us').innerHTML = `<b>Ditt lag:</b> du${o.names.us.length ? ' + ' + escapeHtml(list(o.names.us)) : ''}`;
+  $('ch-them').innerHTML = `<b>Mot:</b> ${escapeHtml(list(o.names.them))}`;
+  $('ch-ref').hidden = !o.names.ref;
+  $('ch-ref').innerHTML = o.names.ref ? `<b>Domare:</b> ${escapeHtml(o.names.ref)}` : '';
+  $('ch-win').textContent = `+${money.win} 🪙`;
+  $('ch-lose').textContent = `−${money.lose} 🪙`;
+  $('ch-rules').innerHTML = sp.rules.map((r) => `<li>${r}</li>`).join('');
+  $('ch-keys').innerHTML = sp.keys;
+  showScreen('challenge');
+}
+
 export function setPausePiggy(html) {
   $('pause-piggy').innerHTML = html;
 }

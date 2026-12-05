@@ -1,12 +1,13 @@
 // The rules: money, score, wanted stars, scaring, pranks, hiding, getting caught, winning and losing.
 import * as THREE from '../lib/three.min.js';
 import { player, updatePlayer, setPlayerPose, teleport, resetPlayer, RADIUS, angleDiff } from './player.js';
-import { staff, DEFS, ROLE_MULT, updateStaff, alertAll, noise, canBeScared, isBusy, scare, activate, afterCatch, setCaughtState, resetStaff, level as staffLevel, say } from './staff.js';
+import { staff, DEFS, ROLE_MULT, updateStaff, alertAll, noise, canBeScared, isBusy, scare, activate, afterCatch, setCaughtState, resetStaff, level as staffLevel, say, tellOn, loseTrack } from './staff.js';
 import { props, knockablesNear, clearOccupancy, restoreOccupancy, setUprightMatrix } from './props.js';
 import { topple, resetKnocked } from './physics.js';
 import { refreshArea, reachableNear, isReachable } from './nav.js';
 import { losClear, roomName, roomAt, levelOfY, world } from './world.js';
-import { updateStudents, resetStudents, intrude, chasingStudents, endStudentChase, changingRoomExit, studentCandidate, scareStudent, studentsForMap, GIRLS_ROOM } from './students.js';
+import { updateStudents, resetStudents, intrude, chasingStudents, endStudentChase, changingRoomExit, studentsNear, canScareStudent, studentAware, studentBusy, studentNoticed, scareStudent, sayStudent, shoveDone, loseStudents, studentsForMap, GIRLS_ROOM } from './students.js';
+import { nearBag, takeBag, resetBags } from './disguise.js';
 import { LEVEL_H as H } from './map.js';
 import { input, consume, releaseLock, requestLock, resetInput } from './input.js';
 import * as ui from './ui.js';
@@ -15,6 +16,7 @@ import { scareBurst, dustBurst, floatText, clearFx } from './fx.js';
 import { submitScore, topScores, savedName } from './leaderboard.js';
 import * as fun from './fun.js';
 import * as P from './progress.js';
+import { inMatch, updateMatch, challengeAt, makeOffer, abortMatch, tickMatchCooldown, WIN_COINS, LOSE_COINS } from './match.js';
 
 // ------------------------------------------------------------------ the numbers from the rules
 export const START_COINS = 2000;
@@ -33,7 +35,9 @@ const INTRUDE_TENTHS = 10; // walking into the girls' changing room: one whole s
 const INTRUDE_COOLDOWN = 40; // … at most once every 40 seconds
 const THROWN_COINS = 300; // caught by the girls and thrown out
 const THROWN_SCORE = 500;
-const STUDENT_SCORE = 150; // scaring a student (no stars – they are not staff)
+// Scaring a student gives points (no stars – they are not staff), more for a better scare.
+const KID_SCORE = { locker: 240, wc: 240, corner: 180, distracted: 150, sneak: 120, face: 80 };
+const SHOVE_SCORE = 150; // a student you scared caught up with you and gave you a shove
 
 const SCARE = {
   locker: { base: 0.8, name: 'Skåpskräck!' },
@@ -170,6 +174,7 @@ function updateActivation(announce) {
 
 // ------------------------------------------------------------------ start / end
 export function newGame() {
+  abortMatch();
   game.state = 'playing';
   game.coins = START_COINS;
   game.score = 0;
@@ -200,6 +205,9 @@ export function newGame() {
   resetPlayer();
   resetStaff();
   resetStudents();
+  resetBags();
+  player.disguise = null;
+  game.kidChaseToastT = 0;
   game.inGirls = false;
   game.intrudeCD = 0;
   updateActivation(false);
@@ -216,6 +224,7 @@ export function newGame() {
 }
 
 function endGame() {
+  abortMatch();
   input.enabled = false;
   resetInput();
   releaseLock();
@@ -402,17 +411,117 @@ function doScare(c) {
   addStars(tenths);
 }
 
-function doScareStudent(s) {
+// The students see the way the staff do: once a kid has noticed you, the scare is gone.
+function kidCandidate(range) {
+  const now = performance.now();
+  const justOut = now - game.unhiddenAt < 1600;
+  let best = null;
+  for (const { s, d } of studentsNear(player, range || SCARE_RANGE)) {
+    if (!canScareStudent(s)) {
+      if (!best) best = { s, kind: null, why: s.state === 'scared' || s.state === 'shock' ? 'är redan skraj' : 'är på sin vakt efter förra skräcken', d, value: -1 };
+      continue;
+    }
+    const dx = player.x - s.x;
+    const dz = player.z - s.z;
+    const cos = d > 0.01 ? (-Math.sin(s.yaw) * dx + -Math.cos(s.yaw) * dz) / d : 1;
+    const behind = cos < -0.25;
+    const aware = studentAware(s);
+    const appeared = s.sees && s.seesT < 1.2;
+    let kind = null;
+    let why = '';
+    if (justOut) kind = game.unhiddenKind;
+    else if (s.state === 'chase') {
+      if (appeared && !behind) kind = 'corner';
+      else why = 'jagar dig – göm dig och överraska hen!';
+    } else if (studentBusy(s) && !aware) kind = 'distracted';
+    else if (behind && !aware) kind = 'sneak';
+    else if (appeared) kind = 'corner';
+    else if (!aware) kind = 'face';
+    else why = 'har redan sett dig';
+    const value = kind ? KID_SCORE[kind] : -1;
+    if (!best || value > best.value) best = { s, kind, why, d, value };
+  }
+  return best;
+}
+
+function doScareStudent(c) {
+  const s = c.s;
+  const pts = KID_SCORE[c.kind] || KID_SCORE.face;
   scareStudent(s, player);
   setPlayerPose('boo');
   sfx.boo();
   setTimeout(() => sfx.scream(1.65 + Math.random() * 0.35, 0.85), 120);
   scareBurst(s.x, s.y + s.ch.H + 0.2, s.z);
-  addScore(STUDENT_SCORE);
+  addScore(pts);
   fun.onStudentScare(s);
-  ui.toast(`👻 Du skrämde <b>${s.name}</b>! <span class="plus">+${STUDENT_SCORE} poäng</span>`, 'good', 2000);
+  ui.toast(`👻 <b>${SCARE[c.kind].name}</b> Du skrämde <b>${s.name}</b>! <span class="plus">+${pts} poäng</span>`, 'good', 2000);
   // a scream – staff close by come and have a look
   noise(s.x, s.z, s.y, 9, 0.3);
+}
+
+// A student you scared caught up with you: a shove, some points gone, and you are even.
+function onShove(s) {
+  if (game.state !== 'playing') return;
+  // in their own changing room the girls throw you out instead
+  if (game.inGirls && s.home === 'girls') return onThrowOut(s);
+  game.score -= SHOVE_SCORE;
+  sfx.step(false, 1.6);
+  sfx.coinLoss();
+  dustBurst(player.x, player.y + 0.1, player.z);
+  floatText(player.x, player.y + 2, player.z, '!', '#ff6b6b');
+  noise(player.x, player.z, player.y, 8, 0.3);
+  ui.toast(`😤 <b>${s.name}</b> hann ifatt och knuffade dig – nu är ni kvitt! <span class="minus">−${SHOVE_SCORE} poäng</span>`, 'bad', 3000);
+  fun.onThrown(); // caught up with: that is not "getting away"
+  shoveDone(s, player); // (and maybe off to tell a teacher)
+}
+
+// A student told a teacher where you are (one chase in ten ends like that).
+function onTell(s) {
+  if (game.state !== 'playing') return;
+  const t = tellOn(player, s);
+  if (!t) return;
+  sayStudent(s, `${t.def.short}! Kolla där borta!`, 2.4);
+  ui.toast(`🗣️ <b>${s.name}</b> skvallrade för ${t.def.name} var du är!`, 'bad', 3400);
+  sfx.alert();
+}
+
+function onStudentChase(s) {
+  if (game.state !== 'playing' || s.chaseKind !== 'grudge') return;
+  const now = performance.now();
+  if (now - (game.kidChaseToastT || 0) < 4000) return;
+  game.kidChaseToastT = now;
+  ui.toast(`😠 <b>${s.name}</b> känner igen dig och jagar dig! Hen ger upp efter 15 sekunder.`, 'bad', 2600);
+}
+
+// ------------------------------------------------------------------ gym bags: change clothes
+// A gym bag in the changing rooms: put on the clothes in it and the staff need twice as long to
+// see that it is you. The first one who does sees through it – then you wear your own again.
+function changeClothes(b) {
+  const seer = staff.find((s) => s.state === 'chase' && s.visible);
+  if (seer) {
+    ui.toast(`😬 Inte nu – ${seer.def.name} ser dig! Skaka av dig hen först.`, 'bad');
+    return;
+  }
+  const outfit = takeBag(b);
+  player.disguise = outfit;
+  if (view.dress) view.dress(outfit);
+  // whoever was after you but did not see you change is looking for somebody else now
+  loseTrack(player);
+  loseStudents(player);
+  sfx.hide();
+  dustBurst(player.x, player.y + 0.2, player.z, true);
+  fun.onDisguise(outfit);
+  ui.toast(`🎽 Du bytte om till <b>${outfit.name}</b>! Personalen behöver <b>dubbelt så lång tid</b> på sig att känna igen dig.`, 'good', 3600);
+}
+
+// A pursuer worked out who you are (or caught you): the disguise is gone.
+function seeThrough(s, quiet) {
+  if (!player.disguise) return;
+  player.disguise = null;
+  if (view.dress) view.dress(null);
+  dustBurst(player.x, player.y + 0.2, player.z);
+  if (quiet) return;
+  ui.toast(`🕵️ <b>${s.def.name}</b> såg igenom förklädnaden – det är ju du!`, 'bad', 3200);
 }
 
 function flyFrom(s, tenths) {
@@ -532,7 +641,9 @@ function unhide(quiet) {
   game.unhiddenKind = h.kind === 'wc' ? 'wc' : 'locker';
   // jump out at someone close by
   const c = scareCandidate(3.4);
-  if (c && c.kind) doScare(c);
+  if (c && c.kind) return doScare(c);
+  const k = kidCandidate(3.4);
+  if (k && k.kind) doScareStudent(k);
 }
 
 // ------------------------------------------------------------------ the action button
@@ -546,12 +657,25 @@ function onAction() {
   if (c && c.kind) return doScare(c);
   const st = nearPrank();
   if (st) return armPrank(st, sceneRef);
+  const b = nearBag(player);
+  if (b) return changeClothes(b);
   const h = nearHide();
   if (h) return hide(h);
-  const kid = studentCandidate(player, SCARE_RANGE);
-  if (kid) return doScareStudent(kid);
+  const ch = challengeAt(player);
+  if (ch && ch.enough) return challenge(ch.sport);
+  const kid = kidCandidate();
+  if (kid && kid.kind) return doScareStudent(kid);
+  if (ch) {
+    ui.toast(`${ch.sport.icon} Det är för få elever här för en match just nu – kom tillbaka sen!`, 'info');
+    return;
+  }
   if (c && !c.kind) {
     ui.toast(`😬 ${c.s.def.name} ${c.why}`, 'info');
+    return;
+  }
+  if (kid) {
+    studentNoticed(kid.s);
+    ui.toast(`😬 ${kid.s.name} ${kid.why}`, 'info');
     return;
   }
   // a loud BU! into thin air – the hunters hear it
@@ -567,13 +691,73 @@ function promptText() {
   if (c && c.kind) return `<kbd>E</kbd> <span data-scare>Skräm ${c.s.def.short}</span> – ${SCARE[c.kind].name} <span class="bonus">+${starStr(c.value)} ★</span>`;
   const st = nearPrank();
   if (st) return st.prank === 'chair' ? '<kbd>E</kbd> Lägg en prutt-kudde på stolen' : '<kbd>E</kbd> Häll salt i kaffet';
+  const b = nearBag(player);
+  if (b) return `<kbd>E</kbd> <span data-scare>Ta gympapåsen och byt om</span> 🎽 <span class="bonus">svårare att känna igen</span>`;
   const h = nearHide();
   if (h) return `<kbd>E</kbd> Göm dig i ${h.name}`;
-  const kid = studentCandidate(player, SCARE_RANGE);
-  if (kid) return `<kbd>E</kbd> <span data-scare>Skräm ${kid.name}</span> (elev) <span class="bonus">+${STUDENT_SCORE} poäng</span>`;
+  const ch = challengeAt(player);
+  if (ch && ch.enough) return `<kbd>E</kbd> <span data-scare>Utmana eleverna i ${ch.sport.label} ${ch.sport.icon}</span> <span class="bonus">vinst +${fmt(WIN_COINS)} 🪙</span> · förlust −${LOSE_COINS} 🪙`;
+  const kid = kidCandidate();
+  if (kid && kid.kind) return `<kbd>E</kbd> <span data-scare>Skräm ${kid.s.name}</span> – ${SCARE[kid.kind].name} <span class="bonus">+${kid.value} poäng</span>`;
+  if (ch) return `${ch.sport.icon} För få elever här för en match just nu`;
   if (c && !c.kind) return `${c.s.def.short} ${c.why}`;
+  if (kid) return `${kid.s.name} ${kid.why}`;
   return '';
 }
+
+// ------------------------------------------------------------------ matches against the students
+// Challenge the students on the pitch or at the hoop (match.js plays the match). Win: +1 000 coins,
+// lose: −500. You have to be able to pay, and nobody may be chasing you.
+function challenge(sport) {
+  if (staff.some((s) => s.state === 'chase') || chasingStudents().length) {
+    ui.toast('😬 Inte nu – du är jagad! Skaka av dig dem först.', 'bad');
+    return;
+  }
+  if (game.coins < LOSE_COINS) {
+    ui.toast(`🪙 Du behöver minst ${LOSE_COINS} pengar för att utmana – förlorar du kostar det ${LOSE_COINS}.`, 'info', 3000);
+    return;
+  }
+  const o = makeOffer(sport);
+  if (!o) {
+    ui.toast(`${sport.icon} Det är för få elever här för en match just nu.`, 'info');
+    return;
+  }
+  if (!pause()) return;
+  sfx.click();
+  ui.openChallenge(o, { win: fmt(WIN_COINS), lose: fmt(LOSE_COINS) });
+}
+
+const matchName = (sport) => sport.title.toLowerCase() + 'en';
+export const matchHooks = {
+  result(sport, won, info) {
+    if (game.state !== 'playing' && game.state !== 'caught') return;
+    const st = P.progress().stats;
+    const sc = `${info.score[0]}–${info.score[1]}`;
+    if (won) {
+      addCoins(WIN_COINS);
+      ui.toast(`🏆 <b>Ni vann ${matchName(sport)}</b> med ${sc}! <span class="plus">+${fmt(WIN_COINS)} 🪙</span>`, 'good', 4600);
+    } else {
+      sfx.coinLoss();
+      const ok = spend(LOSE_COINS, `Du förlorade ${matchName(sport)} och hade inte råd att betala (−${LOSE_COINS} 🪙).`);
+      if (!ok) return;
+      ui.toast(`${info.forfeit ? '🏳️ Du gav upp' : '😞 Ni förlorade'} ${matchName(sport)} med ${sc}. <span class="minus">−${LOSE_COINS} 🪙</span>`, 'bad', 4600);
+    }
+    st.matches = (st.matches || 0) + 1;
+    if (won) {
+      if (sport.key === 'football') st.footballWins = (st.footballWins || 0) + 1;
+      else st.basketWins = (st.basketWins || 0) + 1;
+    }
+    P.save();
+    fun.onMatch(sport.key, won, info);
+  },
+  goal(sport, team, info) {
+    if (team === 0 && info.scorer && info.scorer.isPlayer && !info.own) fun.onMatchGoal(sport.key, info);
+  },
+  ended() {
+    // a moment to get going again before anybody can catch you
+    game.graceT = Math.max(game.graceT, 2);
+  },
+};
 
 // ------------------------------------------------------------------ the wrong changing room
 // Every player person is a boy, so the girls' changing room is the wrong one: walking in gives a
@@ -606,7 +790,7 @@ function checkChangingRoom(dt) {
 function onThrowOut(s) {
   if (game.state !== 'playing') return;
   const q = changingRoomExit(player.x, player.z);
-  endStudentChase(true);
+  endStudentChase(true, player);
   if (q) teleport(q.x, 0, q.z, q.yaw);
   game.inGirls = false;
   game.graceT = Math.max(game.graceT, 1.2);
@@ -628,6 +812,7 @@ function onCatch(s, pulledOut) {
   game.catcher = s;
   game.caught++;
   fun.onCaught();
+  seeThrough(s, true);
   if (player.hidden) unhide(true);
   player.frozen = true;
   player.vx = player.vz = 0;
@@ -680,6 +865,8 @@ function respawn() {
 
 // ------------------------------------------------------------------ frame update
 let stepTimer = new Map();
+// what the staff are told about you during a match: nothing to see, nowhere near
+const OFF_FIELD = { x: -100, y: -100, z: -100, vx: 0, vy: 0, vz: 0, hidden: { L: 9 }, sneaking: true, speed: 0, perk: {} };
 export function update(dt, realDt, scene) {
   sceneRef = scene;
   const now = performance.now();
@@ -687,6 +874,17 @@ export function update(dt, realDt, scene) {
   if (game.state !== 'playing' && game.state !== 'caught') return;
 
   const look = consume();
+  if (inMatch()) {
+    // a match is on: the match moves you; the staff do not see you (you are busy playing)
+    if (game.graceT > 0) game.graceT -= dt;
+    updateMatch(dt, look);
+    updateStaff(dt, OFF_FIELD, now, true);
+    updateStudents(dt, OFF_FIELD, now, true);
+    fun.updateFun(dt, true);
+    ui.setPrompt('');
+    return;
+  }
+  tickMatchCooldown(dt);
   if (game.state === 'caught') {
     game.caughtT += dt;
     const s = game.catcher;
@@ -766,10 +964,18 @@ export function hudInfo() {
     } else if (s.state === 'scared') text = s.def.short + ' är skraj';
     chasers.push({ cls, text, icon: s.def.icon });
   }
-  const girls = chasingStudents();
-  if (girls.length) {
-    chasers.unshift({ cls: 'hunt', text: girls.length > 1 ? 'Tjejerna jagar dig!' : `${girls[0].name} jagar dig!`, icon: '👧' });
+  const kids = chasingStudents();
+  if (kids.length) {
+    const girls = kids.every((s) => s.chaseKind === 'girls');
+    const text = kids.length === 1 ? `${kids[0].name} jagar dig!` : girls ? 'Tjejerna jagar dig!' : `${kids.length} elever jagar dig!`;
+    chasers.unshift({ cls: 'hunt', text, icon: girls ? '👧' : '🧒' });
     chase = 1;
+  }
+  if (player.disguise) {
+    // how close the nearest pursuer who can see you is to recognising you
+    let w = null;
+    for (const s of staff) if (s.active && s.visible && s.state !== 'chase' && s.susp > 0.25 && (!w || s.susp > w.susp)) w = s;
+    chasers.unshift(w ? { cls: 'disguise warn', text: `${w.def.short} börjar känna igen dig …`, icon: '🎽' } : { cls: 'disguise', text: `Förklädd: ${player.disguise.name}`, icon: '🎽' });
   }
   return { L, chasers, chase };
 }
@@ -784,6 +990,10 @@ export function speakFor(s, text) {
 export const gameHooks = {
   onCatch,
   onThrowOut,
+  onShove,
+  onTell,
+  onStudentChase,
+  onSeeThrough: (s) => seeThrough(s, false),
   onPrank,
   onSay: (s, text) => speakFor(s, text),
   onChaseStart: (s) => {
@@ -817,5 +1027,5 @@ export function staffForMap() {
 }
 
 // For automated tests and debugging in the browser console.
-export const debug = { fun, knock, addStars, checkChangingRoom, onThrowOut, doScareStudent, spend, onCatch, scareCandidate, doScare, hide, unhide, nearHide, nearPrank, armPrank: (st) => armPrank(st, sceneRef), onPrank, world, DEFS, say, shouldBeActive };
+export const debug = { fun, knock, addStars, checkChangingRoom, onThrowOut, doScareStudent, kidCandidate, hudInfo: () => hudInfo(), changeClothes, seeThrough, onShove, onTell, nearBag, spend, onCatch, scareCandidate, doScare, hide, unhide, nearHide, nearPrank, armPrank: (st) => armPrank(st, sceneRef), onPrank, world, DEFS, say, shouldBeActive };
 void THREE;

@@ -328,6 +328,84 @@ export const sfx = {
     if (!ctx) return;
     tone(now(), 'triangle', 880, 660, 0.06, 0.08);
   },
+  // ------------------------------------------------ the schoolyard matches
+  kick(vol, hard) {
+    if (!ctx) return;
+    const t = now();
+    const v = vol === undefined ? 1 : vol;
+    if (v < 0.02) return;
+    tone(t, 'sine', hard ? 190 : 150, 55, 0.09, 0.5 * v);
+    noise(t, 0.05, 'lowpass', hard ? 1600 : 900, 0.8, 0.35 * v);
+    if (hard) noise(t, 0.03, 'bandpass', 2600, 2, 0.12 * v);
+  },
+  bounce(vol, basket) {
+    if (!ctx) return;
+    const t = now();
+    const v = vol === undefined ? 1 : vol;
+    if (v < 0.02) return;
+    tone(t, 'sine', basket ? 120 : 95, 60, 0.08, 0.35 * v);
+    if (basket) tone(t, 'triangle', 560, 480, 0.05, 0.05 * v);
+    noise(t, 0.04, 'bandpass', basket ? 420 : 300, 2, 0.12 * v);
+  },
+  swish() {
+    if (!ctx) return;
+    const t = now();
+    const n = noise(t, 0.32, 'bandpass', 4200, 0.7, 0.16);
+    n.f.frequency.exponentialRampToValueAtTime(2200, t + 0.3);
+  },
+  rim(vol) {
+    if (!ctx) return;
+    const t = now();
+    const v = vol === undefined ? 1 : vol;
+    [620, 1310, 1985].forEach((f, i) => tone(t, i ? 'triangle' : 'square', f, f * 0.995, 0.3 + i * 0.08, (i ? 0.05 : 0.04) * v));
+    noise(t, 0.04, 'highpass', 3000, 1, 0.08 * v);
+  },
+  board(vol) {
+    if (!ctx) return;
+    const t = now();
+    const v = vol === undefined ? 1 : vol;
+    tone(t, 'sine', 210, 120, 0.12, 0.3 * v);
+    noise(t, 0.06, 'bandpass', 900, 1.5, 0.15 * v);
+  },
+  // kids cheering (good = your team scored)
+  cheer(good) {
+    if (!ctx) return;
+    const t = now();
+    const g = ctx.createGain();
+    g.connect(sfxGain);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(good ? 0.34 : 0.16, t + 0.18);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (good ? 2.0 : 1.2));
+    for (const [f, q] of [[1300, 0.8], [2400, 1.2], [700, 0.7]]) {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const fl = ctx.createBiquadFilter();
+      fl.type = 'bandpass';
+      fl.frequency.value = f;
+      fl.Q.value = q;
+      src.connect(fl).connect(g);
+      src.start(t, Math.random() * 0.4, 2.2);
+    }
+    if (good) [523, 659, 784].forEach((f, i) => tone(t + 0.1 + i * 0.12, 'triangle', f, f * 1.02, 0.35, 0.06));
+  },
+  groan() {
+    if (!ctx) return;
+    const t = now();
+    for (const f of [260, 330]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 0.7, t + 0.8);
+      const fl = ctx.createBiquadFilter();
+      fl.type = 'lowpass';
+      fl.frequency.value = 900;
+      const g = ctx.createGain();
+      o.connect(fl).connect(g).connect(sfxGain);
+      env(g, t, 0.08, 0.05, 0.8);
+      o.start(t);
+      o.stop(t + 1);
+    }
+  },
 };
 
 // --------------------------------------------------------------------- ambience & music

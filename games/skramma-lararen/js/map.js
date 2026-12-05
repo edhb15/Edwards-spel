@@ -142,6 +142,7 @@ export const YARD = {
   rubber: [[16, -25.5, 29, -19]], // soft red ground under the climbing frame and the picnic tables
   pitch: { x0: 32.6, z0: -24.2, x1: 56.4, z1: -7.8 },
   court: { x: 24.5, z: -13.6 }, // basketball hoop (faces the school)
+  courtArea: [16.9, -13.35, 32.1, -4], // the half court in front of the hoop: baseline, sidelines and the far line
   hopscotch: { x: 8, z: -8 },
 };
 

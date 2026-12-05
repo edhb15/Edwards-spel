@@ -138,7 +138,7 @@ export function onScare(s, kind, airborne, tenths) {
   if (st.lockerScares >= 5) achieve('lockers');
   juice.shake = Math.max(juice.shake, 0.12);
   juice.slow = 0.4;
-  missions.event({ type: 'scare', staff: s, kind, airborne, combo: run.combo });
+  missions.event({ type: 'scare', staff: s, kind, airborne, combo: run.combo, disguised: !!(ctx && ctx.player.disguise) });
   renderMissions();
   return base + bonus;
 }
@@ -163,6 +163,30 @@ export function onPrank(s, kind, tenths) {
 export function onStudentScare(s) {
   run.studentScares++;
   missions.event({ type: 'student', student: s });
+  renderMissions();
+}
+
+// a match against the students (match.js) ended
+export function onMatch(sport, won, info) {
+  missions.event({ type: 'match', sport, won });
+  const st = P.progress().stats;
+  if (won) achieve('match-win');
+  if ((st.footballWins || 0) > 0 && (st.basketWins || 0) > 0) achieve('both-sports');
+  if (won && info.score[1] === 0 && !info.forfeit) achieve('shutout');
+  renderMissions();
+}
+export function onMatchGoal(sport, info) {
+  missions.event({ type: 'match-goal', sport, three: !!info.three });
+  renderMissions();
+}
+
+// changed into the gym clothes from a gym bag
+export function onDisguise(outfit) {
+  run.disguises = (run.disguises || 0) + 1;
+  const st = P.progress().stats;
+  st.disguises = (st.disguises || 0) + 1;
+  P.save();
+  missions.event({ type: 'disguise', outfit });
   renderMissions();
 }
 

@@ -10,7 +10,7 @@ import { initStudents, updateStudents, animateStudents, cullStudents, students }
 import { initInput, input, requestLock, pointerLocked } from './input.js';
 import * as ui from './ui.js';
 import { initAudio, sfx, setMuted, setMusic, audioState, setChase, setAmbience, resumeAudio } from './audio.js';
-import { game, newGame, update, hudInfo, gameHooks, pause, resume, saveScore, staffForMap, debug, START_COINS, addCoins, addScore, view, quitRound, pendingBank } from './game.js';
+import { game, newGame, update, hudInfo, gameHooks, matchHooks, pause, resume, saveScore, staffForMap, debug, START_COINS, addCoins, addScore, view, quitRound, pendingBank } from './game.js';
 import { makeCharacter, animate, disposeCharacter, PLAYER_LOOK } from './characters.js';
 import { initShop, openShop } from './shop.js';
 import { initFun, updateFun, juice } from './fun.js';
@@ -18,6 +18,8 @@ import * as P from './progress.js';
 import { initFx, updateFx } from './fx.js';
 import { topScores, tickPlayTime } from './leaderboard.js';
 import { buildOutside, updateOutside, outside } from './yard.js';
+import { initMatch, inMatch, matchCamera, startMatch, forfeit, abortMatch, cancelOffer, matchDebug } from './match.js';
+import { initBags, animateBags, disguisedLook, bags } from './disguise.js';
 
 const canvas = document.getElementById('game');
 const isMobile = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
@@ -97,7 +99,14 @@ async function boot() {
   initStudents(scene, gameHooks);
   initFx(scene);
   initFun({ game, player, scene, addCoins, addScore });
+  initMatch(scene, Object.assign({ newMesh: (o) => applyEnvMap(o) }, matchHooks));
+  initBags(scene);
   setPlayerLook(scene, P.lookFor());
+  // gym clothes on (outfit) or off (null)
+  view.dress = (outfit) => {
+    setPlayerLook(scene, outfit ? disguisedLook(P.lookFor(), outfit) : P.lookFor());
+    applyEnvMap(player.ch.root);
+  };
   const projV = new THREE.Vector3();
   view.project = (x, y, z) => {
     projV.set(x, y, z).project(camera);
@@ -122,7 +131,7 @@ async function boot() {
   menuMode = true;
   showMenu();
   requestAnimationFrame(frame);
-  window.__skramma = { game, player, staff, students, props, world, debug, scene, camera, renderer, input, settings, simulate };
+  window.__skramma = { game, player, staff, students, props, world, debug, scene, camera, renderer, input, settings, simulate, match: matchDebug, ui, bags };
 }
 
 let envMap = null;
@@ -182,7 +191,7 @@ function resize() {
   canvas.style.height = h + 'px';
   if (camera) {
     camera.aspect = w / h;
-    camera.fov = w < h ? 82 : 68;
+    if (!inMatch()) camera.fov = w < h ? 82 : 68; // in a match the match camera decides
     camera.updateProjectionMatrix();
   }
 }
@@ -224,6 +233,7 @@ function startGame() {
 }
 
 function toMenu() {
+  abortMatch();
   const banked = quitRound();
   game.state = 'menu';
   input.enabled = false;
@@ -238,6 +248,7 @@ function toMenu() {
 }
 
 function showPause() {
+  document.getElementById('btn-forfeit').hidden = !inMatch();
   const n = pendingBank();
   ui.setPausePiggy(n ? `🐷 Slutar du nu får du <b>+${n.toLocaleString('sv-SE')}</b> i spargrisen – vinner du blir det dubbelt.` : '');
   ui.showScreen('pause');
@@ -248,6 +259,9 @@ function onPauseKey() {
   if (game.state === 'playing' || game.state === 'caught') {
     if (pause()) showPause();
   } else if (game.state === 'paused' && scr === 'pause') {
+    doResume();
+  } else if (game.state === 'paused' && scr === 'challenge') {
+    cancelOffer();
     doResume();
   } else if (scr === 'map' || scr === 'howto' || scr === 'board') {
     ui.back();
@@ -307,6 +321,22 @@ function setupUI() {
       document.getElementById('set-sound').checked = settings.sound;
     },
     save: (name) => saveScore(name),
+    // the challenge screen (a match against the students)
+    matchgo: () => {
+      ui.hideScreens();
+      ui.showHUD(true);
+      resumeAudio();
+      resume();
+      if (!startMatch()) ui.toast('Eleverna hann springa iväg – försök igen!', 'info');
+    },
+    matchno: () => {
+      cancelOffer();
+      doResume();
+    },
+    forfeit: () => {
+      doResume();
+      forfeit();
+    },
   });
   initShop({
     thumb: shopThumb,
@@ -410,6 +440,7 @@ function menuCamera(dt) {
 
 const actors = [];
 let visT = 0;
+let wasMatch = false;
 let lastVisL = -1;
 let lastVisX = 0;
 let lastVisZ = 0;
@@ -448,7 +479,8 @@ function frame(t) {
     }
     if (!running) updateFun(dt, false);
     if (game.state !== 'paused') {
-      updateCamera(camera, dt);
+      if (inMatch()) matchCamera(camera, dt);
+      else updateCamera(camera, dt);
       if (juice.shake > 0) {
         camera.position.x += (Math.random() - 0.5) * juice.shake * 0.35;
         camera.position.y += (Math.random() - 0.5) * juice.shake * 0.35;
@@ -461,9 +493,9 @@ function frame(t) {
         ui.setWhere(viewL, player.hidden ? player.hidden.name : roomName(viewL, player.x, player.z));
         const info = hudInfo();
         ui.setChasers(info.chasers);
-        setChase(info.chase);
-        ui.setVignette(player.hidden ? 'hidden-view' : info.chase >= 1 ? 'chase' : '');
-        ui.setActionLabel(player.hidden ? 'Ut!' : 'BU!');
+        setChase(inMatch() ? 0 : info.chase);
+        ui.setVignette(player.hidden ? 'hidden-view' : info.chase >= 1 && !inMatch() ? 'chase' : '');
+        if (!inMatch()) ui.setActionLabel(player.hidden ? 'Ut!' : 'BU!');
       }
       if (frameNo % 3 === 0) ui.drawMinimap(viewL, player, staffForMap());
     }
@@ -478,6 +510,13 @@ function frame(t) {
     const dist = Math.hypot(dx - player.x, dz - player.z) + Math.abs(d.L * 3.6 - player.y) * 5;
     if (dist < 14) sfx.door(open, 1 - dist / 14);
   });
+  // a match started or ended: look again at what can be seen, and give the camera back its view
+  const matchOn = inMatch();
+  if (matchOn !== wasMatch) {
+    wasMatch = matchOn;
+    visT = 0;
+    if (!matchOn) resize();
+  }
   // draw only what can be seen: tiles in view on this floor (other floors only near stairs)
   visT -= dt;
   const ex = menuMode ? camera.position.x : player.x;
@@ -499,6 +538,7 @@ function frame(t) {
     }
   }
   cullStudents(tileVisible, camera);
+  animateBags();
   updateOutside(camera, scene, world.yardVisible);
   renderShopPictures(realDt);
   renderer.render(scene, camera);
