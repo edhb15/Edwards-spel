@@ -10,7 +10,7 @@ Gjort för iPhone först, men går lika bra att spela på dator (Safari, Chrome,
 | | Hur det funkar |
 |---|---|
 | 🪙 Pengar | Börjar på 2 000. +2 varje sekund. Välta något: −500. Bli fångad: −1 000. Utkastad ur fel omklädningsrum: −300. Vinna en match mot eleverna: +1 000, förlora: −500. Under 0 = förlust direkt (exakt 0 går bra). |
-| 🏆 Poäng | +1 varje sekund, plus bonus för skrämslar, kombos, uppdrag, guldkritor och när du kommer undan en jakt. Välta något: −500. Bli fångad: −2 500. Utkastad: −500. Kan bli minus. Sparas på topplistan när du vinner. |
+| 🏆 Poäng | +1 varje sekund, plus bonus för skrämslar, kombos, uppdrag, guldkritor och när du kommer undan en jakt. Välta något: −500. Bli fångad: −2 500. Utkastad: −500. Knuffad av en arg elev: −150. Kan bli minus. Sparas på topplistan när du vinner. |
 | ⭐ Efterlyst | 0–5 stjärnor. Små saker 0,1, mellanstora 0,3–0,5, stora upp till 1. Skrämslar 0,25–0,8 (×1,5 för biträdande rektor, ×2 för rektorn). Fel omklädningsrum 1. 5 stjärnor = vinst. |
 
 Vem som jagar: 0–1 ★ Fröken Frost · över 1 ★ + Herr Kvist · över 2 ★ + bitr. rektor Berg · över 3 ★ + bitr. rektor Holm · över 4 ★ + rektor Ståhl.
@@ -21,14 +21,20 @@ Går du in där får du **1 ★** (högst en gång var 40:e sekund) och alla som
 De springer lite långsammare än du (men fortare än när du smyger) och ger upp om du gömmer dig, springer långt bort eller byter våning.
 Hinner de ikapp dig kastas du ut i korridoren: −300 pengar och −500 poäng. Du kan skrämma en tjej som jagar dig – då slutar hon.
 
+**🎽 Gympapåsar:** i båda omklädningsrummen ligger gympapåsar på bänkarna (två i varje rum, de lyser lite). Tryck **E** vid en påse för att byta om till gympakläderna i den.
+Så länge du är förklädd behöver personalen **dubbelt så lång tid** på sig att känna igen dig (deras misstanke växer hälften så fort).
+Den första som ändå känner igen dig – eller som du skrämmer och som sedan jagar dig – ser igenom förklädnaden, och då har du dina vanliga kläder igen.
+Den som jagade dig men inte såg dig byta om tappar bort dig och börjar leta. Du kan inte byta om när någon som jagar dig ser dig, och varje påse går att använda en gång per runda.
+
 Sätt att skrämma: hoppa ut ur ett skåp eller en toalett, dyk upp runt ett hörn, skräm någon som är upptagen, smyg fram bakifrån, prutt-kudde på stolen, salt i kaffet. Hoppar du samtidigt får du bonus.
 
 ## Mer att göra
 
-- **📋 Uppdrag** – du har alltid tre (t.ex. "skräm rektorn", "ta dig till 2A", "hoppa ut ur ett skåp", "skräm 3 elever", "spring ut på skolgården"). Varje klart uppdrag ger pengar och poäng och ett nytt dyker upp.
+- **📋 Uppdrag** – du har alltid tre (t.ex. "skräm rektorn", "ta dig till 2A", "hoppa ut ur ett skåp", "skräm 3 elever", "spring ut på skolgården", "byt om med en gympapåse"). Varje klart uppdrag ger pengar och poäng och ett nytt dyker upp.
 - **🔥 Kombo** – skräm någon igen inom 15 sekunder: ×2, ×3 … ger extra poäng och pengar. Varje skrämsel ger också poäng (stjärnor × 50).
 - **🖍️ Guldkritor** – tolv är gömda i skolan. +150 pengar och +200 poäng var, och samlingen sparas mellan rundorna.
-- **🧒 Elever** – 30 elever spelar fotboll och basket och hänger på skolgården, står i korridorerna på alla våningar, i matsalen och i omklädningsrummen. De jagar dig inte (utom tjejerna, se ovan) och säger hej när du går förbi. Skräm dem för **+150 poäng** (inga stjärnor) – men skriken hörs, så personal i närheten kommer och kollar.
+- **🧒 Elever** – 30 elever spelar fotboll och basket och hänger på skolgården, står i korridorerna på alla våningar, i matsalen och i omklädningsrummen. De säger hej när du går förbi. Eleverna **ser dig på samma sätt som personalen** (framåt, inom 13 m – 8 m när du smyger, och den som tittar i mobilen eller läser märker dig bara på nära håll). Har en elev sett dig i mer än 1,5 sekund går hen inte att skrämma. Skräm dem på samma sätt som lärarna: skåp/toa **+240 poäng**, runt ett hörn +180, mitt i något +150, bakifrån +120, rakt framifrån +80 (inga stjärnor) – men skriken hörs, så personal i närheten kommer och kollar.
+- **😠 Arga elever** – en elev du har skrämt kommer ihåg dig. Hälften av gångerna vänder hen och jagar dig direkt efter skräcken, annars känner hen igen dig nästa gång hen ser dig (misstanken växer som hos personalen – "?" och sedan "!"). En elev som jagar dig ger upp efter **15 sekunder**, om du gömmer dig eller om hen tappar bort dig i 3 sekunder. Hinner hen ikapp får du en knuff (**−150 poäng**) och ni är kvitt. När en jakt tar slut skvallrar eleven för närmaste lärare om var du är – men bara **1 gång av 10**.
 - **🔔 Händelser** – ungefär varannan minut: *Rast* (personalen tar kaffe – bra för pranks – och eleverna på våning 0 och 1 går ut på skolgården), *Lektionen börjar* (lärarna står vid tavlan) eller *Brandövning* (personalen går till gympasalen och eleverna ut på skolgården).
 - **🐷 Spargrisen** – allt du tjänar i en runda (pengar per sekund, uppdrag, guldkritor, skrämslar) läggs i spargrisen när rundan är slut – **dubbelt om du vinner**. Slutar du mitt i en runda får du behålla det du tjänat. Du börjar med 1 000 i spargrisen.
 - **🛒 Affären** – köp nya personer och kläder för pengarna i spargrisen. Du ser dem i 3D innan du köper.
@@ -126,7 +132,8 @@ Redskapsboden och tre buskar är gömställen, och personalen har några station
 | `js/physics.js` | Fysik för saker som välts (cannon-es) |
 | `js/nav.js` | Vägfinnande (A*) för personal och elever över alla våningar |
 | `js/staff.js`, `js/characters.js` | Personalens AI och utseende/animationer |
-| `js/students.js` | Eleverna: utseende, var de hänger, enkel AI, skrämslar och tjejerna som jagar ut dig ur fel omklädningsrum |
+| `js/students.js` | Eleverna: utseende, var de hänger, vad de ser, skrämslar, arga elever som jagar dig och skvallrar, och tjejerna som jagar ut dig ur fel omklädningsrum |
+| `js/disguise.js` | Gympapåsarna i omklädningsrummen och gympakläderna du kan klä ut dig i |
 | `js/yard.js` | Skolgården utifrån: tegelfasaden, staketet, linjerna på marken och himlen |
 | `js/match.js` | Matcher mot eleverna: utmaningen, lagen, västarna, kameran, resultattavlan och pengarna |
 | `js/football.js`, `js/basket.js` | Reglerna, bollen och hur alla spelar i fotboll och basket |

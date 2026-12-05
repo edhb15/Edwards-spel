@@ -9,6 +9,7 @@ import { losClear, levelOfY, world } from './world.js';
 import { props } from './props.js';
 import { LEVEL_H as H } from './map.js';
 import { textCanvas } from './textures.js';
+import { DISGUISE_MULT } from './disguise.js';
 
 export const DEFS = [
   {
@@ -107,7 +108,7 @@ export function setSpriteText(sprite, text, opts) {
 }
 
 const iconCanvases = {};
-function iconTexture(ch, color) {
+export function iconTexture(ch, color) {
   if (!iconCanvases[ch]) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
@@ -383,27 +384,56 @@ export function noise(x, z, y, radius, susp) {
 
 // A knocked-over object: every active pursuer knows exactly where the player is.
 export function alertAll(p) {
+  for (const s of staff) if (s.active && s.state !== 'caught') alertOne(s, p);
+}
+function alertOne(s, p) {
+  if (s.state === 'scared') {
+    s.afterScare = 'alerted';
+    return;
+  }
+  if (s.state === 'chase') {
+    s.lastSeen = { x: p.x, z: p.z, L: levelOfY(p.y + 0.1), t: performance.now() };
+    return;
+  }
+  setState(s, 'alerted');
+  s.target = { x: p.x, z: p.z, L: levelOfY(p.y + 0.1) };
+  s.trackT = 3.0; // they keep "hearing" where the player is for a few seconds
+  // they know where you are – not that it is you, if you wear somebody else's gym clothes
+  s.susp = Math.max(s.susp, p.disguise ? 0.4 : 0.8);
+  showIcon(s, '!', '#e63946', 1.8);
+  if (rand() < 0.6) sayLine(s, 'knock', 2);
+}
+
+// A student tells on the player: the nearest pursuer (who is free to listen) hears where they are.
+export function tellOn(p, from) {
+  let best = null;
+  let bd = Infinity;
+  const fL = levelOfY(from.y + 0.1);
   for (const s of staff) {
-    if (!s.active || s.state === 'caught') continue;
-    if (s.state === 'scared') {
-      s.afterScare = 'alerted';
-      continue;
+    if (!s.active || s.state === 'caught' || s.state === 'chase') continue;
+    const d = Math.hypot(s.x - from.x, s.z - from.z) + Math.abs(level(s) - fL) * 40;
+    if (d < bd) {
+      bd = d;
+      best = s;
     }
-    if (s.state === 'chase') {
-      s.lastSeen = { x: p.x, z: p.z, L: levelOfY(p.y + 0.1), t: performance.now() };
-      continue;
-    }
-    setState(s, 'alerted');
-    s.target = { x: p.x, z: p.z, L: levelOfY(p.y + 0.1) };
-    s.trackT = 3.0; // they keep "hearing" where the player is for a few seconds
-    s.susp = Math.max(s.susp, 0.8);
-    showIcon(s, '!', '#e63946', 1.8);
-    if (rand() < 0.6) sayLine(s, 'knock', 2);
+  }
+  if (best) alertOne(best, p);
+  return best;
+}
+
+// The player changed clothes: pursuers who could not see it lose track of them.
+export function loseTrack(p) {
+  for (const s of staff) {
+    if (s.visible) continue;
+    if (s.state === 'chase') beginSearch(s, s.lastSeen, p);
+    else if (s.state === 'alerted') s.trackT = 0;
   }
 }
 
 function startChase(s, p) {
   const was = s.state;
+  // whoever starts chasing you has seen who you are: no gym clothes help any more
+  if (p.disguise && hooks.onSeeThrough) hooks.onSeeThrough(s);
   setState(s, 'chase');
   s.susp = 1;
   s.lastSeen = { x: p.x, z: p.z, L: levelOfY(p.y + 0.1), t: performance.now() };
@@ -652,7 +682,7 @@ function updateOne(s, dt, p, now, grace) {
     let rate = (running ? 1.7 : p.sneaking ? 0.45 : 1.0) * (1.25 - dist / range) * 1.6;
     if (dist < 4) rate *= 2.5;
     if (s.state === 'alerted' || s.state === 'search') rate *= 2.2;
-    s.susp += Math.max(0.05, rate) * dt * ((p.perk && p.perk.seen) || 1);
+    s.susp += Math.max(0.05, rate) * dt * ((p.perk && p.perk.seen) || 1) * (p.disguise ? DISGUISE_MULT : 1);
     if (s.susp > 0.25 && s.iconT <= 0) showIcon(s, '?', '#f4a261', 1.2);
     if (s.susp >= 1) startChase(s, p);
   } else if (!sees && s.state !== 'chase') {

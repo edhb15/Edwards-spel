@@ -19,6 +19,7 @@ import { initFx, updateFx } from './fx.js';
 import { topScores, tickPlayTime } from './leaderboard.js';
 import { buildOutside, updateOutside, outside } from './yard.js';
 import { initMatch, inMatch, matchCamera, startMatch, forfeit, abortMatch, cancelOffer, matchDebug } from './match.js';
+import { initBags, animateBags, disguisedLook, bags } from './disguise.js';
 
 const canvas = document.getElementById('game');
 const isMobile = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
@@ -99,7 +100,13 @@ async function boot() {
   initFx(scene);
   initFun({ game, player, scene, addCoins, addScore });
   initMatch(scene, Object.assign({ newMesh: (o) => applyEnvMap(o) }, matchHooks));
+  initBags(scene);
   setPlayerLook(scene, P.lookFor());
+  // gym clothes on (outfit) or off (null)
+  view.dress = (outfit) => {
+    setPlayerLook(scene, outfit ? disguisedLook(P.lookFor(), outfit) : P.lookFor());
+    applyEnvMap(player.ch.root);
+  };
   const projV = new THREE.Vector3();
   view.project = (x, y, z) => {
     projV.set(x, y, z).project(camera);
@@ -124,7 +131,7 @@ async function boot() {
   menuMode = true;
   showMenu();
   requestAnimationFrame(frame);
-  window.__skramma = { game, player, staff, students, props, world, debug, scene, camera, renderer, input, settings, simulate, match: matchDebug, ui };
+  window.__skramma = { game, player, staff, students, props, world, debug, scene, camera, renderer, input, settings, simulate, match: matchDebug, ui, bags };
 }
 
 let envMap = null;
@@ -531,6 +538,7 @@ function frame(t) {
     }
   }
   cullStudents(tileVisible, camera);
+  animateBags();
   updateOutside(camera, scene, world.yardVisible);
   renderShopPictures(realDt);
   renderer.render(scene, camera);

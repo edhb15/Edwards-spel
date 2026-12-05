@@ -100,6 +100,15 @@ function templates(ctx) {
       },
     },
     {
+      id: 'disguise',
+      make() {
+        return pick([
+          { text: 'Byt om med en gympapåse i ett omklädningsrum', goal: 1, reward: 250, test: (e) => e.type === 'disguise' },
+          { text: 'Skräm en lärare medan du är förklädd i gympakläder', goal: 1, reward: 400, test: (e) => e.type === 'scare' && e.disguised },
+        ]);
+      },
+    },
+    {
       id: 'match-win',
       make() {
         return pick([

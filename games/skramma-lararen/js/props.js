@@ -457,13 +457,14 @@ function changing(room) {
   fp(f, 'bag', f.W * 0.25, f.D * 0.3, 1.2);
   fp(f, 'trashCan', 0.4, 0.4, 0);
   for (const r of room.rects) {
-    if (r === room.rects[0]) continue;
+    // the frame's own rectangle (the biggest one) is done above
+    if (r[2] === x1 && r[3] === z1) continue;
     const cx = (r[0] + r[2]) / 2;
     const cz = (r[1] + r[3]) / 2;
     place('bench', f.L, cx, cz, 0);
     place('bag', f.L, cx + 0.8, cz + 0.6, 0.4);
   }
-  void x0, z0, x1, z1;
+  void x0, z0;
 }
 
 function storage(room) {
