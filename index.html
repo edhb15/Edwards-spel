@@ -64,6 +64,64 @@ if ("serviceWorker" in navigator) {
     }
   });
 }
+    
+let deferredPrompt;
+
+const banner = document.getElementById("pwa-banner");
+const installButton = document.getElementById("pwa-install");
+const closeButton = document.getElementById("pwa-close");
+
+// Check if already installed
+function isAppInstalled() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true
+  );
+}
+
+// Show banner when installation is available
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+
+  deferredPrompt = event;
+
+  if (!isAppInstalled()) {
+    banner.classList.add("visible");
+  }
+});
+
+// Install app
+installButton.addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+
+  deferredPrompt.prompt();
+
+  const choice = await deferredPrompt.userChoice;
+
+  if (choice.outcome === "accepted") {
+    console.log("App installed!");
+  }
+
+  deferredPrompt = null;
+  banner.classList.remove("visible");
+});
+
+// Close banner
+closeButton.addEventListener("click", () => {
+  banner.classList.remove("visible");
+});
+
+// Hide when installed
+window.addEventListener("appinstalled", () => {
+  banner.classList.remove("visible");
+  deferredPrompt = null;
+});
+
+// Don't show if already installed
+if (isAppInstalled()) {
+  banner.classList.remove("visible");
+}
+
 </script>
 
     <!-- Psst. Terminalen bakom Mitt rum känner igen koden EOJ2026. -->
