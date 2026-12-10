@@ -1,0 +1,12 @@
+{
+  "name": "spelfabriken-robot",
+  "private": true,
+  "description": "Builds games for Spelfabriken with Claude. Run by .github/workflows/ai-games.yml",
+  "type": "module",
+  "scripts": {
+    "start": "node worker.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0"
+  }
+}

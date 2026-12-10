@@ -21,6 +21,10 @@
     <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
     <link rel="apple-touch-icon" href="icons/icon.svg">
     <link rel="stylesheet" href="css/style.css">
+    <script>
+      // ?admin&code=... opens the admin page where the games from Spelfabriken are reviewed
+      if (/[?&]admin(=|&|$)/.test(location.search)) location.replace("admin.html" + location.search);
+    </script>
 </head>
 <body>
     
@@ -53,6 +57,7 @@
 
     <nav class="hud-bar" aria-label="Snabbknappar">
         <button type="button" class="games-btn" data-act="all">🎮 Alla spel</button>
+        <button type="button" class="factory-btn" data-act="factory">🤖 Bygg ett spel</button>
         <button type="button" id="continue-btn" class="continue" data-act="continue" hidden></button>
         <button type="button" class="surprise" data-act="surprise">🎲 SURPRISE ME!</button>
         <button type="button" data-act="mystery">🕵️ Mysterium<i id="mystery-dot" class="dot" hidden></i></button>
@@ -102,6 +107,7 @@
     <script src="js/core.js"></script>
     <script src="js/world.js"></script>
     <script src="js/features.js"></script>
+    <script src="js/aifactory.js"></script>
     <script src="js/main.js"></script>
     <script>
     (() => {

@@ -1,4 +1,4 @@
-// Boot: HUD, links (?duel=, ?room=, ?roulette=, ?game=), secrets and the 30-second live refresh.
+// Boot: HUD, links (?duel=, ?room=, ?roulette=, ?game=, ?spelfabriken), secrets and the 30-second live refresh.
 (function () {
   'use strict';
   const { $, h, D } = W;
@@ -30,6 +30,7 @@
     room: () => W.ui.openRoom(),
     fame: () => W.ui.openFame(),
     all: () => W.ui.openAll(),
+    factory: () => W.ai.open(),
     continue: () => { const g = W.ui.gameById[W.profile.lastGame]; if (g) W.ui.openGame(g); },
     profile: () => W.ui.openProfile(),
     feed: () => W.ui.openFeed(),
@@ -87,6 +88,7 @@
     }
     if (q.get('game')) { const g = D.GAMES.find((x) => x.id === q.get('game')); if (g) { W.world.teleport(g.id); W.ui.openGame(g); } clearQuery(); return; }
     if (location.hash === '#mysterium') { W.world.teleport('mystery'); W.ui.openMystery(); return; }
+    if (q.has('spelfabriken')) { W.world.teleport('factory'); W.ai.open(); clearQuery(); return; }
     if (!W.ls.get('eojw:welcomed', false)) welcome();
   }, 300);
 

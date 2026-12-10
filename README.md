@@ -21,6 +21,7 @@ Själva spelen ligger kvar i [EoJ-spel](https://github.com/edhb15/EoJ-spel) och 
 | 📺 Gaming Live Feed | Live-tavlan + listen längst ner | Nya rekord, bossattacker, hemligheter, "X personer spelar Y just nu". Andra spelare syns som figurer i världen. |
 | 🎯 Community Challenges | Monumentet | En gemensam utmaning per vecka. Når alla målet syns belöningen i världen (guldfontän, fyrverkerier, UFO …) och en sak låses upp till rummet. |
 | 🏆 Globala topplistor | Hall of Fame | Spelens topplistor, bosskämpar, mest speltid, detektiver och hemlighetsjägare. Varje byggnad visar också spelets rekord och hur många som spelar just nu. |
+| 🤖 Spelfabriken | Spelfabriken / knappen Bygg ett spel | Beskriv ett spel du vill ha, så bygger en AI det åt dig på några minuter. Admin granskar spelen, och godkända spel får en egen spelautomat i världen. Se [Spelfabriken](#spelfabriken--ai-byggda-spel). |
 
 ## Spel i det här repot
 
@@ -42,8 +43,19 @@ Allt delat (boss, live-flöde, mysteriet, rum, dueller) sparas i **samma Supabas
 | `u:duel:<kod>:<format>:<spel>` | Vem som är med i en duell |
 | `u:room:<layout>` | Ett rum på Granngatan (layouten är packad i board-namnet) |
 | `u:pc`, `u:roulette` | Klarad personlig utmaning / Surprise Me-utmaning |
+| `u:aq:…`, `u:ab:…`, `u:av:…` | Spelfabriken: idéer, "byggs nu" och admin-beslut (se [tools/ai-games/README.md](tools/ai-games/README.md)) |
 
 Om databasen inte svarar (t.ex. pausat gratisprojekt) fungerar allt ändå – då sparas det bara på den egna enheten.
+
+## Spelfabriken – AI-byggda spel
+
+I Spelfabriken beskriver spelarna ett spel de vill ha, och en AI (Claude) bygger det. Spelen granskas på admin-sidan innan de hamnar i världen:
+
+```
+https://edhb15.github.io/edwards-spel/?admin&code=DIN-KOD
+```
+
+**För att det ska fungera behövs två hemligheter** i *Settings → Secrets and variables → Actions*: `ANTHROPIC_API_KEY` (API-nyckel från Claude Console) och `ADMIN_CODE` (din admin-kod, välj en lång). Allt om hur det fungerar, gränser och kostnad står i [tools/ai-games/README.md](tools/ai-games/README.md).
 
 ## Lägg till ett nytt spel
 
@@ -62,3 +74,4 @@ Om databasen inte svarar (t.ex. pausat gratisprojekt) fungerar allt ändå – d
 - `js/world.js` – världen (karta, gubbe, byggnader)
 - `js/features.js` – allt som öppnas i byggnaderna
 - `js/main.js` – start, länkar och hemligheter
+- `js/aifactory.js`, `play.html`, `admin.html`, `js/admin.js`, `ai-games/`, `tools/ai-games/` – Spelfabriken

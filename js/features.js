@@ -182,7 +182,7 @@
     let value = 0;
     if (c.metric === 'damage') value = weekRows.filter(isDamageRow).reduce((a, r) => a + rowDamage(r), 0);
     if (c.metric === 'plays') value = u('u:play:').length;
-    if (c.metric === 'games') value = new Set(u('u:play:').concat(u('u:time:')).map((r) => r.board.split(':')[2])).size;
+    if (c.metric === 'games') value = new Set(u('u:play:').concat(u('u:time:')).map((r) => r.board.split(':')[2]).filter((g) => gameById[g])).size;
     if (c.metric === 'secrets') value = u('u:secret:').length;
     if (c.metric === 'mystery') value = u('u:mystery:').length;
     live.community = Object.assign({}, c, { value, done: value >= c.goal });
@@ -217,12 +217,13 @@
     if (b.startsWith('u:duel:')) return 'duel';
     if (b.startsWith('u:room:')) return 'neighbors';
     if (b.startsWith('u:roulette')) return 'roulette';
+    if (b.startsWith('u:aq:')) return 'factory';
     if (b.startsWith('u:')) return 'feed';
     return (D.BOARDS[b.split(':')[0]] || {}).g || 'feed';
   }
   function rowText(r, best) {
     const b = r.board, n = r.name;
-    const gname = (id) => (gameById[id] || {}).name || 'ett spel';
+    const gname = (id) => (id === 'ai' ? 'ett spel från Spelfabriken' : (gameById[id] || {}).name || 'ett spel');
     if (b.startsWith('u:play:')) return '▶️ ' + n + ' började spela ' + gname(b.slice(7));
     if (b.startsWith('u:res:')) {
       const key = b.slice(6), info = D.BOARDS[key.split(':')[0]];
@@ -238,6 +239,7 @@
     if (b.startsWith('u:room:')) return '🏠 ' + n + ' visar upp sitt rum på Granngatan';
     if (b.startsWith('u:pc')) return '🎯 ' + n + ' klarade en personlig utmaning';
     if (b.startsWith('u:roulette')) return '🎲 ' + n + ' klarade en Surprise Me-utmaning';
+    if (/^u:aq:[a-z0-9]{6}:0:/.test(b)) return '🤖 ' + n + ' beställde ett nytt spel i Spelfabriken';
     if (b.startsWith('u:')) return null;
     if (!best) return null; // saved leaderboard scores are already shown as results – only records get their own line
     return '🏆 NYTT REKORD! ' + n + ' fick ' + fmtBoard(b, r.score) + ' i ' + gname((D.BOARDS[b.split(':')[0]] || {}).g);
@@ -958,8 +960,9 @@
         h('img', { src: g.img, alt: '', loading: 'lazy' }),
         h('div', null, h('b', null, g.name), h('small', null, g.tag + (g.desktop ? ' · 🖥️ dator' : '')), live.playing[g.id] ? h('small', { class: 'live-now' }, '🟢 ' + live.playing[g.id] + ' spelar nu') : null, live.tops[g.id] ? h('small', { class: 'top-now' }, live.tops[g.id]) : null,
           h('div', { class: 'row' }, btn('▶ Spela', () => play(g), 'chip'), btn('🚶 Gå dit', () => { closeModal(); W.world.teleport(g.id); }, 'chip ghost')))))),
+      W.ai ? W.ai.allSection() : null,
       h('h3', null, 'Platser'),
-      h('div', { class: 'row wrap' }, [['mystery', '🕵️ Mysterietornet'], ['boss', '👹 Bossarenan'], ['roulette', '🎲 Lyckohjulet'], ['duel', '⚔️ Duellhallen'], ['feed', '📺 Live-tavlan'], ['community', '🎯 Monumentet'], ['profile', '🧬 DNA-labbet'], ['home', '🏠 Mitt rum'], ['neighbors', '🏘️ Granngatan'], ['fame', '🏆 Hall of Fame']]
+      h('div', { class: 'row wrap' }, [['mystery', '🕵️ Mysterietornet'], ['boss', '👹 Bossarenan'], ['roulette', '🎲 Lyckohjulet'], ['duel', '⚔️ Duellhallen'], ['feed', '📺 Live-tavlan'], ['community', '🎯 Monumentet'], ['profile', '🧬 DNA-labbet'], ['home', '🏠 Mitt rum'], ['neighbors', '🏘️ Granngatan'], ['fame', '🏆 Hall of Fame'], ['factory', '🤖 Spelfabriken']]
         .map(([id, n]) => btn(n, () => { closeModal(); W.world.teleport(id); }, 'chip')))), { cls: 'wide' });
   }
 
