@@ -1,6 +1,20 @@
 {
- "seen": {},
+ "seen": {
+  "t54jz8": "built",
+  "wejrn0": "built"
+ },
  "tries": {},
  "usedTokens": [],
- "rebuilds": []
+ "rebuilds": [],
+ "daily": {
+  "date": "2026-12-10",
+  "count": 2,
+  "names": {
+   "edward": 2
+  },
+  "games": [
+   "t54jz8",
+   "wejrn0"
+  ]
+ }
 }

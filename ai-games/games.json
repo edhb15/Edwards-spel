@@ -1,9 +1,44 @@
 {
- "games": [],
+ "games": [
+  {
+   "id": "wejrn0",
+   "by": "Edward",
+   "requested": "2026-12-10T18:04:02.892121+00:00",
+   "idea": {
+    "title": "",
+    "text": "Ett rymdspel där man flyger ett laserskepp och skjuter sönder asteroider. Ibland kommer power-ups som ger dubbelskott eller sköld. En boss var tredje nivå. 2D"
+   },
+   "title": "Laserskeppet Nova",
+   "emoji": "🚀",
+   "color": "#00d4ff",
+   "tag": "2D • Rymdskjutare",
+   "desc": "Flyg laserskeppet Nova genom rymden, spräng asteroider, samla dubbelskott och sköldar – och besegra bossen var tredje nivå!",
+   "how": "Flytta med WASD/piltangenter, mus eller fingret – skeppet skjuter automatiskt!",
+   "status": "review",
+   "built": "2026-12-10T18:09:36.768Z"
+  },
+  {
+   "id": "t54jz8",
+   "by": "Edward",
+   "requested": "2026-12-10T17:50:49.583194+00:00",
+   "idea": {
+    "title": "8 bit hell",
+    "text": "The game should be a 8-bit bullet hell. It should be very hard to play."
+   },
+   "title": "8 bit hell",
+   "emoji": "👾",
+   "color": "#ff2975",
+   "tag": "2D • Bullet Hell",
+   "desc": "Ett extremt 8-bitars kulregn! Dyk mellan laserklot, samla kraftpaket och besegra jättebossar i flera nivåer.",
+   "how": "Styr med WASD/pilar/mus eller dra med fingret. Skottet är automatiskt – X eller bombknappen ger en megabomb!",
+   "status": "review",
+   "built": "2026-12-10T18:07:41.725Z"
+  }
+ ],
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
   "date": "2026-12-10",
-  "built": 0,
+  "built": 2,
   "limit": 10
  }
 }
