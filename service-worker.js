@@ -1,11 +1,12 @@
 // Edwards och Johns spel — GitHub Pages-safe PWA service worker.
 const SCOPE_URL = self.registration.scope;
 const CACHE_PREFIX = "eoj-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v2";
+const CACHE_NAME = CACHE_PREFIX + "v3";
 
 const APP_FILES = [
   "./",
   "index.html",
+  "app.html",
   "manifest.json",
   "icons/icon.svg",
   "css/style.css",
@@ -59,6 +60,7 @@ self.addEventListener("fetch", event => {
         return response;
       } catch {
         return (await cache.match(request)) ||
+          (await cache.match(new URL("app.html", SCOPE_URL).href)) ||
           (await cache.match(new URL("index.html", SCOPE_URL).href)) ||
           new Response("Sidan är inte tillgänglig offline.", {
             status: 503,
