@@ -1,7 +1,7 @@
 # Spelfabriken – AI bygger spelen som spelarna beskriver
 
 I världen finns en ny byggnad, **🤖 Spelfabriken** (längst ner, under Mitt rum), och en knapp **🤖 Bygg ett spel** i menyn.
-Där skriver man ett namn och beskriver spelet man vill ha. En AI bygger spelet via [OpenRouter](https://openrouter.ai) (som standard Claude Opus 5.5 från Anthropic), och sedan granskar admin det.
+Där skriver man ett namn och beskriver spelet man vill ha. En AI bygger spelet via [OpenRouter](https://openrouter.ai) (som standard de gratis modellerna Muse Ember 1.1 från Meta och, som reserv, Flint 1.1 från Recursive), och sedan granskar admin det.
 Godkända spel får en egen spelautomat i världen, bredvid fabriken, och syns i **Alla spel**.
 
 ```
@@ -22,10 +22,12 @@ Det finns ingen egen server: idéerna sparas i samma Supabase-tabell `scores` so
 
    | Namn | Värde |
    |---|---|
-   | `OPENROUTER_API_KEY` | En API-nyckel från [openrouter.ai/keys](https://openrouter.ai/keys). Kontot behöver krediter ([openrouter.ai/credits](https://openrouter.ai/credits)). Sätt gärna en kreditgräns på nyckeln när du skapar den, så kan den aldrig kosta mer än så. |
+   | `OPENROUTER_API_KEY` | En API-nyckel från [openrouter.ai/keys](https://openrouter.ai/keys). De gratis modellerna kostar inget, så kontot behöver inga krediter (men det får inte ha minussaldo). |
    | `ADMIN_CODE` | Din hemliga admin-kod, t.ex. `pingvin-raket-mango-47`. **Välj en lång kod** (minst 12 tecken, gärna några ord) – inte bara siffror som `123123`. |
 
    Skriv aldrig koden eller nyckeln i någon fil i repot – bara som hemligheter.
+
+   Kolla också [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy): gratismodellerna körs av företag som kan spara det som skickas till dem (se *Integritet* nedan). Om inställningarna där inte tillåter det hittar OpenRouter ingen modell, och spelen väntar i kön (det står i loggen för körningen).
 3. Klart! Roboten kör var 5:e minut. Vill du inte vänta: *Actions → Spelfabriken → Run workflow*.
 
 Varför en lång kod? Koden står aldrig i repot, men sidan måste kunna kontrollera den, så en "fingeravtryck" av koden ligger i `games.json`. Med en kort kod (som 6 siffror) skulle någon kunna gissa sig fram till den. En lång kod med några ord går inte att gissa.
@@ -53,8 +55,9 @@ Skriver man fel kod står det **Fel kod.**
 ## Gränser och kostnad
 
 - Varje spelare kan beställa **3 spel per dag**. Roboten bygger högst **3 per person och dag** (fler beställningar får beskedet att försöka i morgon) och högst **10 spel per dag** totalt (resten väntar i kön till nästa dag). Spel som admin bygger om räknas inte.
-- Ett spel kostar ungefär **3–5 kr** (0,30–0,50 USD) i OpenRouter-krediter med standardmodellen. Med 10 spel om dagen blir det högst ungefär 1 000–1 500 kr i månaden, oftast mycket mindre. Sänk `AI_DAILY_LIMIT` eller sätt en kreditgräns på nyckeln om du vill vara säker. Vad varje spel kostade står i loggen för körningen (*Actions → Spelfabriken*) och på [openrouter.ai/activity](https://openrouter.ai/activity).
-- Tar krediterna slut väntar spelen i kön tills du fyller på, de försvinner inte.
+- **Det är gratis** med standardmodellerna (de slutar på `:free`), och reservmodellen är också gratis, så det kan aldrig kosta något. Byter du `AI_MODEL` till en modell som inte är gratis kostar varje spel krediter, och då syns kostnaden i loggen för körningen (*Actions → Spelfabriken*) och på [openrouter.ai/activity](https://openrouter.ai/activity).
+- Gratismodellerna har gränser hos OpenRouter: **20 anrop i minuten och 50 om dagen** (1 000 om dagen om kontot någon gång har köpt krediter för minst 10 dollar). Roboten gör högst ett anrop per spel och bygger högst 10 spel om dagen, så det räcker. Blir det ändå fullt väntar spelen i kön till nästa körning, de försvinner inte.
+- Gratismodellerna är mindre och snabbare än de stora betalmodellerna, så spelen kan bli enklare. Vill du ha bättre spel kan du sätta `AI_MODEL` till t.ex. `anthropic/claude-opus-5.5` (kostar ungefär 3–5 kr per spel).
 - Det tar oftast **5–15 minuter** från beställning till färdigt spel. GitHub kör ibland schemalagda jobb lite senare än var 5:e minut.
 - GitHub stänger av schemalagda jobb i repon där inget har hänt på 60 dagar. Då startar du det igen under *Actions → Spelfabriken → Enable workflow*.
 
@@ -64,9 +67,9 @@ Valfria inställningar (**Settings → Secrets and variables → Actions → Var
 |---|---|---|
 | `AI_DAILY_LIMIT` | `10` | Max antal spel som byggs per dag (svensk tid) |
 | `AI_PER_PERSON_LIMIT` | `3` | Max antal spel per namn och dag |
-| `AI_MODEL` | `anthropic/claude-opus-5.5` | Vilken modell på OpenRouter som bygger spelen. Namnet står på modellens sida på [openrouter.ai/models](https://openrouter.ai/models) |
-| `AI_FALLBACK_MODEL` | `anthropic/claude-opus-4.8` | Modellen som tar över om den första inte svarar eller säger nej. `none` stänger av det |
-| `AI_EFFORT` | `high` | Hur noga AI:n tänker: `low`, `medium`, `high`, `xhigh`, `max` (högre = bättre men dyrare) |
+| `AI_MODEL` | `meta/muse-ember-1.1:free` | Vilken modell på OpenRouter som bygger spelen. Namnet står på modellens sida på [openrouter.ai/models](https://openrouter.ai/models) |
+| `AI_FALLBACK_MODEL` | `recursive/flint-v1.1:free` | Modellen som tar över om den första inte svarar, är full eller säger nej. `none` stänger av det. Välj en gratismodell (`:free`) om det ska förbli gratis |
+| `AI_EFFORT` | `high` | Hur noga AI:n tänker: `low`, `medium`, `high`, `xhigh`, `max` (högre = bättre men långsammare, och dyrare på betalmodeller) |
 | `AI_MOCK` | – | Sätt till `1` för att testa hela flödet utan API-nyckel: då byggs ett litet testspel (fånga stjärnor) i stället |
 
 ## Säkerhet
@@ -75,6 +78,11 @@ Valfria inställningar (**Settings → Secrets and variables → Actions → Var
 - AI:n får tydliga regler: barnvänligt (från 7 år), inget blod, inga elaka saker om riktiga personer. Ber någon om ett känt spel (t.ex. Minecraft) blir det ett eget spel i samma stil, med egna namn och figurer. Går en idé inte alls att göra snäll byggs den inte (den hamnar under *Misslyckade* med en förklaring). Fula ord i namnet tas bort.
 - **Inget spel syns i världen innan du har godkänt det.** Den som beställde spelet kan testa sitt eget spel innan dess (det står "Väntar på granskning" på det).
 - Admin-besluten kan inte förfalskas utan koden, och samma beslut kan inte skickas igen.
+
+## Integritet
+
+- Det som skickas till AI:n är spelets namn och beskrivningen som spelaren skrev. **Spelarens namn skickas inte**: AI:n skriver `{{NAMN}}` på startskärmen och roboten fyller i namnet själv efteråt.
+- Gratismodellerna körs av andra företag (just nu Google och Meta för Muse Ember, Recursive för Flint). Gratistjänster får ofta spara och använda det som skickas till dem. Därför står det i Spelfabriken att man inte ska skriva riktiga namn eller något hemligt i beskrivningen. Vilka företag som får användas styr du på [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy).
 
 ## Filer
 

@@ -38,6 +38,7 @@ export function userPrompt(req) {
   return [
     `Spelets namn: ${req.title || '(inget namn – hitta på ett)'}`,
     `<idea>\n${req.text}\n</idea>`,
-    `Idén kommer från: ${req.by}. Skriv "Idé: ${req.by}" i liten text på startskärmen.`,
+    // the player's name is not sent to the AI: the robot puts it in place of {{NAMN}} afterwards
+    'Skriv "Idé: {{NAMN}}" i liten text på startskärmen, exakt så med {{NAMN}} (namnet fylls i automatiskt).',
   ].join('\n\n');
 }

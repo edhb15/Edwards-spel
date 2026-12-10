@@ -32,8 +32,8 @@ const GAME_DIR = path.join(DIR, 'games');
 
 const env = process.env;
 const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
-const MODEL = env.AI_MODEL || 'anthropic/claude-opus-5.5';
-const FALLBACK = env.AI_FALLBACK_MODEL === 'none' ? '' : env.AI_FALLBACK_MODEL || 'anthropic/claude-opus-4.8';
+const MODEL = env.AI_MODEL || 'meta/muse-ember-1.1:free';
+const FALLBACK = env.AI_FALLBACK_MODEL === 'none' ? '' : env.AI_FALLBACK_MODEL || 'recursive/flint-v1.1:free';
 const EFFORT = env.AI_EFFORT || 'high';
 const DAILY_LIMIT = num(env.AI_DAILY_LIMIT, 10);
 const PER_PERSON = num(env.AI_PER_PERSON_LIMIT, 3);
@@ -112,6 +112,10 @@ async function dbInsert(db, board, score) {
 }
 
 // ------------------------------------------------------------------ reading the rows
+// a player's name, cleaned like the site's cleanName (js/core.js): letters, digits, spaces, _ - and . (it goes into the game's HTML and code)
+const cleanBy = (s) => String(s || '').replace(/[^\p{L}\p{N} _\-.]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12) || 'Anonym';
+export const fillName = (html, by) => html.split('{{NAMN}}').join(cleanBy(by));
+
 export function parseRequests(rows) {
   const by = {};
   for (const r of rows) {
@@ -135,7 +139,7 @@ export function parseRequests(rows) {
     const nl = all.indexOf('\n');
     out.push({
       id: q.id,
-      by: first.name,
+      by: cleanBy(first.name),
       at: q.rows.reduce((a, x) => (x.at < a ? x.at : a), first.at),
       title: clip(nl < 0 ? '' : all.slice(0, nl), 40),
       text: clip(nl < 0 ? all : all.slice(nl + 1), 1200),
@@ -224,7 +228,7 @@ async function build(req) {
   const body = {
     model: MODEL,
     messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: userPrompt(req) }],
-    max_completion_tokens: 64000,
+    max_tokens: 64000,
     reasoning: { effort: EFFORT, exclude: true }, // the AI thinks first, but we only need the answer
     stream: true, // a game takes minutes to write; streaming keeps the connection alive
   };
@@ -383,7 +387,7 @@ async function main() {
         continue;
       }
       fs.mkdirSync(GAME_DIR, { recursive: true });
-      fs.writeFileSync(fileOf(req.id), res.html);
+      fs.writeFileSync(fileOf(req.id), fillName(res.html, req.by));
       Object.assign(entry, cleanInfo(res.info, req), { status: 'review', built: new Date().toISOString() });
       delete entry.note;
       state.seen[req.id] = 'built';
@@ -399,13 +403,17 @@ async function main() {
         done.push('kunde inte bygga ' + req.id);
         continue;
       }
-      if (status === 401 || status === 402 || status === 403) { // a problem with the account: try again later, don't count it
+      if ([401, 402, 403, 404, 429].includes(status)) { // a problem with the account or a limit: try again later, don't count it
         daily.count--;
         if (isNew) { daily.names[who]--; daily.games.pop(); }
         Object.assign(entry, { status: 'queued' });
-        log(status === 402 ? 'The OpenRouter account is out of credits: add credits at openrouter.ai/credits.'
-          : status === 401 ? 'The OPENROUTER_API_KEY secret does not work.'
-          : 'OpenRouter blocked the request (key limit or guardrail?).');
+        log({
+          401: 'The OPENROUTER_API_KEY secret does not work.',
+          402: 'The OpenRouter account has no credits left (or a negative balance): see openrouter.ai/credits.',
+          403: 'OpenRouter blocked the request (key limit or guardrail?).',
+          404: 'OpenRouter found no model for the request: check AI_MODEL, and that openrouter.ai/settings/privacy allows the free models.',
+          429: 'OpenRouter rate limit (free models: 20 requests a minute, 50 a day). The games wait until the next run.',
+        }[status]);
         break;
       }
       state.tries[req.id] = (state.tries[req.id] || 0) + 1;
@@ -414,7 +422,7 @@ async function main() {
         state.seen[req.id] = 'error';
       } else Object.assign(entry, { status: 'queued' });
       // OpenRouter or the model is busy or down: wait for the next run instead of trying the next game now
-      if (!status || status === 408 || status === 429 || status >= 500) break;
+      if (!status || status === 408 || status >= 500) break;
     } finally {
       if (state.seen[req.id]) state.rebuilds = state.rebuilds.filter((id) => id !== req.id);
     }

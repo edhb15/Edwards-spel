@@ -49,13 +49,13 @@ Om databasen inte svarar (t.ex. pausat gratisprojekt) fungerar allt ändå – d
 
 ## Spelfabriken – AI-byggda spel
 
-I Spelfabriken beskriver spelarna ett spel de vill ha, och en AI bygger det (via [OpenRouter](https://openrouter.ai)). Spelen granskas på admin-sidan innan de hamnar i världen:
+I Spelfabriken beskriver spelarna ett spel de vill ha, och en AI bygger det (via [OpenRouter](https://openrouter.ai), med gratismodeller som standard). Spelen granskas på admin-sidan innan de hamnar i världen:
 
 ```
 https://edhb15.github.io/edwards-spel/?admin&code=DIN-KOD
 ```
 
-**För att det ska fungera behövs två hemligheter** i *Settings → Secrets and variables → Actions*: `OPENROUTER_API_KEY` (API-nyckel från openrouter.ai, kontot behöver krediter) och `ADMIN_CODE` (din admin-kod, välj en lång). Allt om hur det fungerar, gränser och kostnad står i [tools/ai-games/README.md](tools/ai-games/README.md).
+**För att det ska fungera behövs två hemligheter** i *Settings → Secrets and variables → Actions*: `OPENROUTER_API_KEY` (API-nyckel från openrouter.ai, gratis att använda med standardmodellerna) och `ADMIN_CODE` (din admin-kod, välj en lång). Allt om hur det fungerar, gränser och kostnad står i [tools/ai-games/README.md](tools/ai-games/README.md).
 
 ## Lägg till ett nytt spel
 

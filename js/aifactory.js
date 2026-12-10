@@ -237,7 +237,7 @@
       return h('div', null,
         h('p', { class: 'lead' }, 'Beskriv spelet du drömmer om – så bygger AI:n det åt dig! När det är klart kan du spela det direkt. Om admin tycker att det är bra hamnar det i världen så att alla kan spela det.'),
         form,
-        h('p', { class: 'muted small' }, '⏱️ Det tar oftast 5–15 minuter. Du kan stänga rutan och utforska världen under tiden – du får en notis när spelet är klart. Skriv inget hemligt eller elakt: alla idéer kan läsas av admin.'));
+        h('p', { class: 'muted small' }, '⏱️ Det tar oftast 5–15 minuter. Du kan stänga rutan och utforska världen under tiden – du får en notis när spelet är klart. Skriv inga riktiga namn och inget hemligt eller elakt: idén skickas till en AI och kan läsas av admin.'));
     }
     function minePane() {
       const m = mine();
