@@ -1,7 +1,7 @@
 // Spelfabriken's robot. GitHub Actions runs it every 5 minutes (.github/workflows/ai-games.yml).
 //
 // 1. Reads new game ideas and admin decisions from the Supabase table "scores" (the same table as the leaderboards).
-// 2. Asks Claude to build each new idea as a one-file HTML game -> ai-games/games/<id>.html
+// 2. Asks an AI (through OpenRouter) to build each new idea as a one-file HTML game -> ai-games/games/<id>.html
 // 3. Keeps the list of all games in ai-games/games.json (the site reads it). The workflow commits the changes.
 //
 // Rows in "scores" (board is at most 60 characters, so long texts are split into several rows):
@@ -13,9 +13,10 @@
 // The code itself is only in the GitHub secret ADMIN_CODE, never in the repository.
 //
 // Settings (GitHub → Settings → Secrets and variables → Actions):
-//   secrets:   ANTHROPIC_API_KEY, ADMIN_CODE
-//   variables: AI_DAILY_LIMIT (10), AI_PER_PERSON_LIMIT (3), AI_MODEL (claude-opus-5-5), AI_EFFORT (high)
-// For testing without Claude: AI_MOCK=1 builds a small placeholder game instead.
+//   secrets:   OPENROUTER_API_KEY, ADMIN_CODE
+//   variables: AI_DAILY_LIMIT (10), AI_PER_PERSON_LIMIT (3), AI_MODEL, AI_FALLBACK_MODEL ("none" = no fallback),
+//              AI_EFFORT (high). The default models are set below.
+// For testing without an AI: AI_MOCK=1 builds a small placeholder game instead.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,7 +32,8 @@ const GAME_DIR = path.join(DIR, 'games');
 
 const env = process.env;
 const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
-const MODEL = env.AI_MODEL || 'claude-opus-5-5';
+const MODEL = env.AI_MODEL || 'anthropic/claude-opus-5.5';
+const FALLBACK = env.AI_FALLBACK_MODEL === 'none' ? '' : env.AI_FALLBACK_MODEL || 'anthropic/claude-opus-4.8';
 const EFFORT = env.AI_EFFORT || 'high';
 const DAILY_LIMIT = num(env.AI_DAILY_LIMIT, 10);
 const PER_PERSON = num(env.AI_PER_PERSON_LIMIT, 3);
@@ -41,6 +43,9 @@ const ADMIN_CODE = env.ADMIN_CODE || '';
 const ITERATIONS = 150000;
 const MAX_TRIES = 4;
 const LOOKBACK_DAYS = 7;
+const API_URL = env.OPENROUTER_URL || 'https://openrouter.ai/api/v1/chat/completions'; // OPENROUTER_URL is only for tests
+const TIMEOUT_MS = 15 * 60 * 1000;
+const REFUSED = 'AI:n ville inte bygga det här spelet. Försök beskriva ett snällare spel!';
 
 const ID = /^[a-z0-9]{6}$/;
 const ACTIONS = { 1: 'approve', 2: 'reject', 3: 'remove', 4: 'rebuild' };
@@ -204,35 +209,74 @@ function cleanInfo(info, req) {
   return { title: clip(title, 40), emoji, color, tag: clip(info.tag, 24) || 'Spelfabriken', desc: clip(info.desc, 220), how: clip(info.how, 140) };
 }
 
-// ------------------------------------------------------------------ building a game with Claude
-let Anthropic = null;
+// ------------------------------------------------------------------ building a game with the AI (OpenRouter)
+class AiError extends Error {
+  constructor(message, status, type) { super(message); this.status = status; this.type = type; }
+}
+const aiError = (e, status) => new AiError(
+  (e && e.message) || 'OpenRouter error ' + status,
+  typeof (e && e.code) === 'number' ? e.code : status,
+  (e && e.metadata && (e.metadata.error_type || (e.metadata.reasons ? 'moderation' : ''))) || '',
+);
+
 async function build(req) {
   if (MOCK) return mockAnswer(req);
-  if (!Anthropic) Anthropic = (await import('@anthropic-ai/sdk')).default;
-  const client = new Anthropic(); // reads ANTHROPIC_API_KEY
-  const stream = client.beta.messages.stream({
+  const body = {
     model: MODEL,
-    max_tokens: 64000,
-    output_config: { effort: EFFORT },
-    // if a safety check declines the request, the API tries again with a fallback model in the same call
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    system: SYSTEM_PROMPT,
-    messages: [{ role: 'user', content: userPrompt(req) }],
+    messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: userPrompt(req) }],
+    max_completion_tokens: 64000,
+    reasoning: { effort: EFFORT, exclude: true }, // the AI thinks first, but we only need the answer
+    stream: true, // a game takes minutes to write; streaming keeps the connection alive
+  };
+  // OpenRouter tries the fallback model if the first one is down or declines the request
+  if (FALLBACK && FALLBACK !== MODEL) body.models = [FALLBACK];
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + env.OPENROUTER_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  let msg;
-  try {
-    msg = await stream.finalMessage();
-  } catch (e) {
-    if (e && e.status === 400 && /fallback/i.test(e.message || '')) {
-      log('  fallbacks not accepted, trying without them');
-      msg = await client.messages.stream({ model: MODEL, max_tokens: 64000, output_config: { effort: EFFORT }, system: SYSTEM_PROMPT, messages: [{ role: 'user', content: userPrompt(req) }] }).finalMessage();
-    } else throw e;
+  if (!res.ok) throw aiError((await res.json().catch(() => null) || {}).error, res.status);
+
+  let text = '', finish = null, model = MODEL, usage = null, err = null;
+  const take = (ev) => {
+    if (ev.error) err = ev.error;
+    if (ev.model) model = ev.model;
+    if (ev.usage) usage = ev.usage;
+    const c = ev.choices && ev.choices[0];
+    if (!c) return;
+    const part = c.delta || c.message;
+    if (part && part.content) text += part.content;
+    if (c.finish_reason) finish = c.finish_reason;
+    if (c.error) err = c.error;
+  };
+  if (!/event-stream/.test(res.headers.get('content-type') || '')) take(await res.json());
+  else {
+    // Server-sent events: "data: {...}" lines, ": OPENROUTER PROCESSING" keep-alive comments, and "data: [DONE]" at the end
+    const decoder = new TextDecoder();
+    let buf = '';
+    const line = (l) => {
+      l = l.trim();
+      if (!l.startsWith('data:')) return;
+      const data = l.slice(5).trim();
+      if (!data || data === '[DONE]') return;
+      try { take(JSON.parse(data)); } catch { /* not JSON: ignore */ }
+    };
+    for await (const chunk of res.body) {
+      buf += decoder.decode(chunk, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) { line(buf.slice(0, nl)); buf = buf.slice(nl + 1); }
+    }
+    line(buf + decoder.decode());
   }
-  log(`  ${msg.model}: ${msg.usage.input_tokens} in, ${msg.usage.output_tokens} out, stop: ${msg.stop_reason}`);
-  if (msg.stop_reason === 'refusal') return { refusal: 'AI:n ville inte bygga det här spelet. Försök beskriva ett snällare spel!' };
-  if (msg.stop_reason === 'max_tokens') throw new Error('Spelet blev för stort.');
-  const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+
+  const u = usage || {};
+  const thinking = (u.completion_tokens_details && u.completion_tokens_details.reasoning_tokens) || 0;
+  log(`  ${model}: ${u.prompt_tokens || '?'} in, ${u.completion_tokens || '?'} out (${thinking} thinking)${u.cost != null ? `, $${Number(u.cost).toFixed(3)}` : ''}, stop: ${finish}`);
+  if (err) throw aiError(err, 502);
+  if (finish === 'content_filter') return { refusal: REFUSED };
+  if (finish === 'length') throw new Error('Spelet blev för stort.');
+  if (!finish) throw new AiError('The answer stopped too early.', 0);
   return parseAnswer(text);
 }
 
@@ -256,6 +300,7 @@ async function main() {
   state.seen = state.seen || {};
   state.tries = state.tries || {};
   state.usedTokens = state.usedTokens || [];
+  state.rebuilds = state.rebuilds || []; // games the admin asked to build again: they don't count against the person's limit
   const byId = Object.fromEntries(data.games.map((g) => [g.id, g]));
   const fileOf = (id) => path.join(GAME_DIR, id + '.html');
   const removeFile = (id) => { try { fs.unlinkSync(fileOf(id)); } catch (e) {} };
@@ -287,6 +332,7 @@ async function main() {
       if (g) { removeFile(a.id); g.status = 'queued'; g.note = 'Byggs om'; delete g.approved; }
       delete state.seen[a.id];
       delete state.tries[a.id];
+      if (!state.rebuilds.includes(a.id)) state.rebuilds.push(a.id);
       done.push('bygger om ' + a.id);
       continue;
     }
@@ -300,8 +346,9 @@ async function main() {
   // 2) new ideas
   const today = swedishDay();
   const daily = state.daily && state.daily.date === today ? state.daily : { date: today, count: 0, names: {} };
-  const canBuild = MOCK || !!env.ANTHROPIC_API_KEY;
-  if (!canBuild) log('ANTHROPIC_API_KEY is not set: no games are built.');
+  daily.games = daily.games || []; // the games that count against someone's limit today (a retry after an error counts once)
+  const canBuild = MOCK || !!env.OPENROUTER_API_KEY;
+  if (!canBuild) log('OPENROUTER_API_KEY is not set: no games are built.');
   let builtNow = 0;
   for (const req of requests) {
     if (state.seen[req.id]) continue;
@@ -314,7 +361,8 @@ async function main() {
     Object.assign(entry, { by: req.by, requested: req.at, idea: { title: req.title, text: req.text } });
     if (!entry.title) entry.title = req.title || 'Nytt spel';
 
-    if ((daily.names[who] || 0) >= PER_PERSON) {
+    const isNew = !daily.games.includes(req.id) && !state.rebuilds.includes(req.id);
+    if (isNew && (daily.names[who] || 0) >= PER_PERSON) {
       Object.assign(entry, { status: 'failed', note: `Du kan beställa ${PER_PERSON} spel per dag. Försök igen i morgon!` });
       state.seen[req.id] = 'limit';
       continue;
@@ -324,7 +372,7 @@ async function main() {
     await dbInsert(db, 'u:ab:' + req.id, 1);
     builtNow++;
     daily.count++;
-    daily.names[who] = (daily.names[who] || 0) + 1;
+    if (isNew) { daily.names[who] = (daily.names[who] || 0) + 1; daily.games.push(req.id); }
     state.daily = daily;
     try {
       const res = await build(req);
@@ -343,12 +391,21 @@ async function main() {
       done.push(`byggde "${entry.title}" (${req.id})`);
       log(`  done: ${entry.title} (${Math.round(res.html.length / 1024)} KB)`);
     } catch (e) {
-      const status = e && e.status;
-      log('  failed:', status || '', e && e.message);
-      if (status === 401 || status === 403) { // wrong key: try again later, don't count it
-        daily.count--; daily.names[who]--;
+      const status = e && e.status, type = (e && e.type) || '';
+      log('  failed:', status || '', type, e && e.message);
+      if (status === 403 && ['refusal', 'content_policy_violation', 'moderation'].includes(type)) {
+        Object.assign(entry, { status: 'failed', note: REFUSED, built: new Date().toISOString() });
+        state.seen[req.id] = 'refused';
+        done.push('kunde inte bygga ' + req.id);
+        continue;
+      }
+      if (status === 401 || status === 402 || status === 403) { // a problem with the account: try again later, don't count it
+        daily.count--;
+        if (isNew) { daily.names[who]--; daily.games.pop(); }
         Object.assign(entry, { status: 'queued' });
-        log('The ANTHROPIC_API_KEY secret does not work.');
+        log(status === 402 ? 'The OpenRouter account is out of credits: add credits at openrouter.ai/credits.'
+          : status === 401 ? 'The OPENROUTER_API_KEY secret does not work.'
+          : 'OpenRouter blocked the request (key limit or guardrail?).');
         break;
       }
       state.tries[req.id] = (state.tries[req.id] || 0) + 1;
@@ -356,6 +413,10 @@ async function main() {
         Object.assign(entry, { status: 'failed', note: 'Det blev tekniskt fel när spelet skulle byggas. Försök igen!' });
         state.seen[req.id] = 'error';
       } else Object.assign(entry, { status: 'queued' });
+      // OpenRouter or the model is busy or down: wait for the next run instead of trying the next game now
+      if (!status || status === 408 || status === 429 || status >= 500) break;
+    } finally {
+      if (state.seen[req.id]) state.rebuilds = state.rebuilds.filter((id) => id !== req.id);
     }
   }
 

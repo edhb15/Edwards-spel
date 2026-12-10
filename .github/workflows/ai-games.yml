@@ -1,6 +1,6 @@
 # Spelfabriken: builds the games people describe on the site, and handles the admin's approve/reject buttons.
 # Runs every 5 minutes (GitHub sometimes waits a bit longer). Can also be started by hand: Actions → Spelfabriken → Run workflow.
-# Needs two repository secrets: ANTHROPIC_API_KEY and ADMIN_CODE (see tools/ai-games/README.md).
+# Needs two repository secrets: OPENROUTER_API_KEY and ADMIN_CODE (see tools/ai-games/README.md).
 name: Spelfabriken
 
 on:
@@ -19,27 +19,23 @@ concurrency:
 jobs:
   robot:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: tools/ai-games/package-lock.json
-
-      - name: Install
-        run: npm ci --prefix tools/ai-games --no-audit --no-fund
 
       - name: Build new games and handle admin decisions
         run: node tools/ai-games/worker.mjs
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           ADMIN_CODE: ${{ secrets.ADMIN_CODE }}
           AI_DAILY_LIMIT: ${{ vars.AI_DAILY_LIMIT }}
           AI_PER_PERSON_LIMIT: ${{ vars.AI_PER_PERSON_LIMIT }}
           AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_FALLBACK_MODEL: ${{ vars.AI_FALLBACK_MODEL }}
           AI_EFFORT: ${{ vars.AI_EFFORT }}
           AI_MOCK: ${{ vars.AI_MOCK }}
 

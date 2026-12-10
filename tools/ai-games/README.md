@@ -1,12 +1,12 @@
 # Spelfabriken – AI bygger spelen som spelarna beskriver
 
 I världen finns en ny byggnad, **🤖 Spelfabriken** (längst ner, under Mitt rum), och en knapp **🤖 Bygg ett spel** i menyn.
-Där skriver man ett namn och beskriver spelet man vill ha. En AI (Claude) bygger spelet, och sedan granskar admin det.
+Där skriver man ett namn och beskriver spelet man vill ha. En AI bygger spelet via [OpenRouter](https://openrouter.ai) (som standard Claude Opus 5.5 från Anthropic), och sedan granskar admin det.
 Godkända spel får en egen spelautomat i världen, bredvid fabriken, och syns i **Alla spel**.
 
 ```
 Spelare beskriver ett spel ─► rader i Supabase ─► roboten (GitHub Actions, var 5:e minut)
-                                                     │  Claude bygger spelet
+                                                     │  AI:n bygger spelet (OpenRouter)
                                                      ▼
                                    ai-games/games/<id>.html + ai-games/games.json
                                                      │
@@ -22,7 +22,7 @@ Det finns ingen egen server: idéerna sparas i samma Supabase-tabell `scores` so
 
    | Namn | Värde |
    |---|---|
-   | `ANTHROPIC_API_KEY` | En API-nyckel från [Claude Console](https://console.anthropic.com/) (*API Keys*). Sätt gärna en månadsgräns för kostnaden under *Limits* där. |
+   | `OPENROUTER_API_KEY` | En API-nyckel från [openrouter.ai/keys](https://openrouter.ai/keys). Kontot behöver krediter ([openrouter.ai/credits](https://openrouter.ai/credits)). Sätt gärna en kreditgräns på nyckeln när du skapar den, så kan den aldrig kosta mer än så. |
    | `ADMIN_CODE` | Din hemliga admin-kod, t.ex. `pingvin-raket-mango-47`. **Välj en lång kod** (minst 12 tecken, gärna några ord) – inte bara siffror som `123123`. |
 
    Skriv aldrig koden eller nyckeln i någon fil i repot – bara som hemligheter.
@@ -52,8 +52,9 @@ Skriver man fel kod står det **Fel kod.**
 
 ## Gränser och kostnad
 
-- Varje spelare kan beställa **3 spel per dag** (räknas i webbläsaren) och roboten bygger högst **3 per person** och **10 spel per dag** totalt. Resten väntar till nästa dag.
-- Ett spel kostar ungefär **3–5 kr** (0,30–0,50 USD) att bygga. Med 10 spel om dagen blir det högst ungefär 1 000–1 500 kr i månaden, oftast mycket mindre. Sänk `AI_DAILY_LIMIT` om du vill vara säker.
+- Varje spelare kan beställa **3 spel per dag**. Roboten bygger högst **3 per person och dag** (fler beställningar får beskedet att försöka i morgon) och högst **10 spel per dag** totalt (resten väntar i kön till nästa dag). Spel som admin bygger om räknas inte.
+- Ett spel kostar ungefär **3–5 kr** (0,30–0,50 USD) i OpenRouter-krediter med standardmodellen. Med 10 spel om dagen blir det högst ungefär 1 000–1 500 kr i månaden, oftast mycket mindre. Sänk `AI_DAILY_LIMIT` eller sätt en kreditgräns på nyckeln om du vill vara säker. Vad varje spel kostade står i loggen för körningen (*Actions → Spelfabriken*) och på [openrouter.ai/activity](https://openrouter.ai/activity).
+- Tar krediterna slut väntar spelen i kön tills du fyller på, de försvinner inte.
 - Det tar oftast **5–15 minuter** från beställning till färdigt spel. GitHub kör ibland schemalagda jobb lite senare än var 5:e minut.
 - GitHub stänger av schemalagda jobb i repon där inget har hänt på 60 dagar. Då startar du det igen under *Actions → Spelfabriken → Enable workflow*.
 
@@ -63,7 +64,8 @@ Valfria inställningar (**Settings → Secrets and variables → Actions → Var
 |---|---|---|
 | `AI_DAILY_LIMIT` | `10` | Max antal spel som byggs per dag (svensk tid) |
 | `AI_PER_PERSON_LIMIT` | `3` | Max antal spel per namn och dag |
-| `AI_MODEL` | `claude-opus-5-5` | Vilken Claude-modell som bygger spelen |
+| `AI_MODEL` | `anthropic/claude-opus-5.5` | Vilken modell på OpenRouter som bygger spelen. Namnet står på modellens sida på [openrouter.ai/models](https://openrouter.ai/models) |
+| `AI_FALLBACK_MODEL` | `anthropic/claude-opus-4.8` | Modellen som tar över om den första inte svarar eller säger nej. `none` stänger av det |
 | `AI_EFFORT` | `high` | Hur noga AI:n tänker: `low`, `medium`, `high`, `xhigh`, `max` (högre = bättre men dyrare) |
 | `AI_MOCK` | – | Sätt till `1` för att testa hela flödet utan API-nyckel: då byggs ett litet testspel (fånga stjärnor) i stället |
 
@@ -81,7 +83,7 @@ Valfria inställningar (**Settings → Secrets and variables → Actions → Var
 | `js/aifactory.js` | Spelfabriken i världen: beställa, Mina spel, Spelarnas spel |
 | `play.html` | Spelar ett AI-spel i en sandlåda |
 | `admin.html`, `js/admin.js` | Admin-sidan |
-| `tools/ai-games/worker.mjs` | Roboten: läser idéer och beslut, ber Claude bygga spelen, skriver `games.json` |
+| `tools/ai-games/worker.mjs` | Roboten: läser idéer och beslut, ber AI:n (via OpenRouter) bygga spelen, skriver `games.json` |
 | `tools/ai-games/prompt.mjs` | Instruktionerna till AI:n (ändra här om spelen ska bli annorlunda) |
 | `.github/workflows/ai-games.yml` | Kör roboten var 5:e minut och sparar spelen i repot |
 | `ai-games/games.json` | Listan över alla spel och deras status (skrivs av roboten) |
@@ -100,12 +102,10 @@ Valfria inställningar (**Settings → Secrets and variables → Actions → Var
 
 ### Köra roboten själv
 
-```bash
-cd tools/ai-games && npm ci
-```
+Roboten behöver bara Node 22 (inga paket att installera):
 
 ```bash
 AI_MOCK=1 ADMIN_CODE=din-kod node tools/ai-games/worker.mjs
 ```
 
-Med en riktig nyckel: sätt `ANTHROPIC_API_KEY` i stället för `AI_MOCK=1`.
+Med en riktig nyckel: sätt `OPENROUTER_API_KEY` i stället för `AI_MOCK=1`.

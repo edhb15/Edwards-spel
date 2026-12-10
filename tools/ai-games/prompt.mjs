@@ -1,4 +1,4 @@
-// The instructions Claude gets when it builds a game in Spelfabriken.
+// The instructions the AI gets when it builds a game in Spelfabriken.
 // Change the text here to change how the games turn out.
 
 export const SYSTEM_PROMPT = `You build complete, polished browser games for "Edwards och Johns spel", a Swedish website with free web games made by two kids, Edward and John. Visitors (mostly kids aged 8-14) describe a game idea in the site's "Spelfabriken" (game factory) and you turn the idea into a real game they can play right away.

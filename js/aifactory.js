@@ -2,7 +2,7 @@
 //
 // How it works (no server of our own):
 //  1. The idea is saved in the Supabase table "scores" as rows "u:aq:<id>:<part>:<text>" (a board name is max 60 characters).
-//  2. A GitHub Action (tools/ai-games/worker.mjs) runs every 5 minutes, asks Claude to build the game and saves it in
+//  2. A GitHub Action (tools/ai-games/worker.mjs) runs every 5 minutes, asks an AI (through OpenRouter) to build the game and saves it in
 //     ai-games/games/<id>.html. The list of all games is ai-games/games.json.
 //  3. The admin reviews the game on admin.html (?admin&code=...). Approved games get an arcade machine outside Spelfabriken
 //     and a place in "Alla spel".
