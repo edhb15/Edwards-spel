@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b16">
+  <meta name="robots" content="noindex">
+  <title>Spelfabriken – Edwards och Johns spel</title>
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <style>
+    :root { --bg: #0b0b16; --text: #f4f4ff; --muted: #a3a3bd; --blue: #5ee7ff; --purple: #a970ff; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, "Segoe UI", Arial, sans-serif; overflow: hidden; }
+    body { display: flex; flex-direction: column; touch-action: manipulation; }
+    .bar { flex: none; display: flex; align-items: center; gap: 8px; padding: max(6px, env(safe-area-inset-top)) 10px 6px; background: #12122a; border-bottom: 1px solid #ffffff1c; min-height: 48px; }
+    .bar a, .bar button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border: 1px solid #ffffff28; border-radius: 10px; background: #ffffff10; color: var(--text); font: 800 0.9rem system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+    .bar a:hover, .bar button:hover { border-color: var(--blue); }
+    .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+    .title b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .title small { color: var(--muted); white-space: nowrap; }
+    .emoji { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; font-size: 20px; }
+    .badge { flex: none; padding: 4px 8px; border-radius: 999px; background: #ffd23d22; color: #ffd23d; font-size: 0.75rem; font-weight: 800; }
+    main { position: relative; flex: 1; min-height: 0; }
+    iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+    .msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--muted); }
+    .msg h1 { color: var(--text); }
+    .msg a { color: var(--blue); }
+    @media (max-width: 560px) { .title small, .badge, .hide-s { display: none; } }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <a href="app.html" title="Tillbaka till världen">← <span class="hide-s">Världen</span></a>
+    <div class="title"><span id="emoji" class="emoji">🎮</span><b id="name">Laddar…</b><small id="by"></small></div>
+    <span id="badge" class="badge" hidden>🔍 Granskas – inte publicerat än</span>
+    <button id="restart" type="button" title="Starta om">🔄</button>
+    <button id="full" type="button" title="Helskärm">⛶</button>
+    <button id="share" type="button" title="Dela" hidden>📤</button>
+  </header>
+  <main id="main"><div class="msg" id="msg">Laddar spelet…</div></main>
+
+  <script src="js/config.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id);
+    const id = (new URLSearchParams(location.search).get('id') || '').toLowerCase();
+    let frame = null;
+
+    function message(title, text) {
+      $('main').innerHTML = '';
+      const box = document.createElement('div');
+      box.className = 'msg';
+      const inner = document.createElement('div');
+      const h1 = document.createElement('h1');
+      h1.textContent = title;
+      const p = document.createElement('p');
+      p.textContent = text;
+      const a = document.createElement('a');
+      a.href = 'app.html?spelfabriken';
+      a.textContent = '🤖 Till Spelfabriken';
+      inner.append(h1, p, a);
+      box.append(inner);
+      $('main').append(box);
+      $('name').textContent = title;
+    }
+
+    function start(g) {
+      $('main').innerHTML = '';
+      frame = document.createElement('iframe');
+      // The game runs in a sandbox: it cannot read the site's saved data, open windows or leave the frame.
+      frame.setAttribute('sandbox', 'allow-scripts allow-pointer-lock');
+      frame.setAttribute('allow', 'fullscreen; gamepad; autoplay');
+      frame.setAttribute('title', g.title);
+      frame.src = 'ai-games/games/' + g.id + '.html';
+      frame.addEventListener('load', () => frame.focus());
+      $('main').append(frame);
+    }
+
+    async function init() {
+      if (!/^[a-z0-9]{6}$/.test(id)) return message('Spelet finns inte', 'Länken verkar vara fel.');
+      let g = null;
+      try {
+        const r = await fetch('ai-games/games.json?t=' + Date.now(), { cache: 'no-store' });
+        g = ((await r.json()).games || []).find((x) => x.id === id);
+      } catch (e) {}
+      if (!g) return message('Spelet finns inte (än)', 'Det kanske byggs fortfarande. Titta i Spelfabriken!');
+      if (g.status !== 'approved' && g.status !== 'review') return message('Spelet finns inte längre', 'Det här spelet är inte med i Edwards och Johns spel.');
+      document.title = g.title + ' – Spelfabriken';
+      $('name').textContent = g.title;
+      $('by').textContent = '· idé: ' + (g.by || '?');
+      $('emoji').textContent = g.emoji || '🎮';
+      $('emoji').style.background = /^#[0-9a-f]{6}$/i.test(g.color || '') ? g.color : '#5ee7ff';
+      $('badge').hidden = g.status !== 'review';
+      $('share').hidden = g.status !== 'approved';
+      $('share').onclick = async () => {
+        const text = 'Spela ' + g.title + ' – ett spel som ' + (g.by || 'någon') + ' gjorde i Spelfabriken!';
+        try { if (navigator.share) return await navigator.share({ title: g.title, text, url: location.href }); } catch (e) { if (e && e.name === 'AbortError') return; }
+        try { await navigator.clipboard.writeText(text + '\n' + location.href); alert('Länken är kopierad!'); } catch (e) { prompt('Kopiera länken:', location.href); }
+      };
+      start(g);
+    }
+
+    $('restart').onclick = () => { if (frame) { const src = frame.src; frame.src = 'about:blank'; setTimeout(() => { frame.src = src; }, 50); } };
+    $('full').onclick = () => {
+      const el = $('main');
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      if (frame) frame.focus();
+    };
+    $('main').addEventListener('pointerdown', () => frame && frame.focus());
+
+    // Playing hurts the world's boss, just like the other games: 2 minutes of play = 100 damage ("u:time:ai").
+    function playerName() {
+      let n = '';
+      try { n = localStorage.getItem('eoj:name') || ''; n = n.startsWith('"') ? JSON.parse(n) : n; } catch (e) {}
+      n = String(n).replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 12);
+      return n || 'Anonym';
+    }
+    let active = 0;
+    setInterval(() => {
+      if (!frame || document.hidden || document.activeElement !== frame) return;
+      active += 5;
+      if (active < 120) return;
+      active = 0;
+      const c = window.EOJ_CONFIG || {};
+      if (!c.supabaseUrl || !c.supabaseKey) return;
+      const headers = { apikey: c.supabaseKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
+      if (/^eyJ/.test(c.supabaseKey)) headers.Authorization = 'Bearer ' + c.supabaseKey;
+      fetch(c.supabaseUrl.replace(/\/$/, '') + '/rest/v1/scores', { method: 'POST', headers, body: JSON.stringify({ board: 'u:time:ai', name: playerName(), score: 120 }) }).catch(() => {});
+    }, 5000);
+
+    init();
+  })();
+  </script>
+</body>
+</html>

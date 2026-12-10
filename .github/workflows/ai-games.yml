@@ -1,0 +1,68 @@
+# Spelfabriken: builds the games people describe on the site, and handles the admin's approve/reject buttons.
+# Runs every 5 minutes (GitHub sometimes waits a bit longer). Can also be started by hand: Actions → Spelfabriken → Run workflow.
+# Needs two repository secrets: OPENROUTER_API_KEY and ADMIN_CODE (see tools/ai-games/README.md).
+name: Spelfabriken
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: spelfabriken
+  cancel-in-progress: false
+
+jobs:
+  robot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build new games and handle admin decisions
+        run: node tools/ai-games/worker.mjs
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ADMIN_CODE: ${{ secrets.ADMIN_CODE }}
+          AI_DAILY_LIMIT: ${{ vars.AI_DAILY_LIMIT }}
+          AI_PER_PERSON_LIMIT: ${{ vars.AI_PER_PERSON_LIMIT }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_FALLBACK_MODEL: ${{ vars.AI_FALLBACK_MODEL }}
+          AI_EFFORT: ${{ vars.AI_EFFORT }}
+          AI_MOCK: ${{ vars.AI_MOCK }}
+
+      - name: Save to the site
+        id: save
+        run: |
+          git add ai-games
+          if git diff --cached --quiet; then
+            echo "Nothing new."
+            exit 0
+          fi
+          git config user.name "Spelfabriken"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -F "$RUNNER_TEMP/ai-commit-msg.txt"
+          for i in 1 2 3 4; do
+            if git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"; then
+              echo "pushed=1" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep $((i * 5))
+          done
+          exit 1
+
+      # Pages usually rebuilds by itself after the push; this asks for it in case it doesn't.
+      - name: Publish the site now
+        if: steps.save.outputs.pushed == '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" > /dev/null || true

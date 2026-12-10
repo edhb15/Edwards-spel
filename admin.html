@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b16">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Admin – Spelfabriken</title>
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    html, body { overflow: auto; height: auto; min-height: 100%; }
+    [hidden] { display: none !important; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 60px; }
+    .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .top h1 { margin: 0; font-size: 1.6rem; }
+    .panel { margin-top: 16px; padding: 16px; border-radius: 16px; border: 1px solid #ffffff1c; background: linear-gradient(180deg, #19172f, #0e0d1b); }
+    .login { max-width: 420px; }
+    .login form { display: flex; gap: 8px; margin-top: 10px; }
+    .login input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid #3a3a5c; background: #0b0b16; color: var(--text); font: 16px var(--font); }
+    h2 { margin: 26px 0 10px; font-size: 1.2rem; color: var(--blue); }
+    .cards { display: grid; gap: 12px; }
+    .card { padding: 14px; border-radius: 14px; border: 1px solid #ffffff1c; background: #ffffff08; }
+    .card.done { opacity: 0.75; }
+    .head { display: flex; gap: 12px; align-items: flex-start; }
+    .head .ai-tile { width: 56px; height: 56px; font-size: 30px; }
+    .head h3 { margin: 0 0 2px; font-size: 1.1rem; }
+    .idea { margin: 10px 0; padding: 10px 12px; border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; background: #ffd23d10; white-space: pre-wrap; line-height: 1.45; }
+    .idea b { display: block; margin-bottom: 2px; color: var(--gold); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; }
+    .ai { margin: 6px 0; color: #d9d9ef; line-height: 1.45; }
+    .preview { position: relative; margin-top: 10px; border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 16 / 10; max-height: 70vh; width: 100%; }
+    .preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .btn.ok { background: var(--green); }
+    .btn.no { background: var(--red); color: #fff; }
+    .pending { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: #5ee7ff18; border: 1px solid #5ee7ff55; font-weight: 700; }
+    .adm-stats { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+    .warn { margin-top: 12px; }
+    .empty { color: var(--muted); }
+    a { color: var(--blue); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1>🛡️ Admin · 🤖 Spelfabriken</h1>
+      <div class="row" style="margin:0"><a class="btn ghost" href="app.html">🌍 Till världen</a><button id="logout" class="btn ghost" type="button" hidden>Logga ut</button></div>
+    </div>
+    <div id="app"></div>
+  </div>
+  <noscript>Admin-sidan behöver JavaScript.</noscript>
+  <script src="js/config.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

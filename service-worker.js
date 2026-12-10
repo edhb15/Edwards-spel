@@ -1,7 +1,7 @@
 // Edwards och Johns spel — GitHub Pages-safe PWA service worker.
 const SCOPE_URL = self.registration.scope;
 const CACHE_PREFIX = "eoj-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v3";
+const CACHE_NAME = CACHE_PREFIX + "v4";
 
 const APP_FILES = [
   "./",
@@ -15,6 +15,7 @@ const APP_FILES = [
   "js/core.js",
   "js/world.js",
   "js/features.js",
+  "js/aifactory.js",
   "js/main.js"
 ].map(path => new URL(path, SCOPE_URL).href);
 
@@ -47,6 +48,8 @@ self.addEventListener("fetch", event => {
 
   // Leave API and query-string requests to the network.
   if (url.search || url.pathname.includes("/rest/") || url.pathname.includes("/auth/")) return;
+  // Spelfabriken's list and games change all the time; the admin page should always be fresh.
+  if (url.pathname.includes("/ai-games/") || url.pathname.endsWith("/admin.html")) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
@@ -54,8 +57,10 @@ self.addEventListener("fetch", event => {
     if (request.mode === "navigate") {
       try {
         const response = await fetch(request);
-        if (response.ok) {
-          await cache.put(new URL("index.html", SCOPE_URL).href, response.clone());
+        // Only the app's own pages are kept for offline use (not games or other pages someone opens).
+        const page = url.pathname.slice(new URL(SCOPE_URL).pathname.length);
+        if (response.ok && ["", "index.html", "app.html"].includes(page)) {
+          await cache.put(new URL(page || "index.html", SCOPE_URL).href, response.clone());
         }
         return response;
       } catch {

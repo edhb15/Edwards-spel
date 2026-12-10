@@ -24,8 +24,11 @@
   F('terminal', 'Terminalen', '💻', 960, 1600, 80, 60, '#3dff8a', 'terminal');
   F('wish', 'Önskebrunnen', '⛲', 1200, 1010, 120, 60, '#3d9bff', 'none');
   F('cave', '???', '🕳️', 70, 1000, 70, 60, '#333', 'cave');
+  F('factory', 'Spelfabriken', '🤖', 1200, 1800, 210, 150, '#ff79c6', 'factory');
+  // Arcade machines outside Spelfabriken: the newest games the players have made (filled in by setAiGames).
+  [990, 1052, 1360, 1422].forEach((x, i) => structs.push({ id: 'ai-slot-' + i, type: 'ai', slot: true, hidden: true, label: '', icon: '🎮', x, y: 1800, w: 56, h: 90, color: '#5ee7ff', kind: 'cabinet' }));
   structs.forEach((s) => { s.rect = [s.x - s.w / 2, s.y - s.h, s.w, s.h - 14]; });
-  const SOLID = structs.filter((s) => s.kind !== 'none');
+  const empty = (s) => s.slot && s.hidden; // an arcade machine spot with no game yet
   const byId = {};
   structs.forEach((s) => (byId[s.id] = s));
   byId.cave.hidden = true;
@@ -34,7 +37,7 @@
   // ------------------------------------------------------------------ layout of roads, trees, lamps (same for everyone)
   const ROADS = [];
   D.GAMES.forEach((g) => ROADS.push([PLAZA.x, PLAZA.y, g.x, g.y + 30]));
-  ROADS.push([PLAZA.x, PLAZA.y, 1200, 480], [PLAZA.x, PLAZA.y, 1200, 1580], [1200, 1580, 1440, 1600], [1200, 1580, 960, 1600]);
+  ROADS.push([PLAZA.x, PLAZA.y, 1200, 480], [PLAZA.x, PLAZA.y, 1200, 1580], [1200, 1580, 1440, 1600], [1200, 1580, 960, 1600], [1200, 1580, 1200, 1830]);
   function distToRoad(x, y) {
     let best = 1e9;
     for (const [a, b, c, d] of ROADS) {
@@ -174,7 +177,7 @@
   const puff = [];
 
   function solids() {
-    const list = SOLID.map((s) => s.rect);
+    const list = structs.filter((s) => s.kind !== 'none' && !empty(s)).map((s) => s.rect);
     list.push([PLAZA.x - 62, PLAZA.y - 40, 124, 64]); // fountain
     return list;
   }
@@ -222,7 +225,7 @@
     let near = null, nd = 70;
     structs.forEach((s) => {
       const d = Math.hypot(p.x - s.x, p.y - (s.y + 18));
-      if (d < nd && (!s.hidden || d < 45)) { nd = d; near = s; }
+      if (d < nd && (!s.hidden || (d < 45 && !s.slot))) { nd = d; near = s; }
     });
     if (near !== state.near) { state.near = near; W.emit('near', near); }
     // coins & artifacts
@@ -759,6 +762,32 @@
         iconY = -1e9;
         break;
       }
+      case 'factory': {
+        // Spelfabriken: a hall with a window where new games ride past on a conveyor belt, and a chimney puffing colors
+        box(x, top, w, fh, depth, '#5d6388', { roof: shade(col, 0.7) });
+        const dx = depth * 0.5, dy = depth * 0.7;
+        const wy = top + 10, wh = 36;
+        ctx.fillStyle = '#0d0c1c'; rr(x + 10, wy, w - 20, wh, 6); ctx.fill();
+        ctx.save(); rr(x + 12, wy + 2, w - 24, wh - 4, 5); ctx.clip();
+        ctx.fillStyle = night > 0.25 ? 'rgba(255,121,198,0.25)' : 'rgba(94,231,255,0.18)'; ctx.fillRect(x + 12, wy + 2, w - 24, wh - 4);
+        ['🎮', '👾', '🚀', '⭐', '🏎️', '🐉', '⚽'].forEach((e, k) => emoji(e, x + 4 + ((t * 26 + k * 34) % (w + 10)), wy + wh / 2 - 2, 17));
+        ctx.restore();
+        ctx.fillStyle = '#3a3d55'; ctx.fillRect(x + 10, wy + wh - 4, w - 20, 5);
+        for (let k = 0; k < 9; k++) { ctx.fillStyle = '#9a96aa'; ctx.beginPath(); ctx.arc(x + 18 + k * ((w - 36) / 8), wy + wh - 1.5, 2.2, 0, 7); ctx.fill(); }
+        // gear on the facade
+        ctx.save(); ctx.translate(x + 26, top + fh - 26); ctx.rotate(t * 1.2); emoji('⚙️', 0, 0, 24); ctx.restore();
+        // chimney + colorful smoke
+        const cx = x + w * 0.72 + dx * 0.5, cy = top - dy * 0.5;
+        box(cx, cy - 46, 22, 46, 12, '#8a4a3a', {});
+        ['#ff79c6', '#5ee7ff', '#ffd23d', '#3dff8a'].forEach((c2, k) => {
+          const f = ((t * 0.35 + k / 4) % 1);
+          ctx.globalAlpha = 0.55 * (1 - f); ctx.fillStyle = c2;
+          ctx.beginPath(); ctx.arc(cx + 14 + Math.sin(t * 2 + k) * 6 + f * 18, cy - 54 - f * 70, 7 + f * 12, 0, 7); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+        iconY = cy - 30;
+        break;
+      }
       case 'terminal': {
         box(x, base - 50, w, 50, 16, '#2a2a3a', {});
         ctx.fillStyle = '#000'; rr(x + 8, base - 44, w - 16, 30, 3); ctx.fill();
@@ -1024,7 +1053,7 @@
     // depth-sorted things (only what's on screen)
     const things = [];
     const vis = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
-    structs.forEach((s) => { if (vis(s.x, s.y, s.w + 120)) things.push([s.y, 0, s]); });
+    structs.forEach((s) => { if (!empty(s) && vis(s.x, s.y, s.w + 120)) things.push([s.y, 0, s]); });
     trees.forEach((tr) => { if (vis(tr.x, tr.y, 80)) things.push([tr.y, 1, tr]); });
     LAMPS.forEach((l) => { if (vis(l.x, l.y, 40)) things.push([l.y, 2, l]); });
     state.ghosts.forEach((g) => { if (vis(g.x, g.y, 40)) things.push([g.y, 3, g]); });
@@ -1185,5 +1214,17 @@
     setCommunity(c) { state.community = c; },
     setRewards(r) { state.rewards = r; },
     setNeonLocked() {},
+    // the newest approved games from Spelfabriken get an arcade machine outside the building
+    setAiGames(games) {
+      structs.filter((s) => s.slot).forEach((s, i) => {
+        const g = games[i];
+        s.hidden = !g;
+        s.game = g || null;
+        if (!g) return;
+        s.label = g.title;
+        s.icon = g.emoji || '🎮';
+        s.color = /^#[0-9a-f]{6}$/i.test(g.color || '') ? g.color : '#5ee7ff';
+      });
+    },
   };
 })();

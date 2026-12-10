@@ -10,7 +10,9 @@
   <script>
     // GitHub Pages requires index.html at the project root.
     // The actual application lives in app.html.
-    window.location.replace("app.html" + window.location.search + window.location.hash);
+    // ?admin&code=... opens the admin page where the games from Spelfabriken are reviewed
+    var page = /[?&]admin(=|&|$)/.test(window.location.search) ? "admin.html" : "app.html";
+    window.location.replace(page + window.location.search + window.location.hash);
   </script>
 </head>
 <body>
