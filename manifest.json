@@ -1,10 +1,10 @@
 {
-  "id": "./",
+  "id": "./app.html",
   "name": "Edwards och Johns spel",
   "short_name": "EoJ Spel",
   "description": "En levande spelvärld med spel gjorda av Edward och John.",
   "lang": "sv-SE",
-  "start_url": "./",
+  "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
