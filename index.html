@@ -14,115 +14,16 @@
     <meta property="og:image" content="https://edhb15.github.io/EoJ-spel/dependencies/share.jpg">
     <meta property="og:locale" content="sv_SE">
     <meta name="twitter:card" content="summary_large_image">
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+    <link rel="apple-touch-icon" href="icons/icon.svg">
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
     
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", async () => {
-    try {
-      const registration =
-        await navigator.serviceWorker.register(
-          "/service-worker.js"
-        );
-
-      async function checkUpdates() {
-        if (navigator.serviceWorker.controller) {
-          navigator.serviceWorker.controller.postMessage({
-            type: "CHECK_FOR_UPDATES"
-          });
-        }
-      }
-
-      if (navigator.serviceWorker.controller) {
-        checkUpdates();
-      }
-
-      navigator.serviceWorker.addEventListener(
-        "controllerchange",
-        checkUpdates,
-        { once: true }
-      );
-
-      navigator.serviceWorker.addEventListener(
-        "message",
-        event => {
-          if (event.data?.type === "UPDATE_READY") {
-            console.log(
-              "Successfully updated to version:",
-              event.data.version
-            );
-
-            location.reload();
-          }
-        }
-      );
-
-    } catch (error) {
-      console.error("PWA error:", error);
-    }
-  });
-}
-    
-let deferredPrompt;
-
-const banner = document.getElementById("pwa-banner");
-const installButton = document.getElementById("pwa-install");
-const closeButton = document.getElementById("pwa-close");
-
-// Check if already installed
-function isAppInstalled() {
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    window.navigator.standalone === true
-  );
-}
-
-// Show banner when installation is available
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-
-  deferredPrompt = event;
-
-  if (!isAppInstalled()) {
-    banner.classList.add("visible");
-  }
-});
-
-// Install app
-installButton.addEventListener("click", async () => {
-  if (!deferredPrompt) return;
-
-  deferredPrompt.prompt();
-
-  const choice = await deferredPrompt.userChoice;
-
-  if (choice.outcome === "accepted") {
-    console.log("App installed!");
-  }
-
-  deferredPrompt = null;
-  banner.classList.remove("visible");
-});
-
-// Close banner
-closeButton.addEventListener("click", () => {
-  banner.classList.remove("visible");
-});
-
-// Hide when installed
-window.addEventListener("appinstalled", () => {
-  banner.classList.remove("visible");
-  deferredPrompt = null;
-});
-
-// Don't show if already installed
-if (isAppInstalled()) {
-  banner.classList.remove("visible");
-}
-
-</script>
 
     <!-- Psst. Terminalen bakom Mitt rum känner igen koden EOJ2026. -->
     <canvas id="world" aria-label="Spelvärlden. Använd piltangenterna eller klicka för att gå. Knappen Alla spel visar en lista."></canvas>
@@ -138,23 +39,16 @@ if (isAppInstalled()) {
         </button>
     </header>
     
-<div id="pwa-banner" class="pwa-banner">
-  <div class="pwa-banner-icon">
-    <img src="/icons/icon-192.png" alt="App icon">
+<div id="pwa-banner" class="pwa-banner" role="region" aria-label="Installera Edwards och Johns spel" aria-live="polite">
+  <div class="pwa-banner-icon" aria-hidden="true">
+    <img src="icons/icon.svg" alt="">
   </div>
-
   <div class="pwa-banner-content">
-    <strong>Install Edwards App</strong>
-    <span>Get the full experience with our desktop app.</span>
+    <strong id="pwa-title">Installera Edwards och Johns spel</strong>
+    <span id="pwa-message">Få snabb åtkomst direkt från hemskärmen.</span>
   </div>
-
-  <button id="pwa-install" class="pwa-install">
-    Install
-  </button>
-
-  <button id="pwa-close" class="pwa-close" aria-label="Dismiss">
-    &times;
-  </button>
+  <button id="pwa-install" class="pwa-install" type="button" hidden>Installera</button>
+  <button id="pwa-close" class="pwa-close" type="button" aria-label="Stäng installationsrutan">&times;</button>
 </div>
 
     <nav class="hud-bar" aria-label="Snabbknappar">
@@ -209,6 +103,99 @@ if (isAppInstalled()) {
     <script src="js/world.js"></script>
     <script src="js/features.js"></script>
     <script src="js/main.js"></script>
+    <script>
+    (() => {
+      const banner = document.getElementById("pwa-banner");
+      const message = document.getElementById("pwa-message");
+      const installButton = document.getElementById("pwa-install");
+      const closeButton = document.getElementById("pwa-close");
+      if (!banner || !message || !installButton || !closeButton) return;
+
+      let deferredPrompt = null;
+      let dismissed = false;
+      let refreshing = false;
+
+      const standalone = () =>
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true;
+
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+      const isSafari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(
+        navigator.userAgent
+      );
+
+      const showBanner = text => {
+        if (dismissed || standalone()) return;
+        message.textContent = text;
+        banner.classList.add("visible");
+      };
+
+      const hideBanner = () => banner.classList.remove("visible");
+
+      closeButton.addEventListener("click", () => {
+        dismissed = true;
+        hideBanner();
+      });
+
+      window.addEventListener("beforeinstallprompt", event => {
+        event.preventDefault();
+        deferredPrompt = event;
+        installButton.hidden = false;
+        showBanner("Installera appen på den här enheten för snabb åtkomst.");
+      });
+
+      installButton.addEventListener("click", async () => {
+        if (!deferredPrompt) return;
+        const promptEvent = deferredPrompt;
+        deferredPrompt = null;
+        try {
+          await promptEvent.prompt();
+          await promptEvent.userChoice;
+        } catch (error) {
+          console.warn("Install prompt was not completed:", error);
+        }
+        hideBanner();
+      });
+
+      window.addEventListener("appinstalled", () => {
+        deferredPrompt = null;
+        hideBanner();
+      });
+
+      // Safari has no beforeinstallprompt event: show its native install steps.
+      if (!standalone() && isIOS && isSafari) {
+        installButton.hidden = true;
+        showBanner("I Safari: tryck på Dela och välj Lägg till på hemskärmen.");
+      } else if (!standalone() && isSafari && /Macintosh|Mac OS X/i.test(navigator.userAgent)) {
+        installButton.hidden = true;
+        showBanner("På Mac: välj Arkiv → Lägg till i Dock i Safari (macOS Sonoma eller senare).");
+      }
+
+      // Resolve paths relative to this GitHub Pages project, not the domain root.
+      if ("serviceWorker" in navigator && window.isSecureContext) {
+        window.addEventListener("load", async () => {
+          try {
+            const registration = await navigator.serviceWorker.register(
+              new URL("service-worker.js", document.baseURI),
+              { scope: new URL("./", document.baseURI).pathname }
+            );
+
+            navigator.serviceWorker.addEventListener("controllerchange", () => {
+              if (refreshing) return;
+              refreshing = true;
+              window.location.reload();
+            });
+
+            await registration.update();
+          } catch (error) {
+            console.error("PWA service worker registration failed:", error);
+          }
+        });
+      }
+    })();
+    </script>
     <!-- GoatCounter: same visitor stats as the old site (no cookies) -->
     <script data-goatcounter="https://eoj-spel.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

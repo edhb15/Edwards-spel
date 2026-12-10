@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Edwards och Johns spel",
+  "short_name": "EoJ Spel",
+  "description": "En levande spelvärld med spel gjorda av Edward och John.",
+  "lang": "sv-SE",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0b16",
+  "theme_color": "#0b0b16",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

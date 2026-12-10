@@ -373,3 +373,18 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 1px sol
 .qg small { color: var(--muted); font-size: 0.75rem; }
 .ag .live-now { display: block; color: var(--green); font-weight: 800; }
 .ag .top-now { display: block; color: var(--gold); }
+
+
+/* PWA banner refinements */
+.pwa-banner[hidden], .pwa-install[hidden] { display: none !important; }
+.pwa-banner-icon img { display: block; object-fit: cover; }
+.pwa-banner-content span { overflow-wrap: anywhere; }
+.pwa-close:focus-visible, .pwa-install:focus-visible {
+  outline: 3px solid #5ee7ff;
+  outline-offset: 3px;
+}
+@media (max-width: 450px) {
+  .pwa-banner { align-items: flex-start; }
+  .pwa-banner-icon { flex: 0 0 38px; }
+  .pwa-banner-content { padding-top: 2px; }
+}
