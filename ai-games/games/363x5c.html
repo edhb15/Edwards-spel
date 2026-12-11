@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<script>(function(){function m(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('x')}catch(e){try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(e2){}}})})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Banana Bomb Tag</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#14532d; touch-action:none; overscroll-behavior:none; }
+  body { font-family:"Comic Sans MS","Chalkboard SE","Segoe UI Rounded",system-ui,sans-serif; color:#fff; -webkit-user-select:none; user-select:none; }
+  #gameCanvas { position:fixed; inset:0; display:block; touch-action:none; }
+  /* HUD */
+  #hud { position:fixed; top:0; left:0; right:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; pointer-events:none; z-index:5; }
+  .pill { background:rgba(20,70,35,.82); border:3px solid rgba(255,255,255,.85); border-radius:999px; padding:5px 14px; font-weight:900; font-size:17px; text-shadow:0 2px 0 rgba(0,0,0,.25); box-shadow:0 4px 0 rgba(0,0,0,.25); white-space:nowrap; }
+  .pill.gold { background:#f59e0b; }
+  .pill.red  { background:#dc2626; }
+  #bombWrap { flex:1; max-width:340px; background:rgba(0,0,0,.35); border:3px solid #fff; border-radius:999px; height:26px; overflow:hidden; position:relative; box-shadow:0 4px 0 rgba(0,0,0,.25); }
+  #bombBar { height:100%; width:100%; background:linear-gradient(90deg,#facc15,#f97316,#ef4444); border-radius:999px; transition:width .1s linear; }
+  #bombText { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:900; text-shadow:0 1px 2px #000; letter-spacing:.5px; }
+  #dashPill.ready { background:#0ea5e9; }
+  #dashPill:not(.ready) { opacity:.55; }
+  @media (max-width:640px){ .pill{font-size:13px;padding:4px 10px;} #bombWrap{height:22px;} #bombText{font-size:11px;} }
+  /* Banner */
+  #banner { position:fixed; left:50%; top:34%; transform:translate(-50%,-50%) scale(.6); text-align:center; z-index:6; pointer-events:none; opacity:0; transition:opacity .18s, transform .18s; width:92%; }
+  #banner.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #bannerTitle { font-size:clamp(32px,8vw,64px); font-weight:900; color:#fde047; text-shadow:0 4px 0 #92400e,0 8px 22px rgba(0,0,0,.5); -webkit-text-stroke:2px #92400e; }
+  #bannerSub { font-size:clamp(16px,4vw,26px); font-weight:900; text-shadow:0 3px 8px rgba(0,0,0,.7); margin-top:4px; }
+  /* Överlägg */
+  .overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:10; background:rgba(8,40,20,.55); backdrop-filter:blur(2px); padding:14px; }
+  .panel { background:linear-gradient(180deg,#fef9c3,#fde68a); color:#3f2a06; border:5px solid #92400e; border-radius:28px; box-shadow:0 12px 0 rgba(0,0,0,.35), inset 0 0 0 4px #fff7; max-width:560px; width:100%; text-align:center; padding:26px 24px 22px; max-height:94vh; overflow-y:auto; }
+  .bigEmoji { font-size:54px; line-height:1; animation:bounce 1s infinite alternate; display:block; }
+  @keyframes bounce { from{transform:translateY(0) rotate(-3deg);} to{transform:translateY(-8px) rotate(3deg);} }
+  .panel h1 { font-size:clamp(30px,7vw,46px); font-weight:900; color:#b45309; text-shadow:0 3px 0 #fde68a,0 5px 0 rgba(146,64,14,.35); letter-spacing:.5px; margin:6px 0 8px; }
+  .panel p.desc { font-size:clamp(15px,3.6vw,19px); font-weight:700; line-height:1.4; }
+  .howBox { background:#fff; border:3px dashed #16a34a; border-radius:16px; padding:10px 14px; margin:14px 0; font-weight:800; font-size:15px; line-height:1.45; color:#166534; }
+  .idea { font-size:12px; opacity:.65; font-weight:700; margin-top:12px; }
+  .startBtn { pointer-events:auto; cursor:pointer; border:none; font-family:inherit; font-weight:900; font-size:clamp(20px,5vw,27px); color:#fff; background:linear-gradient(180deg,#4ade80,#16a34a); border:4px solid #14532d; border-radius:999px; padding:14px 38px; box-shadow:0 7px 0 #14532d, 0 12px 20px rgba(0,0,0,.3); text-shadow:0 2px 0 rgba(0,0,0,.3); transition:transform .08s, box-shadow .08s; margin-top:6px; }
+  .startBtn:hover { transform:scale(1.05) rotate(-1deg); }
+  .startBtn:active { transform:translateY(5px); box-shadow:0 2px 0 #14532d; }
+  .stats { font-size:18px; font-weight:900; line-height:1.6; margin:10px 0 4px; }
+  .hidden { display:none !important; }
+  /* Touchkontroller */
+  #touchControls { position:fixed; inset:0; z-index:7; pointer-events:none; display:none; }
+  body.touch #touchControls.playingUI { display:block; }
+  #joyBase { position:absolute; left:22px; bottom:26px; width:124px; height:124px; border-radius:50%; background:rgba(255,255,255,.18); border:3px solid rgba(255,255,255,.7); pointer-events:auto; touch-action:none; }
+  #joyNub { position:absolute; left:50%; top:50%; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%; background:rgba(255,255,255,.85); border:3px solid #166534; display:flex; align-items:center; justify-content:center; font-size:26px; box-shadow:0 4px 10px rgba(0,0,0,.35); }
+  #dashBtn { position:absolute; right:26px; bottom:44px; width:84px; height:84px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#7dd3fc,#0284c7); border:4px solid #fff; color:#fff; font-size:34px; font-family:inherit; pointer-events:auto; touch-action:none; box-shadow:0 6px 0 rgba(0,0,0,.35); }
+  #dashBtn:active { transform:scale(.92); }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="pill gold" id="roundPill">⭐ Runda 1</div>
+  <div id="bombWrap"><div id="bombBar"></div><div id="bombText">💣 BOMBEN</div></div>
+  <div class="pill" id="monkeysPill">🐵 6 kvar</div>
+  <div class="pill gold" id="scorePill">🍌 0</div>
+  <div class="pill ready" id="dashPill">⚡ DASH</div>
+</div>
+
+<div id="banner"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
+
+<div id="touchControls">
+  <div id="joyBase"><div id="joyNub">🐵</div></div>
+  <button id="dashBtn" aria-label="Dash">⚡</button>
+</div>
+
+<div class="overlay" id="startScreen">
+  <div class="panel">
+    <span class="bigEmoji">🐵🍌💣</span>
+    <h1>Banana Bomb Tag</h1>
+    <p class="desc">Du är en apa i djungeln! En apa har <b>bananbomben</b> – spring ikapp en annan apa och ge över bomben innan den exploderar! 💥 Den som håller bomben när tiden tar slut åker ut. <b>Var sista apan kvar!</b></p>
+    <div class="howBox" id="controlsText">⌨️ WASD eller piltangenterna för att springa<br>⚡ Mellanslag = superrask dash!</div>
+    <button class="startBtn" id="startBtn">▶ Starta spelet!</button>
+    <p class="idea">Idé: Elcher</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endScreen">
+  <div class="panel">
+    <span class="bigEmoji" id="endEmoji">🏆</span>
+    <h1 id="endTitle">Du vann!</h1>
+    <p class="desc" id="endText"></p>
+    <div class="stats" id="endStats"></div>
+    <button class="startBtn" id="restartBtn">↻ Spela igen!</button>
+    <p class="idea">Banana Bomb Tag 🐵🍌</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+const isTouch = ('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+if (isTouch) document.body.classList.add('touch');
+document.getElementById('controlsText').innerHTML = isTouch
+  ? '🕹️ Använd joysticken nere till vänster för att springa<br>⚡ Tryck på den blå knappen = superrask dash!'
+  : '⌨️ WASD eller piltangenterna för att springa<br>⚡ Mellanslag = superrask dash!';
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  // Dekorationer (grästuvor & blommor), bestäms om på nytt
+  decorations = [];
+  for (let i = 0; i < 46; i++) {
+    decorations.push({ fx: Math.random(), fy: Math.random(), type: Math.random() < 0.3 ? 'flower' : 'tuft', s: 0.6 + Math.random() * 0.8, hue: Math.random() });
+  }
+  if (monkeys.length) monkeys.forEach(clampToArena);
+}
+window.addEventListener('resize', resize);
+
+function unit() { return Math.max(0.62, Math.min(1.15, Math.min(W, H) / 680)); }
+function bounds() { return { x: 18, y: Math.max(84, H * 0.13), w: W - 36, h: H - Math.max(84, H * 0.13) - 18 }; }
+function getTrees() {
+  const b = bounds(), u = unit();
+  return [
+    { x: b.x + b.w * 0.20, y: b.y + b.h * 0.28, r: 40 * u },
+    { x: b.x + b.w * 0.80, y: b.y + b.h * 0.32, r: 40 * u },
+    { x: b.x + b.w * 0.50, y: b.y + b.h * 0.72, r: 40 * u },
+    { x: b.x + b.w * 0.30, y: b.y + b.h * 0.80, r: 34 * u }
+  ];
+}
+
+// ---------- Ljud ----------
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function tone(freq, dur, type, vol, delay, slideTo) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime + (delay || 0);
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+  g.gain.setValueAtTime(vol || 0.25, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function boomSound() {
+  if (!audioCtx) return;
+  tone(160, 0.5, 'sawtooth', 0.4, 0, 40);
+  const len = Math.floor(audioCtx.sampleRate * 0.35);
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const g = audioCtx.createGain(); g.gain.value = 0.5;
+  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+  src.connect(f).connect(g).connect(audioCtx.destination); src.start();
+}
+function jingle(win) {
+  if (!audioCtx) return;
+  const notes = win ? [523, 659, 784, 1047, 784, 1047, 1319] : [392, 349, 311, 262];
+  notes.forEach((n, i) => tone(n, 0.22, 'triangle', 0.3, i * 0.13));
+}
+
+// ---------- Spelets tillstånd ----------
+let gameState = 'menu'; // menu | intro | playing | roundEnd | ended
+let phaseTimer = 0, round = 0, score = 0, shake = 0, globalTime = 0;
+let bombTime = 0, bombDuration = 12, tagCooldown = 0, lastTickSec = -1;
+let monkeys = [], particles = [], popups = [], pickups = [], flyingApes = [];
+let decorations = [], spawnBananaTimer = 5, playerWon = false, lastHolderIndex = -1;
+
+const NAMES = ['Bobo', 'Koko', 'Lila', 'Milo', 'Zara'];
+const BANDANAS = ['#ef4444', '#3b82f6', '#ec4899', '#f97316', '#8b5cf6'];
+
+function makeMonkeys() {
+  const b = bounds(), u = unit();
+  const spots = [
+    { fx: 0.5, fy: 0.55 }, { fx: 0.18, fy: 0.18 }, { fx: 0.82, fy: 0.18 },
+    { fx: 0.18, fy: 0.85 }, { fx: 0.82, fy: 0.85 }, { fx: 0.5, fy: 0.15 }
+  ];
+  monkeys = spots.map((s, i) => ({
+    x: b.x + b.w * s.fx, y: b.y + b.h * s.fy,
+    vx: 0, vy: 0, dir: 1, phase: Math.random() * 6.28, walkPhase: Math.random() * 6.28,
+    isPlayer: i === 0, name: i === 0 ? 'DU' : NAMES[i - 1],
+    bandana: i === 0 ? '#facc15' : BANDANAS[i - 1],
+    alive: true, hasBomb: false, personality: 0.94 + Math.random() * 0.12,
+    wanderAngle: Math.random() * Math.PI * 2, wanderTimer: Math.random() * 2,
+    dashCd: 1 + Math.random() * 2, dashTime: 0, boostTime: 0, scared: false
+  }));
+}
+
+function player() { return monkeys[0]; }
+function holder() { return monkeys.find(m => m.alive && m.hasBomb) || null; }
+function aliveCount() { return monkeys.filter(m => m.alive).length; }
+
+function resetGame() {
+  makeMonkeys();
+  particles = []; popups = []; pickups = []; flyingApes = [];
+  score = 0; round = 0; shake = 0; lastHolderIndex = -1; playerWon = false;
+  spawnBananaTimer = 4;
+}
+
+// ---------- Input ----------
+const keys = {};
+let joyActive = false, joyX = 0, joyY = 0, joyId = null;
+let dashQueued = false;
+
+window.addEventListener('keydown', (e) => {
+  initAudio();
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.code === 'Space') dashQueued = true;
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+const joyBase = document.getElementById('joyBase');
+const joyNub = document.getElementById('joyNub');
+function joySetFromEvent(e) {
+  const r = joyBase.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let dx = e.clientX - cx, dy = e.clientY - cy;
+  const max = r.width / 2 - 8;
+  const len = Math.hypot(dx, dy);
+  if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+  joyNub.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  joyX = dx / max; joyY = dy / max;
+  if (Math.hypot(joyX, joyY) < 0.14) { joyX = 0; joyY = 0; }
+}
+joyBase.addEventListener('pointerdown', (e) => {
+  initAudio(); joyActive = true; joyId = e.pointerId;
+  joyBase.setPointerCapture(e.pointerId); joySetFromEvent(e); e.preventDefault();
+});
+joyBase.addEventListener('pointermove', (e) => { if (joyActive && e.pointerId === joyId) joySetFromEvent(e); });
+function joyEnd(e) {
+  if (e.pointerId !== joyId) return;
+  joyActive = false; joyId = null; joyX = 0; joyY = 0;
+  joyNub.style.transform = 'translate(0px,0px)';
+}
+joyBase.addEventListener('pointerup', joyEnd);
+joyBase.addEventListener('pointercancel', joyEnd);
+
+document.getElementById('dashBtn').addEventListener('pointerdown', (e) => { initAudio(); dashQueued = true; e.preventDefault(); });
+
+function inputVector() {
+  let x = 0, y = 0;
+  if (keys['KeyA'] || keys['ArrowLeft']) x -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) x += 1;
+  if (keys['KeyW'] || keys['ArrowUp']) y -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) y += 1;
+  if (joyActive && (joyX !== 0 || joyY !== 0)) { x = joyX; y = joyY; }
+  const len = Math.hypot(x, y);
+  if (len > 1) { x /= len; y /= len; }
+  return { x, y };
+}
+
+// ---------- Banner & HUD ----------
+const bannerEl = document.getElementById('banner');
+function showBanner(title, sub) {
+  document.getElementById('bannerTitle').textContent = title;
+  document.getElementById('bannerSub').textContent = sub || '';
+  bannerEl.classList.add('show');
+  clearTimeout(showBanner._t);
+  showBanner._t = setTimeout(() => bannerEl.classList.remove('show'), 1350);
+}
+
+const hudEl = document.getElementById('hud');
+const roundPill = document.getElementById('roundPill');
+const monkeysPill = document.getElementById('monkeysPill');
+const scorePill = document.getElementById('scorePill');
+const dashPill = document.getElementById('dashPill');
+const bombBar = document.getElementById('bombBar');
+const bombText = document.getElementById('bombText');
+
+function updateHUD() {
+  roundPill.textContent = '⭐ Runda ' + Math.max(1, round);
+  monkeysPill.textContent = '🐵 ' + aliveCount() + ' kvar';
+  scorePill.textContent = '🍌 ' + score;
+  const p = player();
+  if (p && p.dashCd <= 0) { dashPill.classList.add('ready'); dashPill.textContent = '⚡ DASH!'; }
+  else { dashPill.classList.remove('ready'); dashPill.textContent = '⚡ ...'; }
+  const frac = gameState === 'playing' || gameState === 'intro' ? Math.max(0, bombTime / bombDuration) : 1;
+  bombBar.style.width = (frac * 100) + '%';
+  const h = holder();
+  bombText.textContent = h ? (h.isPlayer ? '💣 DU HAR BOMBEN!' : '💣 ' + h.name + ' HAR BOMBEN!') : '💣 BOMBEN';
+  bombBar.style.filter = (gameState === 'playing' && bombTime < 3) ? 'brightness(1.4)' : 'none';
+}
+
+// ---------- Partiklar & popuppar ----------
+function burst(x, y, n, colors, power, grav, emoji) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = (0.3 + Math.random() * 0.7) * power;
+    particles.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - power * 0.25,
+      life: 0, maxLife: 0.5 + Math.random() * 0.7, size: 3 + Math.random() * 6,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      grav: grav || 0, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 10,
+      emoji: emoji && Math.random() < 0.3 ? emoji : null, shape: Math.random() < 0.4 ? 'rect' : 'circle'
+    });
+  }
+}
+function popup(x, y, text, color) {
+  popups.push({ x, y, text, color: color || '#fde047', life: 0 });
+}
+
+// ---------- Flödeslogik ----------
+function startRound() {
+  round++;
+  const alive = monkeys.filter(m => m.alive);
+  let pick = alive[Math.floor(Math.random() * alive.length)];
+  if (alive.length > 1 && monkeys.indexOf(pick) === lastHolderIndex) {
+    pick = alive[(alive.indexOf(pick) + 1) % alive.length];
+  }
+  monkeys.forEach(m => m.hasBomb = false);
+  pick.hasBomb = true;
+  lastHolderIndex = monkeys.indexOf(pick);
+  bombDuration = Math.max(6, 12.5 - (round - 1) * 0.9);
+  bombTime = bombDuration;
+  tagCooldown = 0.8;
+  lastTickSec = -1;
+  gameState = 'intro';
+  phaseTimer = 1.4;
+  showBanner('⭐ Runda ' + round + '!', pick.isPlayer ? '💣 DU har bomben – spring och ge den vidare!' : '💣 ' + pick.name + ' har bomben!');
+  tone(660, 0.15, 'triangle', 0.3);
+  tone(880, 0.2, 'triangle', 0.3, 0.12);
+}
+
+function explodeHolder() {
+  const h = holder();
+  if (!h) return;
+  const u = unit();
+  h.alive = false; h.hasBomb = false;
+  flyingApes.push({
+    x: h.x, y: h.y - 20 * u,
+    vx: (Math.random() - 0.5) * 260 * u, vy: -420 * u,
+    rot: 0, vr: (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 3),
+    bandana: h.bandana, dir: h.dir, phase: h.phase, isPlayer: h.isPlayer, name: h.name
+  });
+  burst(h.x, h.y - 20 * u, 46, ['#f97316', '#ef4444', '#facc15', '#ffffff', '#a3e635'], 340 * u, 320 * u, '🍌');
+  burst(h.x, h.y - 20 * u, 16, ['#fde68a', '#ffffff'], 140 * u, 0, '⭐');
+  shake = 16;
+  boomSound();
+  popup(h.x, h.y - 70 * u, '💥 BUUUUM!', '#fb923c');
+
+  const p = player();
+  if (p.alive) {
+    score += 150;
+    popup(p.x, p.y - 60 * u, '+150 ÖVERLEVDE!', '#4ade80');
+    p.phase = Math.random() * 6; // litet glatt hopp
+  }
+  gameState = 'roundEnd';
+  phaseTimer = 2.1;
+  if (h.isPlayer) showBanner('💥 BUUUUM!', 'Du höll bomben när den small... 🙈');
+  else showBanner('💥 BUUUUM!', h.name + ' åkte ut! Bara ' + aliveCount() + ' apor kvar!');
+  updateHUD();
+}
+
+function endGame(won) {
+  gameState = 'ended';
+  playerWon = won;
+  document.getElementById('touchControls').classList.remove('playingUI');
+  const endEmoji = document.getElementById('endEmoji');
+  const endTitle = document.getElementById('endTitle');
+  const endText = document.getElementById('endText');
+  if (won) {
+    score += 1000;
+    endEmoji.textContent = '🏆🐵🍌';
+    endTitle.textContent = 'DU VANN!';
+    endText.innerHTML = 'Helt otroligt! Du är <b>sista apan kvar</b> i djungeln! 🎉';
+    const p = player();
+    burst(p.x, p.y - 30, 60, ['#facc15', '#4ade80', '#f472b6', '#38bdf8'], 300, 200, '🍌');
+  } else {
+    endEmoji.textContent = '🙈🍌';
+    endTitle.textContent = 'Du åkte ut!';
+    endText.innerHTML = 'Aj då, bomben small medan du hade den! Men vilket äventyr! 💥';
+  }
+  document.getElementById('endStats').innerHTML =
+    '🍌 Poäng: <b>' + score + '</b><br>⭐ Runda: <b>' + round + '</b> &nbsp; 🐵 Apor kvar: <b>' + aliveCount() + '</b>';
+  document.getElementById('endScreen').classList.remove('hidden');
+  jingle(won);
+}
+
+function startGame() {
+  initAudio();
+  resetGame();
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('endScreen').classList.add('hidden');
+  hudEl.classList.remove('hidden');
+  document.getElementById('touchControls').classList.add('playingUI');
+  startRound();
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', startGame);
+
+// ---------- Rörelse ----------
+function clampToArena(m) {
+  const b = bounds(), u = unit(), r = 24 * u;
+  m.x = Math.max(b.x + r, Math.min(b.x + b.w - r, m.x));
+  m.y = Math.max(b.y + r + 10 * u, Math.min(b.y + b.h - r, m.y));
+}
+function avoidTrees(m, desired) {
+  const trees = getTrees(), u = unit();
+  trees.forEach(t => {
+    const dx = m.x - t.x, dy = m.y - t.y, d = Math.hypot(dx, dy);
+    const min = t.r + 34 * u;
+    if (d < min && d > 0.01) {
+      const push = (min - d) / min * 2.2;
+      desired.x += (dx / d) * push; desired.y += (dy / d) * push;
+    }
+  });
+  return desired;
+}
+function collideTrees(m) {
+  const trees = getTrees(), u = unit();
+  trees.forEach(t => {
+    const dx = m.x - t.x, dy = m.y - t.y, d = Math.hypot(dx, dy);
+    const min = t.r + 20 * u;
+    if (d < min && d > 0.01) { m.x = t.x + dx / d * min; m.y = t.y + dy / d * min; }
+  });
+}
+
+function steerMonkey(m, dt) {
+  const u = unit();
+  const baseSpeed = 185 * u * (window.innerWidth < 560 ? 1.12 : 1);
+  let desired = { x: 0, y: 0 };
+  let speedMult = 1;
+
+  m.dashCd -= dt; m.dashTime -= dt; m.boostTime -= dt;
+  m.wanderTimer -= dt;
+  if (m.wanderTimer <= 0) { m.wanderTimer = 0.8 + Math.random() * 1.6; m.wanderAngle += (Math.random() - 0.5) * 2.2; }
+
+  const h = holder();
+  const freeRoam = gameState !== 'playing';
+
+  if (!m.isPlayer) {
+    if (!freeRoam && m.hasBomb) {
+      // Jaga närmaste apa
+      let best = null, bd = 1e9;
+      monkeys.forEach(o => {
+        if (o === m || !o.alive) return;
+        const d = Math.hypot(o.x - m.x, o.y - m.y);
+        const w = o.isPlayer ? d * 0.82 : d; // AI jagar gärna spelaren lite oftare
+        if (w < bd) { bd = w; best = o; }
+      });
+      if (best) {
+        const tx = best.x + best.vx * 0.25, ty = best.y + best.vy * 0.25;
+        const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1;
+        desired.x = dx / d; desired.y = dy / d;
+        speedMult = 1.17;
+        if (d < 150 * u && m.dashCd <= 0 && Math.random() < 0.02) { m.dashTime = 0.28; m.dashCd = 2.6 + Math.random() * 2; }
+      }
+    } else if (!freeRoam && h && h !== m) {
+      // Fly från bombhållaren
+      speedMult = m.personality;
+      const dx = m.x - h.x, dy = m.y - h.y, d = Math.hypot(dx, dy) || 1;
+      m.scared = d < 170 * u;
+      const fleeW = Math.max(0.35, 1.6 - d / (320 * u));
+      desired.x += (dx / d) * fleeW + Math.cos(m.wanderAngle) * 0.35;
+      desired.y += (dy / d) * fleeW + Math.sin(m.wanderAngle) * 0.35;
+      if (d < 130 * u && m.dashCd <= 0 && Math.random() < 0.025) { m.dashTime = 0.28; m.dashCd = 3 + Math.random() * 2; }
+    } else {
+      // Ströva omkring
+      m.scared = false;
+      desired.x = Math.cos(m.wanderAngle) * 0.7;
+      desired.y = Math.sin(m.wanderAngle) * 0.7;
+      speedMult = 0.55;
+    }
+    if (m.hasBomb) speedMult = 1.17 * m.personality;
+  } else {
+    m.scared = false;
+    const iv = inputVector();
+    desired.x = iv.x; desired.y = iv.y;
+    speedMult = 1.07;
+    if (dashQueued && m.dashCd <= 0 && gameState === 'playing') {
+      m.dashTime = 0.3; m.dashCd = 2.4;
+      tone(300, 0.18, 'sine', 0.25, 0, 900);
+      burst(m.x, m.y, 8, ['#7dd3fc', '#ffffff'], 90 * u, 0, null);
+    }
+  }
+  dashQueued = false;
+
+  if (m.dashTime > 0) speedMult *= 1.55;
+  if (m.boostTime > 0) speedMult *= 1.22;
+
+  desired = avoidTrees(m, desired);
+
+  // Håll dig borta från kanterna
+  const b = bounds(), margin = 60 * u;
+  if (m.x < b.x + margin) desired.x += (b.x + margin - m.x) / margin * 1.6;
+  if (m.x > b.x + b.w - margin) desired.x -= (m.x - (b.x + b.w - margin)) / margin * 1.6;
+  if (m.y < b.y + margin) desired.y += (b.y + margin - m.y) / margin * 1.6;
+  if (m.y > b.y + b.h - margin) desired.y -= (m.y - (b.y + b.h - margin)) / margin * 1.6;
+
+  const len = Math.hypot(desired.x, desired.y);
+  let tvx = 0, tvy = 0;
+  if (len > 0.01) {
+    const s = Math.min(1, len);
+    tvx = desired.x / len * s * baseSpeed * speedMult;
+    tvy = desired.y / len * s * baseSpeed * speedMult;
+  }
+  const accel = m.isPlayer ? 14 : 8;
+  m.vx += (tvx - m.vx) * Math.min(1, accel * dt);
+  m.vy += (tvy - m.vy) * Math.min(1, accel * dt);
+  m.x += m.vx * dt; m.y += m.vy * dt;
+  const sp = Math.hypot(m.vx, m.vy);
+  m.walkPhase += sp * dt * 0.055;
+  if (Math.abs(m.vx) > 12) m.dir = m.vx > 0 ? 1 : -1;
+
+  if (m.dashTime > 0 && Math.random() < 0.6) {
+    particles.push({ x: m.x, y: m.y, vx: -m.vx * 0.1, vy: -m.vy * 0.1, life: 0, maxLife: 0.3, size: 7 * u, color: '#ffffff', grav: 0, rot: 0, vr: 0, emoji: null, shape: 'circle' });
+  }
+  clampToArena(m);
+  collideTrees(m);
+}
+
+function separation() {
+  const u = unit(), minD = 42 * u;
+  for (let i = 0; i < monkeys.length; i++) {
+    for (let j = i + 1; j < monkeys.length; j++) {
+      const a = monkeys[i], b = monkeys[j];
+      if (!a.alive || !b.alive) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d < minD && d > 0.01) {
+        const push = (minD - d) * 0.5;
+        const nx = dx / d, ny = dy / d;
+        a.x -= nx * push; a.y -= ny * push;
+        b.x += nx * push; b.y += ny * push;
+      }
+    }
+  }
+}
+
+function checkTag() {
+  const u = unit();
+  tagCooldown -= 1 / 60;
+  if (gameState !== 'playing' || tagCooldown > 0) return;
+  const h = holder();
+  if (!h) return;
+  for (const o of monkeys) {
+    if (o === h || !o.alive) continue;
+    const d = Math.hypot(o.x - h.x, o.y - h.y);
+    if (d < 42 * u) {
+      h.hasBomb = false; o.hasBomb = true;
+      lastHolderIndex = monkeys.indexOf(o);
+      tagCooldown = 0.55;
+      burst((h.x + o.x) / 2, (h.y + o.y) / 2 - 20 * u, 16, ['#facc15', '#ffffff', '#fb923c'], 150 * u, 120 * u, '⭐');
+      tone(400, 0.18, 'square', 0.18, 0, 1100);
+      if (h.isPlayer) {
+        score += 120;
+        popup(o.x, o.y - 62 * u, '+120 BOMBEN VIDARE!', '#fde047');
+      } else if (o.isPlayer) {
+        popup(o.x, o.y - 62 * u, '😱 DU HAR BOMBEN!', '#f87171');
+        tone(800, 0.15, 'square', 0.2, 0, 300);
+      } else {
+        popup(o.x, o.y - 62 * u, '💣 ' + o.name + '!', '#ffffff');
+      }
+      updateHUD();
+      break;
+    }
+  }
+}
+
+// ---------- Bananplockisar ----------
+function spawnBanana() {
+  const b = bounds(), u = unit(), trees = getTrees();
+  for (let tries = 0; tries < 20; tries++) {
+    const x = b.x + 40 * u + Math.random() * (b.w - 80 * u);
+    const y = b.y + 50 * u + Math.random() * (b.h - 90 * u);
+    if (trees.some(t => Math.hypot(x - t.x, y - t.y) < t.r + 34 * u)) continue;
+    pickups.push({ x, y, life: 9, phase: Math.random() * 6 });
+    return;
+  }
+}
+function updatePickups(dt) {
+  const u = unit(), p = player();
+  spawnBananaTimer -= dt;
+  if (spawnBananaTimer <= 0 && gameState === 'playing') { spawnBanana(); spawnBananaTimer = 6 + Math.random() * 3; }
+  pickups = pickups.filter(pk => {
+    pk.life -= dt;
+    if (pk.life <= 0) return false;
+    if (p.alive && Math.hypot(pk.x - p.x, pk.y - p.y) < 40 * u) {
+      score += 50; p.boostTime = 3.5;
+      popup(pk.x, pk.y - 30 * u, '+50 🍌 SNABB!', '#4ade80');
+      burst(pk.x, pk.y, 12, ['#fde047', '#4ade80', '#ffffff'], 120 * u, 60 * u, '🍌');
+      tone(700, 0.1, 'triangle', 0.25); tone(1050, 0.14, 'triangle', 0.25, 0.08);
+      return false;
+    }
+    return true;
+  });
+}
+
+// ---------- Rita ----------
+function drawBackground() {
+  const b = bounds(), u = unit();
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#166534'); grad.addColorStop(0.5, '#15803d'); grad.addColorStop(1, '#14532d');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+  // Spelplan – en solig glänta
+  const pg = ctx.createRadialGradient(b.x + b.w / 2, b.y + b.h / 2, 30, b.x + b.w / 2, b.y + b.h / 2, Math.max(b.w, b.h) * 0.75);
+  pg.addColorStop(0, '#65a30d'); pg.addColorStop(0.7, '#4d7c0f'); pg.addColorStop(1, '#3f6212');
+  ctx.fillStyle = pg;
+  roundRect(b.x, b.y, b.w, b.h, 26 * u); ctx.fill();
+  ctx.lineWidth = 5 * u; ctx.strokeStyle = '#92400e'; ctx.stroke();
+  ctx.lineWidth = 2 * u; ctx.strokeStyle = 'rgba(253,224,71,.65)';
+  roundRect(b.x + 8 * u, b.y + 8 * u, b.w - 16 * u, b.h - 16 * u, 20 * u); ctx.stroke();
+
+  // Dekorationer
+  decorations.forEach(d => {
+    const x = b.x + d.fx * b.w, y = b.y + d.fy * b.h;
+    if (d.type === 'tuft') {
+      ctx.strokeStyle = 'rgba(20,83,45,.55)'; ctx.lineWidth = 2.5 * u;
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath(); ctx.moveTo(x + i * 4 * u, y);
+        ctx.quadraticCurveTo(x + i * 6 * u, y - 8 * u * d.s, x + i * 9 * u, y - 13 * u * d.s); ctx.stroke();
+      }
+    } else {
+      const cols = ['#f472b6', '#facc15', '#ffffff', '#fb923c'];
+      ctx.fillStyle = cols[Math.floor(d.hue * 4)];
+      for (let i = 0; i < 5; i++) {
+        const a = i / 5 * Math.PI * 2;
+        ctx.beginPath(); ctx.arc(x + Math.cos(a) * 4 * u * d.s, y + Math.sin(a) * 4 * u * d.s, 3.4 * u * d.s, 0, 6.29); ctx.fill();
+      }
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath(); ctx.arc(x, y, 2.6 * u * d.s, 0, 6.29); ctx.fill();
+    }
+  });
+}
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawTrees() {
+  const u = unit();
+  getTrees().forEach((t, idx) => {
+    // Skugga
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.ellipse(t.x + 10 * u, t.y + t.r * 0.7, t.r * 0.95, t.r * 0.4, 0, 0, 6.29); ctx.fill();
+    // Stam
+    ctx.fillStyle = '#92400e';
+    roundRect(t.x - 7 * u, t.y - 4 * u, 14 * u, t.r * 0.75, 6 * u); ctx.fill();
+    ctx.fillStyle = '#b45309';
+    roundRect(t.x - 3 * u, t.y - 2 * u, 5 * u, t.r * 0.7, 3 * u); ctx.fill();
+    // Lövverk
+    const sway = Math.sin(globalTime * 1.3 + idx * 2) * 2 * u;
+    [[0, 0, 1], [-0.55, 0.25, 0.72], [0.55, 0.25, 0.72], [0, -0.5, 0.78]].forEach(c => {
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath(); ctx.arc(t.x + c[0] * t.r + sway, t.y + c[1] * t.r, t.r * 0.62 * c[2], 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath(); ctx.arc(t.x + c[0] * t.r - t.r * 0.15 + sway, t.y + c[1] * t.r - t.r * 0.15, t.r * 0.4 * c[2], 0, 6.29); ctx.fill();
+    });
+    // Bananer i trädet
+    ctx.font = (22 * u) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🍌', t.x - t.r * 0.3 + sway, t.y - t.r * 0.25);
+    ctx.fillText('🍌', t.x + t.r * 0.35 + sway, t.y + t.r * 0.1);
+  });
+}
+
+function drawMonkeyBody(m, t, flying) {
+  const u = unit();
+  const bob = Math.sin(m.walkPhase) * 2.4 * u;
+  const swing = Math.sin(m.walkPhase) * 0.5;
+  ctx.save();
+  ctx.translate(m.x, m.y);
+  if (flying) { ctx.rotate(m.rot || 0); }
+  ctx.scale(m.dir || 1, 1);
+  ctx.translate(0, bob * 0.4);
+
+  // Skugga
+  if (!flying) {
+    ctx.fillStyle = 'rgba(0,0,0,.28)';
+    ctx.beginPath(); ctx.ellipse(0, 26 * u, 24 * u, 8 * u, 0, 0, 6.29); ctx.fill();
+  }
+  // Svans
+  ctx.strokeStyle = '#7c4a21'; ctx.lineWidth = 5 * u; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-14 * u, 12 * u);
+  ctx.quadraticCurveTo(-34 * u - Math.sin(t * 4 + m.phase) * 4 * u, 4 * u, -28 * u, -16 * u + Math.cos(t * 5 + m.phase) * 5 * u);
+  ctx.stroke();
+  // Fötter
+  ctx.fillStyle = '#7c4a21';
+  const footSwing = Math.sin(m.walkPhase) * 6 * u;
+  ctx.beginPath(); ctx.ellipse(-11 * u + footSwing, 24 * u, 9 * u, 5 * u, 0, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(11 * u - footSwing, 24 * u, 9 * u, 5 * u, 0, 0, 6.29); ctx.fill();
+  // Armar
+  ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 8 * u;
+  ctx.beginPath(); ctx.moveTo(-16 * u, 2 * u); ctx.lineTo(-24 * u + swing * 8 * u, 16 * u); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(16 * u, 2 * u); ctx.lineTo(24 * u - swing * 8 * u, 16 * u); ctx.stroke();
+  // Kropp
+  ctx.fillStyle = '#8b5a2b';
+  ctx.beginPath(); ctx.ellipse(0, 8 * u, 20 * u, 19 * u, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#f2d5a7';
+  ctx.beginPath(); ctx.ellipse(0, 12 * u, 12 * u, 12 * u, 0, 0, 6.29); ctx.fill();
+  // Öron
+  ctx.fillStyle = '#8b5a2b';
+  ctx.beginPath(); ctx.arc(-21 * u, -20 * u, 8 * u, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(21 * u, -20 * u, 8 * u, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#f2a7b8';
+  ctx.beginPath(); ctx.arc(-21 * u, -20 * u, 4.5 * u, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(21 * u, -20 * u, 4.5 * u, 0, 6.29); ctx.fill();
+  // Huvud
+  ctx.fillStyle = '#9c6a35';
+  ctx.beginPath(); ctx.arc(0, -18 * u, 20 * u, 0, 6.29); ctx.fill();
+  // Ansikte
+  ctx.fillStyle = '#f7e3bd';
+  ctx.beginPath(); ctx.ellipse(0, -14 * u, 14.5 * u, 13.5 * u, 0, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -6 * u, 9 * u, 7 * u, 0, 0, 6.29); ctx.fill();
+  // Bandana
+  ctx.fillStyle = m.bandana || '#ef4444';
+  ctx.beginPath(); ctx.arc(0, -19 * u, 20 * u, Math.PI * 1.08, Math.PI * 1.92); ctx.lineTo(14 * u, -24 * u); ctx.lineTo(-14 * u, -24 * u); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -20 * u, 20.5 * u, Math.PI * 1.25, Math.PI * 1.75); ctx.lineWidth = 4 * u; ctx.strokeStyle = m.bandana; ctx.stroke();
+  // Ögon
+  const ey = -18 * u, ex = 6.5 * u;
+  if (m.scared && !flying) {
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(-ex, ey, 4.6 * u, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, ey, 4.6 * u, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.beginPath(); ctx.arc(-ex, ey - 1.5 * u, 2 * u, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, ey - 1.5 * u, 2 * u, 0, 6.29); ctx.fill();
+  } else if (m.hasBomb && !flying) {
+    // Bestämd blick
+    ctx.strokeStyle = '#5b3a16'; ctx.lineWidth = 2.6 * u; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-ex - 4 * u, ey - 6 * u); ctx.lineTo(-ex + 4 * u, ey - 3 * u); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ex + 4 * u, ey - 6 * u); ctx.lineTo(ex - 4 * u, ey - 3 * u); ctx.stroke();
+    ctx.fillStyle = '#111';
+    ctx.beginPath(); ctx.arc(-ex, ey, 2.6 * u, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, ey, 2.6 * u, 0, 6.29); ctx.fill();
+  } else {
+    ctx.fillStyle = '#111';
+    ctx.beginPath(); ctx.arc(-ex, ey, 2.7 * u, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, ey, 2.7 * u, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(-ex + 1 * u, ey - 1 * u, 1 * u, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex + 1 * u, ey - 1 * u, 1 * u, 0, 6.29); ctx.fill();
+  }
+  // Nosa + mun
+  ctx.fillStyle = '#b07a45';
+  ctx.beginPath(); ctx.ellipse(0, -10 * u, 4.5 * u, 3 * u, 0, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = '#7c4a21'; ctx.lineWidth = 2 * u;
+  ctx.beginPath();
+  if (m.scared && !flying) { ctx.arc(0, -2 * u, 3.4 * u, 0, 6.29); }
+  else { ctx.arc(0, -6 * u, 5 * u, 0.25, Math.PI - 0.25); }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawMonkey(m, t) {
+  if (!m.alive) return;
+  const u = unit();
+  drawMonkeyBody(m, t, false);
+
+  // Namn + spelmarkering
+  ctx.font = '900 ' + (13 * u) + 'px "Comic Sans MS",sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4 * u; ctx.strokeStyle = 'rgba(0,0,0,.45)';
+  const label = m.isPlayer ? 'DU ⭐' : m.name;
+  ctx.strokeText(label, m.x, m.y - 42 * u);
+  ctx.fillStyle = m.isPlayer ? '#fde047' : '#ffffff';
+  ctx.fillText(label, m.x, m.y - 42 * u);
+
+  if (m.isPlayer) {
+    const bounce = Math.sin(t * 6) * 3 * u;
+    ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 2 * u;
+    ctx.beginPath();
+    ctx.moveTo(m.x - 9 * u, m.y - 58 * u + bounce);
+    ctx.lineTo(m.x + 9 * u, m.y - 58 * u + bounce);
+    ctx.lineTo(m.x, m.y - 48 * u + bounce);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+
+  // Bomb + nedräkningsring
+  if (m.hasBomb && (gameState === 'playing' || gameState === 'intro')) {
+    const bx = m.x + 24 * u, by = m.y - 52 * u + Math.sin(t * 7) * 3 * u;
+    const frac = Math.max(0, bombTime / bombDuration);
+    ctx.lineWidth = 5 * u;
+    ctx.strokeStyle = 'rgba(255,255,255,.35)';
+    ctx.beginPath(); ctx.arc(bx, by, 21 * u, 0, 6.29); ctx.stroke();
+    ctx.strokeStyle = frac < 0.25 ? '#ef4444' : '#f97316';
+    ctx.beginPath(); ctx.arc(bx, by, 21 * u, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
+    ctx.font = (26 * u) + 'px serif';
+    ctx.fillText('💣', bx, by);
+    if (Math.random() < 0.35 && gameState === 'playing') {
+      particles.push({ x: bx + 8 * u, y: by - 12 * u, vx: (Math.random() - 0.5) * 40 * u, vy: -50 * u, life: 0, maxLife: 0.35, size: 3.5 * u, color: '#facc15', grav: 0, rot: 0, vr: 0, emoji: null, shape: 'circle' });
+    }
+    // Stor pil över bombhållaren
+    const pa = Math.sin(t * 5) * 4 * u;
+    ctx.font = (20 * u) + 'px serif';
+    ctx.fillText('⬇️', m.x, m.y - 66 * u + pa);
+  }
+}
+
+function drawPickups(t) {
+  const u = unit();
+  pickups.forEach(pk => {
+    const blink = pk.life < 2 ? (Math.sin(t * 14) > 0 ? 1 : 0.25) : 1;
+    ctx.save();
+    ctx.globalAlpha = blink;
+    ctx.translate(pk.x, pk.y + Math.sin(t * 3 + pk.phase) * 4 * u);
+    ctx.rotate(Math.sin(t * 2 + pk.phase) * 0.25);
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.beginPath(); ctx.arc(0, 0, 20 * u, 0, 6.29); ctx.fill();
+    ctx.font = (30 * u) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🍌', 0, 0);
+    ctx.restore();
+  });
+}
+
+function drawParticles(dt) {
+  particles = particles.filter(p => {
+    p.life += dt;
+    if (p.life >= p.maxLife) return false;
+    p.vy += (p.grav || 0) * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.rot += p.vr * dt;
+    const a = 1 - p.life / p.maxLife;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    if (p.emoji) {
+      ctx.font = (p.size * 2.4) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(p.emoji, 0, 0);
+    } else if (p.shape === 'rect') {
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(0, 0, p.size * a + 0.5, 0, 6.29); ctx.fill();
+    }
+    ctx.restore();
+    return true;
+  });
+}
+function drawPopups(dt) {
+  const u = unit();
+  popups = popups.filter(p => {
+    p.life += dt; p.y -= 42 * u * dt;
+    if (p.life > 1.25) return false;
+    const a = p.life < 0.15 ? p.life / 0.15 : (p.life > 0.9 ? (1.25 - p.life) / 0.35 : 1);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    ctx.font = '900 ' + (19 * u) + 'px "Comic Sans MS",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 5 * u; ctx.strokeStyle = 'rgba(0,0,0,.55)';
+    ctx.strokeText(p.text, p.x, p.y);
+    ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y);
+    ctx.restore();
+    return true;
+  });
+}
+
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (shake > 0.3) {
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  }
+  drawBackground();
+  drawPickups(globalTime);
+  drawTrees();
+  const sorted = [...monkeys].sort((a, b2) => a.y - b2.y);
+  sorted.forEach(m => drawMonkey(m, globalTime));
+  flyingApes.forEach(f => drawMonkeyBody(f, globalTime, true));
+  drawParticles(0); // rita ev. kvarvarande med dt=0 hanteras i update – här ignoreras
+  // Partiklar & popupTexter ritas i update-steget via canvaskö nedan
+  drawParticlesQueued();
+  drawPopupsQueued();
+}
+
+// Enkel kö: partiklar/popupar uppdateras i update() men ritas här med aktuell dt sparad
+let queuedParticles = [], queuedPopups = [];
+function drawParticlesQueued() {
+  const list = queuedParticles; queuedParticles = [];
+  list.forEach(p => {
+    ctx.save();
+    ctx.globalAlpha = p.alpha;
+    ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    if (p.emoji) {
+      ctx.font = (p.size * 2.4) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(p.emoji, 0, 0);
+    } else if (p.shape === 'rect') {
+      ctx.fillStyle = p.color; ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(0, 0, p.size * p.alpha + 0.5, 0, 6.29); ctx.fill();
+    }
+    ctx.restore();
+  });
+}
+function drawPopupsQueued() {
+  const list = queuedPopups; queuedPopups = [];
+  list.forEach(p => {
+    ctx.save();
+    ctx.globalAlpha = p.alpha;
+    ctx.font = '900 ' + (19 * unit()) + 'px "Comic Sans MS",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 5 * unit(); ctx.strokeStyle = 'rgba(0,0,0,.55)';
+    ctx.strokeText(p.text, p.x, p.y);
+    ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y);
+    ctx.restore();
+  });
+}
+
+function stepParticles(dt) {
+  const u = unit();
+  particles = particles.filter(p => {
+    p.life += dt;
+    if (p.life >= p.maxLife) return false;
+    p.vy += (p.grav || 0) * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.rot += p.vr * dt;
+    queuedParticles.push({ x: p.x, y: p.y, rot: p.rot, size: p.size, color: p.color, emoji: p.emoji, shape: p.shape, alpha: 1 - p.life / p.maxLife });
+    return true;
+  });
+  popups = popups.filter(p => {
+    p.life += dt; p.y -= 42 * u * dt;
+    if (p.life > 1.25) return false;
+    const a = p.life < 0.15 ? p.life / 0.15 : (p.life > 0.9 ? (1.25 - p.life) / 0.35 : 1);
+    queuedPopups.push({ x: p.x, y: p.y, text: p.text, color: p.color, alpha: Math.max(0, Math.min(1, a)) });
+    return true;
+  });
+}
+
+// ---------- Uppdatering ----------
+function update(dt) {
+  globalTime += dt;
+  shake = Math.max(0, shake - dt * 42);
+
+  if (gameState === 'menu') {
+    monkeys.forEach(m => { m.walkPhase += dt * 3; });
+    stepParticles(dt);
+    return;
+  }
+
+  // Flygande utslagna apor
+  flyingApes = flyingApes.filter(f => {
+    f.vy += 520 * unit() * dt;
+    f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
+    return f.y < H + 140 && f.y > -220;
+  });
+
+  if (gameState === 'intro' || gameState === 'roundEnd' || gameState === 'playing') {
+    monkeys.filter(m => m.alive).forEach(m => steerMonkey(m, dt));
+    separation();
+    monkeys.filter(m => m.alive).forEach(m => { clampToArena(m); collideTrees(m); });
+  }
+
+  if (gameState === 'intro') {
+    phaseTimer -= dt;
+    if (phaseTimer <= 0) {
+      gameState = 'playing';
+      const h = holder();
+      showBanner('💣 BOMBN ÄR LÖS!', h && h.isPlayer ? 'Ge bomben till en annan apa – SNABBT!' : 'Undvik bombhållaren!');
+      tone(1000, 0.1, 'square', 0.15);
+    }
+  } else if (gameState === 'playing') {
+    bombTime -= dt;
+    const sec = Math.ceil(bombTime);
+    if (bombTime <= 3.05 && sec !== lastTickSec && sec >= 1) { lastTickSec = sec; tone(950, 0.08, 'square', 0.16); }
+    checkTag();
+    if (bombTime <= 0) explodeHolder();
+  } else if (gameState === 'roundEnd') {
+    phaseTimer -= dt;
+    if (phaseTimer <= 0) {
+      if (aliveCount() <= 1) endGame(player().alive);
+      else if (!player().alive) endGame(false);
+      else startRound();
+    }
+  }
+
+  if (gameState === 'playing' || gameState === 'intro') updatePickups(dt);
+
+  if (gameState === 'ended' && playerWon) {
+    const p = player();
+    if (Math.random() < 0.25) {
+      burst(p.x + (Math.random() - 0.5) * 220, p.y - 60 - Math.random() * 60, 3, ['#facc15', '#4ade80', '#f472b6', '#38bdf8'], 120, 220, '🍌');
+    }
+  }
+
+  stepParticles(dt);
+  updateHUD();
+}
+
+// ---------- Huvudloop ----------
+let lastTs = 0;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  if (!lastTs) lastTs = ts;
+  let dt = (ts - lastTs) / 1000;
+  lastTs = ts;
+  if (document.hidden) return;
+  dt = Math.min(dt, 0.05);
+  if (dt < 0) dt = 0;
+  update(dt);
+  draw();
+}
+
+resize();
+resetGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

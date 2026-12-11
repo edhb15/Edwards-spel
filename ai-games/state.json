@@ -3,8 +3,9 @@
   "t54jz8": "built",
   "wejrn0": "built",
   "md9gz0": "built",
+  "jtzi1l": "built",
   "n4z84h": "built",
-  "jtzi1l": "built"
+  "363x5c": "built"
  },
  "tries": {},
  "usedTokens": [
@@ -12,21 +13,25 @@
   "PiZ3PCXXEseD1ck6NSPhR5lNEsdlSOe_",
   "RP-dMwl2vJi0xMe78fIN2_OPkf0AvaAI",
   "ViQ2J0khTvw-Gg8_dU878mi1d0EQYef1",
-  "I7RQIUzVXFa3-oriZgJ4qxous_MxLTVs"
+  "I7RQIUzVXFa3-oriZgJ4qxous_MxLTVs",
+  "i_etPdwzKJHDBI_982Ji_u9nP2_GikY_",
+  "6SM2DFkIPuCUBuZ9LbBPSLS1eeacGOnE"
  ],
  "rebuilds": [],
  "daily": {
   "date": "2026-12-11",
-  "count": 3,
+  "count": 5,
   "names": {
    "valter": 1,
    "henry": 1,
-   "august": 1
+   "august": 1,
+   "elcher": 1
   },
   "games": [
    "md9gz0",
    "n4z84h",
-   "jtzi1l"
+   "jtzi1l",
+   "363x5c"
   ]
  }
 }

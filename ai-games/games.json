@@ -1,6 +1,23 @@
 {
  "games": [
   {
+   "id": "363x5c",
+   "by": "Elcher",
+   "requested": "2026-12-11T09:28:41.831746+00:00",
+   "idea": {
+    "title": "Banana bomb tag",
+    "text": "spelet går ut på att vara en apa. Man springer runt i en liten bana en utav aporna blir bombaren som ska ge över bomben genom att ta en annan apa. När tiden på bomben tar slut så åker den apan som har bomben ut och så går man till nästa runda. Man vinner genom att vara den sista apan kvar"
+   },
+   "title": "Banana bomb tag",
+   "emoji": "🐵",
+   "color": "#22c55e",
+   "tag": "2D • Apa • Bombtagg",
+   "desc": "Spring runt i djungeln som en busig apa! Skicka bananbomben vidare innan den exploderar – den sista apan kvar vinner.",
+   "how": "WASD/pilar eller joystick för att springa, mellanslag för dash. Ta bomben vidare till en annan apa!",
+   "status": "review",
+   "built": "2026-12-11T12:34:21.275Z"
+  },
+  {
    "id": "jtzi1l",
    "by": "August",
    "requested": "2026-12-11T06:53:54.688661+00:00",
@@ -14,8 +31,9 @@
    "tag": "2D • Rymdskjutare",
    "desc": "Flyg ett laserskepp genom rymden, spräng asteroider och samla power-ups. Var tredje nivå väntar en stor rymdboss!",
    "how": "WASD/pilar för att flyga och Mellanslag för att skjuta – på mobilen används joystick och SKJUT-knappen.",
-   "status": "review",
-   "built": "2026-12-11T08:41:53.344Z"
+   "status": "rejected",
+   "built": "2026-12-11T08:41:53.344Z",
+   "decided": "2026-12-11T12:30:59.589Z"
   },
   {
    "id": "n4z84h",
@@ -27,12 +45,12 @@
    },
    "title": "Snöbolls-fajt",
    "emoji": "⛄",
-   "color": "#4fc3f7",
-   "tag": "2D • Snöfajt",
-   "desc": "Spring runt på ett isblock i havet, gör snöbollar och knuffa ut de tre motståndarna i vattnet. Den som står kvar sist på isen vinner!",
-   "how": "WASD/pilar eller joystick för att röra dig, Mellanslag eller KASTA-knappen för att kasta snöbollar.",
+   "color": "#38bdf8",
+   "tag": "2D • Snökrig på is",
+   "desc": "Spring runt på ett isblock i havet, gör snöbollar vid snöhögarna och knuffa av dina tre motståndare. Den som står kvar sist vinner!",
+   "how": "WASD/pilar eller joystick för att röra dig, mellanslag/mus eller KASTA-knappen för att kasta snöbollar.",
    "status": "review",
-   "built": "2026-12-11T08:40:07.216Z"
+   "built": "2026-12-11T12:33:32.475Z"
   },
   {
    "id": "md9gz0",
@@ -92,7 +110,7 @@
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
   "date": "2026-12-11",
-  "built": 3,
+  "built": 5,
   "limit": 10
  }
 }
