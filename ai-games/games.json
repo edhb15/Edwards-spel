@@ -11,11 +11,11 @@
    "title": "Land or die",
    "emoji": "🚀",
    "color": "#ff8a3d",
-   "tag": "3D • Rymdlandning",
-   "desc": "Styr din raket över månen, spara bränsle och landa mjukt på plattorna innan asteroiderna och farten blir för farlig!",
-   "how": "Tilt med ← → eller A/D och tänd motorn med ↑, W eller mellanslag. På mobilen använder du knapparna på skärmen.",
+   "tag": "3D • Landningsspel",
+   "desc": "Styr raketen genom rymden, spara bränsle och landa mjukt på månen medan asteroider susar förbi. Samla poäng och uppgradera raketen!",
+   "how": "Tangentbord: ⬆/W gasa, ⬅➡ luta, ⬇ bromsa • På mobil: använd knapparna.",
    "status": "review",
-   "built": "2026-12-11T13:13:30.839Z"
+   "built": "2026-12-11T13:27:06.052Z"
   },
   {
    "id": "w32ebk",
@@ -49,8 +49,9 @@
    "tag": "3D • Överlevnad",
    "desc": "Du är en hungrig katt i parken! Ät fisk, mjölk och korv, bonka bort rivalerna och överlev så länge du kan.",
    "how": "WASD/pilar springer, musen vänder kameran och Mellanslag slår med tassen.",
-   "status": "review",
-   "built": "2026-12-11T13:10:15.036Z"
+   "status": "rejected",
+   "built": "2026-12-11T13:10:15.036Z",
+   "decided": "2026-12-11T13:24:03.928Z"
   },
   {
    "id": "363x5c",
@@ -165,7 +166,7 @@
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
   "date": "2026-12-11",
-  "built": 9,
+  "built": 10,
   "limit": 10
  }
 }
