@@ -1,12 +1,14 @@
 // Admin page for Spelfabriken: review the games the AI has built and choose which ones come out in the world.
 // Open it with  .../edwards-spel/?admin&code=YOUR-CODE  (the code is the GitHub secret ADMIN_CODE).
 //
+// New ideas can wait for the admin's OK before the AI builds them (the switch at the top; on by default).
 // A decision is saved as a row "u:av:<id>:<action>:<time>:<token>" in the scores table. The token is made from the code,
 // so the robot (tools/ai-games/worker.mjs) can check that it came from someone who knows it. The code itself is never saved.
 (function () {
   'use strict';
   const ITERATIONS = 150000; // same as the robot
-  const ACT = { approve: 1, reject: 2, remove: 3, rebuild: 4 };
+  const ACT = { approve: 1, reject: 2, remove: 3, rebuild: 4, drop: 5, build: 6, auto: 7, review: 8 };
+  const CONFIG = 'config'; // the "id" of decisions about the robot itself (build new ideas directly or not)
   const PENDING = 'eoj-admin-pending';
   const $app = document.getElementById('app');
   let code = '';
@@ -116,17 +118,30 @@
 
   // ---------------------------------------------------------------- decisions
   const pendingAll = () => store.get(PENDING, {});
+  const reviewMode = () => list.reviewIdeas !== false; // new ideas wait for an OK here before the AI builds them
   function pendingFor(g) {
     const p = pendingAll()[g.id];
     if (!p || Date.now() - p.t > 45 * 60e3) return null;
-    const settled = { approve: 'approved', reject: 'rejected', remove: 'removed' }[p.action];
-    if (settled && g.status === settled) return null;
-    if (p.action === 'rebuild' && g.built && Date.parse(g.built) > p.t) return null;
+    const cur = g.id === CONFIG ? null : list.games.find((x) => x.id === g.id);
+    const status = cur ? cur.status : null;
+    const settled = { approve: 'approved', reject: 'rejected', remove: 'removed', drop: 'dropped' }[p.action];
+    if (settled && status === settled) return null;
+    if (p.action === 'build' && status) return null;
+    if (p.action === 'rebuild' && cur && cur.built && Date.parse(cur.built) > p.t) return null;
+    if (p.action === 'review' && reviewMode()) return null;
+    if (p.action === 'auto' && !reviewMode()) return null;
     return p;
   }
   async function decide(g, action, el) {
-    const words = { approve: 'Godkänna "' + g.title + '" och lägga ut det i världen?', reject: 'Neka "' + g.title + '"? Spelfilen tas bort.', remove: 'Ta bort "' + g.title + '" från världen? Spelfilen tas bort.', rebuild: 'Låta AI:n bygga "' + g.title + '" en gång till? Det räknas som ett av dagens spel.' };
-    if (action !== 'approve' && !confirm(words[action])) return;
+    const name = g.title || 'Utan namn';
+    const words = {
+      reject: 'Neka "' + name + '"? Spelfilen tas bort.',
+      remove: 'Ta bort "' + name + '" från världen? Spelfilen tas bort.',
+      rebuild: 'Låta AI:n bygga "' + name + '" en gång till? Det räknas som ett av dagens spel.',
+      drop: 'Ta bort idén "' + name + '"? Den byggs aldrig, och texten sparas inte.',
+      auto: 'Låta roboten bygga alla nya idéer direkt, utan att du kollar dem först? Idéer som väntar nu börjar också byggas.',
+    };
+    if (words[action] && !confirm(words[action])) return;
     el.disabled = true;
     const a = ACT[action];
     const ts = Date.now().toString(36);
@@ -140,7 +155,14 @@
 
   // ---------------------------------------------------------------- UI
   function pendingText(p) {
-    return { approve: '⏳ Godkänt! Roboten lägger ut spelet i världen inom ca 5–10 minuter.', reject: '⏳ Nekat. Roboten tar bort spelet inom ca 5–10 minuter.', remove: '⏳ Roboten tar bort spelet från världen inom ca 5–10 minuter.', rebuild: '⏳ Spelet byggs om. Det dyker upp här igen när AI:n är klar.' }[p.action];
+    return {
+      approve: '⏳ Godkänt! Roboten lägger ut spelet i världen inom ca 5–10 minuter.',
+      reject: '⏳ Nekat. Roboten tar bort spelet inom ca 5–10 minuter.',
+      remove: '⏳ Roboten tar bort spelet från världen inom ca 5–10 minuter.',
+      rebuild: '⏳ Spelet byggs om. Det dyker upp här igen när AI:n är klar.',
+      drop: '⏳ Idén tas bort. Roboten stryker den nästa gång den kör (ca 5–10 minuter).',
+      build: '⏳ OK! Roboten börjar bygga spelet nästa gång den kör (ca 5–10 minuter).',
+    }[p.action];
   }
   function card(g) {
     const p = pendingFor(g);
@@ -167,14 +189,14 @@
     if (!p) {
       if (g.status === 'review') buttons.push(btn('✅ Godkänn – lägg ut i världen', (e) => decide(g, 'approve', e.currentTarget), 'ok'), btn('❌ Neka', (e) => decide(g, 'reject', e.currentTarget), 'no'));
       if (g.status === 'approved') buttons.push(btn('🗑️ Ta bort från världen', (e) => decide(g, 'remove', e.currentTarget), 'no'));
-      if (g.status !== 'approved' && g.status !== 'queued') buttons.push(btn('🔁 Bygg om', (e) => decide(g, 'rebuild', e.currentTarget), 'ghost'));
+      if (!['approved', 'queued', 'dropped'].includes(g.status)) buttons.push(btn('🔁 Bygg om', (e) => decide(g, 'rebuild', e.currentTarget), 'ghost'));
     }
     const idea = g.idea || {};
     return h('div', { class: 'card' + (p ? ' done' : '') },
       h('div', { class: 'head' }, tile(g), h('div', null,
         h('h3', null, g.title || idea.title || 'Utan namn'),
         h('small', { class: 'muted' }, 'Idé: ' + (g.by || '?') + ' · beställt ' + ago(g.requested) + (g.built ? ' · byggt ' + ago(g.built) : '') + (g.approved ? ' · godkänt ' + ago(g.approved) : '') + (g.tag ? ' · ' + g.tag : '')))),
-      h('div', { class: 'idea' }, h('b', null, 'Idén' + (idea.title ? ': ' + idea.title : '')), idea.text || '(ingen text)'),
+      g.status === 'dropped' ? h('p', { class: 'ai muted small' }, '🗑️ Idén togs bort innan den byggdes.') : h('div', { class: 'idea' }, h('b', null, 'Idén' + (idea.title ? ': ' + idea.title : '')), idea.text || '(ingen text)'),
       g.desc ? h('p', { class: 'ai' }, '🤖 ' + g.desc) : null,
       g.how ? h('p', { class: 'ai muted small' }, '🎮 ' + g.how) : null,
       g.note ? h('p', { class: 'ai muted small' }, '📝 ' + g.note) : null,
@@ -182,13 +204,32 @@
       p ? h('div', { class: 'pending' }, pendingText(p)) : null,
       preview);
   }
+  // an idea that is not built yet: waiting for an OK, in the queue or being built right now
+  const isWaiting = (q) => reviewMode() && !list.games.some((g) => g.id === q.id) && !building[q.id];
   function queueCard(q) {
     const b = building[q.id];
-    return h('div', { class: 'card' },
-      h('div', { class: 'head' }, tile({ emoji: b ? '🛠️' : '⏳' }), h('div', null,
+    const waiting = isWaiting(q);
+    const p = pendingFor(q);
+    const buttons = [];
+    if (!p && q.complete) {
+      if (waiting) buttons.push(btn('✅ Bygg spelet', (e) => decide(q, 'build', e.currentTarget), 'ok'));
+      buttons.push(btn('🗑️ Ta bort idén', (e) => decide(q, 'drop', e.currentTarget), 'no'));
+    }
+    const state = !q.complete ? 'alla delar har inte kommit fram' : b ? 'AI:n bygger det (startade ' + ago(b) + ')' : waiting ? 'väntar på ditt OK' : 'i kö';
+    return h('div', { class: 'card' + (p ? ' done' : '') },
+      h('div', { class: 'head' }, tile({ emoji: b ? '🛠️' : waiting ? '💡' : '⏳' }), h('div', null,
         h('h3', null, q.title || 'Utan namn'),
-        h('small', { class: 'muted' }, 'Idé: ' + (q.by || '?') + ' · beställt ' + ago(q.at) + ' · ' + (!q.complete ? 'alla delar har inte kommit fram' : b ? 'AI:n bygger det (startade ' + ago(b) + ')' : 'i kö')))),
-      h('div', { class: 'idea' }, h('b', null, 'Idén'), q.text || ''));
+        h('small', { class: 'muted' }, 'Idé: ' + (q.by || '?') + ' · beställt ' + ago(q.at) + ' · ' + state))),
+      h('div', { class: 'idea' }, h('b', null, 'Idén'), q.text || ''),
+      buttons.length ? h('div', { class: 'row' }, buttons) : null,
+      p ? h('div', { class: 'pending' }, pendingText(p)) : null);
+  }
+  function modeSwitch() {
+    const p = pendingFor({ id: CONFIG });
+    if (p) return h('span', null, '💡 Nya idéer: ⏳ ändras när roboten kör nästa gång…');
+    return reviewMode()
+      ? h('span', null, '💡 Nya idéer: ', h('b', null, 'du kollar dem först'), ' ', btn('Bygg direkt i stället', (e) => decide({ id: CONFIG, title: '' }, 'auto', e.currentTarget), 'chip'))
+      : h('span', null, '💡 Nya idéer: ', h('b', null, 'byggs direkt'), ' ', btn('Kolla dem först i stället', (e) => decide({ id: CONFIG, title: '' }, 'review', e.currentTarget), 'chip'));
   }
   function section(title, items, make, emptyText) {
     return [h('h2', null, title + ' (' + items.length + ')'), items.length ? h('div', { class: 'cards' }, items.map(make)) : h('p', { class: 'empty' }, emptyText)];
@@ -204,13 +245,15 @@
       h('div', { class: 'panel adm-stats' },
         h('span', null, '✅ Inloggad'),
         h('span', null, '🛠️ Byggda idag: ', h('b', null, String(today || 0)), s.limit ? ' / ' + s.limit : ''),
+        modeSwitch(),
         h('a', { href: 'https://github.com/' + repo + '/actions/workflows/ai-games.yml', target: '_blank', rel: 'noopener' }, '⚡ Kör roboten direkt (GitHub)'),
         btn('🔄 Uppdatera', async () => { await load(); render(); }, 'chip')),
       warn || '',
+      ...(reviewMode() ? section('💡 Nya idéer – väntar på ditt OK', queue.filter(isWaiting), queueCard, 'Inga nya idéer just nu.') : []),
       ...section('🔍 Att granska', list.games.filter((g) => g.status === 'review'), card, 'Inga spel väntar på granskning just nu.'),
-      ...section('🛠️ På väg', queue, queueCard, 'Inga beställningar i kön.'),
+      ...section('🛠️ På väg', queue.filter((q) => !isWaiting(q)), queueCard, 'Inga beställningar i kön.'),
       ...section('🌍 Publicerade i världen', list.games.filter((g) => g.status === 'approved'), card, 'Inga publicerade spel än.'),
-      ...section('🗂️ Nekade, borttagna och misslyckade', list.games.filter((g) => ['rejected', 'removed', 'failed'].includes(g.status)), card, 'Inga.'));
+      ...section('🗂️ Nekade, borttagna och misslyckade', list.games.filter((g) => ['rejected', 'removed', 'failed', 'dropped'].includes(g.status)), card, 'Inga.'));
   }
 
   function loginForm(msg) {
