@@ -1,6 +1,23 @@
 {
  "games": [
   {
+   "id": "md9gz0",
+   "by": "Valter",
+   "requested": "2026-12-10T19:55:06.368022+00:00",
+   "idea": {
+    "title": "obby lands",
+    "text": "man spelar i 3d och man ska springa en obby. man kan skapa en egen karaktär och samla spelpengar. det ska finnas en vanlig och en speciell obby"
+   },
+   "title": "obby lands",
+   "emoji": "🏃",
+   "color": "#ff9f1c",
+   "tag": "3D • Obbyplattform",
+   "desc": "Spring, hoppa och studsa genom två färgglada 3D-obbys! Skapa din egen karaktär, samla spelpengar och nå det gyllene målet.",
+   "how": "WASD eller pilar för att springa, Mellanslag för att hoppa. På mobil: joystick och den stora hopknappen.",
+   "status": "review",
+   "built": "2026-12-11T06:22:59.868Z"
+  },
+  {
    "id": "wejrn0",
    "by": "Edward",
    "requested": "2026-12-10T18:04:02.892121+00:00",
@@ -14,8 +31,9 @@
    "tag": "2D • Rymdskjutare",
    "desc": "Flyg laserskeppet Nova genom rymden, spräng asteroider, samla dubbelskott och sköldar – och besegra bossen var tredje nivå!",
    "how": "Flytta med WASD/piltangenter, mus eller fingret – skeppet skjuter automatiskt!",
-   "status": "review",
-   "built": "2026-12-10T18:09:36.768Z"
+   "status": "rejected",
+   "built": "2026-12-10T18:09:36.768Z",
+   "decided": "2026-12-11T06:19:52.357Z"
   },
   {
    "id": "t54jz8",
@@ -31,14 +49,15 @@
    "tag": "2D • Bullet Hell",
    "desc": "Ett extremt 8-bitars kulregn! Dyk mellan laserklot, samla kraftpaket och besegra jättebossar i flera nivåer.",
    "how": "Styr med WASD/pilar/mus eller dra med fingret. Skottet är automatiskt – X eller bombknappen ger en megabomb!",
-   "status": "review",
-   "built": "2026-12-10T18:07:41.725Z"
+   "status": "rejected",
+   "built": "2026-12-10T18:07:41.725Z",
+   "decided": "2026-12-11T06:19:52.334Z"
   }
  ],
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
-  "date": "2026-12-10",
-  "built": 2,
+  "date": "2026-12-11",
+  "built": 1,
   "limit": 10
  }
 }
