@@ -1,6 +1,40 @@
 {
  "games": [
   {
+   "id": "jtzi1l",
+   "by": "August",
+   "requested": "2026-12-11T06:53:54.688661+00:00",
+   "idea": {
+    "title": "",
+    "text": "Ett rymdspel där man flyger ett laserskepp och skjuter sönder asteroider. Ibland kommer power-ups som ger dubbelskott eller sköld. En boss var tredje nivå."
+   },
+   "title": "Stjärnlaser: Asteroidjakt",
+   "emoji": "🚀",
+   "color": "#2563eb",
+   "tag": "2D • Rymdskjutare",
+   "desc": "Flyg ett laserskepp genom rymden, spräng asteroider och samla power-ups. Var tredje nivå väntar en stor rymdboss!",
+   "how": "WASD/pilar för att flyga och Mellanslag för att skjuta – på mobilen används joystick och SKJUT-knappen.",
+   "status": "review",
+   "built": "2026-12-11T08:41:53.344Z"
+  },
+  {
+   "id": "n4z84h",
+   "by": "Henry",
+   "requested": "2026-12-11T06:52:35.493117+00:00",
+   "idea": {
+    "title": "Snöbolls-fajt",
+    "text": "Man springer runt på ett isblock i havet det är snö på och man ska göra snöbollar det är tre  cpu:er som man ska kasta på så att dem trillar ner i sisten kvar på isblocket vinner"
+   },
+   "title": "Snöbolls-fajt",
+   "emoji": "⛄",
+   "color": "#4fc3f7",
+   "tag": "2D • Snöfajt",
+   "desc": "Spring runt på ett isblock i havet, gör snöbollar och knuffa ut de tre motståndarna i vattnet. Den som står kvar sist på isen vinner!",
+   "how": "WASD/pilar eller joystick för att röra dig, Mellanslag eller KASTA-knappen för att kasta snöbollar.",
+   "status": "review",
+   "built": "2026-12-11T08:40:07.216Z"
+  },
+  {
    "id": "md9gz0",
    "by": "Valter",
    "requested": "2026-12-10T19:55:06.368022+00:00",
@@ -14,8 +48,9 @@
    "tag": "3D • Obbyplattform",
    "desc": "Spring, hoppa och studsa genom två färgglada 3D-obbys! Skapa din egen karaktär, samla spelpengar och nå det gyllene målet.",
    "how": "WASD eller pilar för att springa, Mellanslag för att hoppa. På mobil: joystick och den stora hopknappen.",
-   "status": "review",
-   "built": "2026-12-11T06:22:59.868Z"
+   "status": "approved",
+   "built": "2026-12-11T06:22:59.868Z",
+   "approved": "2026-12-11T08:38:38.981Z"
   },
   {
    "id": "wejrn0",
@@ -57,7 +92,7 @@
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
   "date": "2026-12-11",
-  "built": 1,
+  "built": 3,
   "limit": 10
  }
 }
