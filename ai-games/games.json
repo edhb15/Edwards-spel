@@ -1,6 +1,40 @@
 {
  "games": [
   {
+   "id": "w32ebk",
+   "by": "Kattunge",
+   "requested": "2026-12-11T10:14:00.169197+00:00",
+   "idea": {
+    "title": "",
+    "text": "Ett fotbollsspel där man ska skjuta straffar mot en målvakt som blir bättre och bättre. Man har fem skott per omgång."
+   },
+   "title": "Straffkungen",
+   "emoji": "⚽",
+   "color": "#22c55e",
+   "tag": "2D • Straffsparkar",
+   "desc": "Skjut fem straffar per omgång och överlista målvakten som blir snabbare, starkare och lär sig dina hörn. Träffa krysset för bonuspoäng!",
+   "how": "Sikta med musen, fingret eller pilarna. Håll SKJUT eller mellanslag för kraft och släpp för att skjuta!",
+   "status": "review",
+   "built": "2026-12-11T12:44:17.542Z"
+  },
+  {
+   "id": "rcyhfn",
+   "by": "Kattunge",
+   "requested": "2026-12-11T09:53:04.095239+00:00",
+   "idea": {
+    "title": "Katt life",
+    "text": "du är en katt i 3d och du ska slåss för mat och försöka överleva"
+   },
+   "title": "Katt life",
+   "emoji": "🐱",
+   "color": "#ff9f43",
+   "tag": "3D • Äventyr",
+   "desc": "Var en modig katt i 3D! Samla 30 matbitar, överlev och bonka rivalerna så du blir Mästarkatt.",
+   "how": "WASD/pilar rör katten, mellanslag hoppar på rivaler. På mobilen: styrspak + knappen.",
+   "status": "review",
+   "built": "2026-12-11T12:41:23.531Z"
+  },
+  {
    "id": "363x5c",
    "by": "Elcher",
    "requested": "2026-12-11T09:28:41.831746+00:00",
@@ -14,8 +48,9 @@
    "tag": "2D • Apa • Bombtagg",
    "desc": "Spring runt i djungeln som en busig apa! Skicka bananbomben vidare innan den exploderar – den sista apan kvar vinner.",
    "how": "WASD/pilar eller joystick för att springa, mellanslag för dash. Ta bomben vidare till en annan apa!",
-   "status": "review",
-   "built": "2026-12-11T12:34:21.275Z"
+   "status": "approved",
+   "built": "2026-12-11T12:34:21.275Z",
+   "approved": "2026-12-11T12:39:34.125Z"
   },
   {
    "id": "jtzi1l",
@@ -49,8 +84,9 @@
    "tag": "2D • Snökrig på is",
    "desc": "Spring runt på ett isblock i havet, gör snöbollar vid snöhögarna och knuffa av dina tre motståndare. Den som står kvar sist vinner!",
    "how": "WASD/pilar eller joystick för att röra dig, mellanslag/mus eller KASTA-knappen för att kasta snöbollar.",
-   "status": "review",
-   "built": "2026-12-11T12:33:32.475Z"
+   "status": "rejected",
+   "built": "2026-12-11T12:33:32.475Z",
+   "decided": "2026-12-11T12:39:34.157Z"
   },
   {
    "id": "md9gz0",
@@ -110,7 +146,7 @@
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
   "date": "2026-12-11",
-  "built": 5,
+  "built": 7,
   "limit": 10
  }
 }

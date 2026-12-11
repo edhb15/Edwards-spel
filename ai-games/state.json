@@ -5,7 +5,9 @@
   "md9gz0": "built",
   "jtzi1l": "built",
   "n4z84h": "built",
-  "363x5c": "built"
+  "363x5c": "built",
+  "rcyhfn": "built",
+  "w32ebk": "built"
  },
  "tries": {},
  "usedTokens": [
@@ -15,23 +17,28 @@
   "ViQ2J0khTvw-Gg8_dU878mi1d0EQYef1",
   "I7RQIUzVXFa3-oriZgJ4qxous_MxLTVs",
   "i_etPdwzKJHDBI_982Ji_u9nP2_GikY_",
-  "6SM2DFkIPuCUBuZ9LbBPSLS1eeacGOnE"
+  "6SM2DFkIPuCUBuZ9LbBPSLS1eeacGOnE",
+  "RUlsSzJIm4CXSiPlDW1KuPBC5KjbvFX0",
+  "UdaXXT1jdX42oiAB0sHd6EDrffrUnXHh"
  ],
  "rebuilds": [],
  "daily": {
   "date": "2026-12-11",
-  "count": 5,
+  "count": 7,
   "names": {
    "valter": 1,
    "henry": 1,
    "august": 1,
-   "elcher": 1
+   "elcher": 1,
+   "kattunge": 2
   },
   "games": [
    "md9gz0",
    "n4z84h",
    "jtzi1l",
-   "363x5c"
+   "363x5c",
+   "rcyhfn",
+   "w32ebk"
   ]
  }
 }
