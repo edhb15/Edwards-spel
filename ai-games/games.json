@@ -14,8 +14,9 @@
    "tag": "3D • Landningsspel",
    "desc": "Styr raketen genom rymden, spara bränsle och landa mjukt på månen medan asteroider susar förbi. Samla poäng och uppgradera raketen!",
    "how": "Tangentbord: ⬆/W gasa, ⬅➡ luta, ⬇ bromsa • På mobil: använd knapparna.",
-   "status": "review",
-   "built": "2026-12-11T13:27:06.052Z"
+   "status": "approved",
+   "built": "2026-12-11T13:27:06.052Z",
+   "approved": "2026-12-11T13:41:45.082Z"
   },
   {
    "id": "w32ebk",
