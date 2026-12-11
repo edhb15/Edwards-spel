@@ -1,6 +1,23 @@
 {
  "games": [
   {
+   "id": "129ai9",
+   "by": "August",
+   "requested": "2026-12-11T12:33:31.273713+00:00",
+   "idea": {
+    "title": "Land or die",
+    "text": "Man ska landa en rymdraket på månen och man har bränsle som kan ta slut, man kan krascha och det finns asteroider som slår ner var tredje minut, man vinner spelet genom att samla så mycket poäng som möjligt man samlar poäng genom bra landningar, man kan också köpa bättre raketer med poäng och mer bränsle och gör så bra grafik som möjligt i 3D"
+   },
+   "title": "Land or die",
+   "emoji": "🚀",
+   "color": "#ff8a3d",
+   "tag": "3D • Rymdlandning",
+   "desc": "Styr din raket över månen, spara bränsle och landa mjukt på plattorna innan asteroiderna och farten blir för farlig!",
+   "how": "Tilt med ← → eller A/D och tänd motorn med ↑, W eller mellanslag. På mobilen använder du knapparna på skärmen.",
+   "status": "review",
+   "built": "2026-12-11T13:13:30.839Z"
+  },
+  {
    "id": "w32ebk",
    "by": "Kattunge",
    "requested": "2026-12-11T10:14:00.169197+00:00",
@@ -14,8 +31,9 @@
    "tag": "2D • Straffsparkar",
    "desc": "Skjut fem straffar per omgång och överlista målvakten som blir snabbare, starkare och lär sig dina hörn. Träffa krysset för bonuspoäng!",
    "how": "Sikta med musen, fingret eller pilarna. Håll SKJUT eller mellanslag för kraft och släpp för att skjuta!",
-   "status": "review",
-   "built": "2026-12-11T12:44:17.542Z"
+   "status": "approved",
+   "built": "2026-12-11T12:44:17.542Z",
+   "approved": "2026-12-11T13:07:28.378Z"
   },
   {
    "id": "rcyhfn",
@@ -27,12 +45,12 @@
    },
    "title": "Katt life",
    "emoji": "🐱",
-   "color": "#ff9f43",
-   "tag": "3D • Äventyr",
-   "desc": "Var en modig katt i 3D! Samla 30 matbitar, överlev och bonka rivalerna så du blir Mästarkatt.",
-   "how": "WASD/pilar rör katten, mellanslag hoppar på rivaler. På mobilen: styrspak + knappen.",
+   "color": "#ff8c42",
+   "tag": "3D • Överlevnad",
+   "desc": "Du är en hungrig katt i parken! Ät fisk, mjölk och korv, bonka bort rivalerna och överlev så länge du kan.",
+   "how": "WASD/pilar springer, musen vänder kameran och Mellanslag slår med tassen.",
    "status": "review",
-   "built": "2026-12-11T12:41:23.531Z"
+   "built": "2026-12-11T13:10:15.036Z"
   },
   {
    "id": "363x5c",
@@ -48,9 +66,10 @@
    "tag": "2D • Apa • Bombtagg",
    "desc": "Spring runt i djungeln som en busig apa! Skicka bananbomben vidare innan den exploderar – den sista apan kvar vinner.",
    "how": "WASD/pilar eller joystick för att springa, mellanslag för dash. Ta bomben vidare till en annan apa!",
-   "status": "approved",
+   "status": "removed",
    "built": "2026-12-11T12:34:21.275Z",
-   "approved": "2026-12-11T12:39:34.125Z"
+   "approved": "2026-12-11T12:39:34.125Z",
+   "decided": "2026-12-11T13:07:28.360Z"
   },
   {
    "id": "jtzi1l",
@@ -146,7 +165,7 @@
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
   "date": "2026-12-11",
-  "built": 7,
+  "built": 9,
   "limit": 10
  }
 }
