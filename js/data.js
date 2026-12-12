@@ -49,6 +49,10 @@
     { id: 'skramma', name: 'Skrämma läraren', d: 'skola', x: 1850, y: 1762, w: 240, h: 190, kind: 'bigschool', roof: '#9b6bff', board: 'skramma-lararen',
       url: 'games/skramma-lararen/index.html', img: 'games/skramma-lararen/preview.jpg', video: 'games/skramma-lararen/preview.mp4',
       tag: '3D • Skolkaos', added: '2026-12-03', desc: 'Smyg runt i en hel skola på fyra våningar, hoppa ut ur skåp och skräm lärarna tills du är 5 stjärnor efterlyst – men bli inte fångad, då försvinner pengarna. Uppdrag, kombos, guldkritor och nya kläder att låsa upp. Fungerar på mobil och dator.' },
+    // Lives in this repo (games/palmera-bay).
+    { id: 'palmera', name: 'Palmera Bay', d: 'action', x: 1640, y: 690, w: 180, h: 200, kind: 'deco', roof: '#ff4fa3',
+      url: 'games/palmera-bay/index.html', img: 'games/palmera-bay/preview.jpg',
+      tag: '3D • Öppen värld', added: '2026-12-12', desc: 'Gå runt i en solig kuststad full av människor i tredjepersonsvy: palmer, neonskyltar, strand, pir och trafik som stannar vid rödljus. Prata med folk, vinka, dansa, sätt dig på en bänk eller kör en parkerad bil – dag som natt. Funkar på iPhone och dator.' },
     { id: 'rooms', name: 'Impossible Rooms 3D', d: 'hjarna', x: 380, y: 1480, w: 190, h: 160, kind: 'cube', roof: '#a970ff', board: 'impossible-rooms:full', low: true,
       url: OLD + 'games/impossible-rooms-3d/index.html', img: PREV + 'Impossible-rooms-3d.jpg', video: PREV + 'Impossible-rooms-3d.mp4',
       tag: '3D • Pussel', desc: 'Försök att ta dig ut ur förvridna rum i 3D. Lycka till – det kommer du att behöva!' },
@@ -75,6 +79,7 @@
     skramma: ['Skolan har fyra våningar.', 'Ett skåp är ett bra gömställe.', 'Fem stjärnor är målet.', 'Rektorn heter Ståhl.', 'BU!'],
     rooms: ['Dörren leder inte dit du tror.', 'Väggarna ljuger.', 'Förstapersonsperspektiv.', 'Ta dig ut.', 'Omöjligt.'],
     world: ['Hela planeten.', 'Spioner och allianser.', 'Välj ett land.', 'Diplomati kan hjälpa.', 'Ta över allt.'],
+    palmera: ['Solen går ner bakom hotellen.', 'Det finns en pir.', 'Folk vinkar tillbaka.', 'Neon på natten.', 'Palmer överallt.'],
     tvattbert: ['Ett bett räcker.', 'Du har fem minuter på dig.', 'Botemedlet finns på ett sjukhus.', 'En kyrka på en kulle är en fristad.', 'De döda vandrar i Göteborg.'],
   };
 
@@ -92,6 +97,7 @@
     skramma: [['Skräm rektor Ståhl', 8], ['Gör en kombo ×3', 6], ['Vinn utan att bli fångad en enda gång', 12]],
     rooms: [['Klara en nivå utan att gå baklänges', 6], ['Klara Del 1 på under 10 minuter', 10], ['Hitta utgången i första rummet på 30 sekunder', 2]],
     world: [['Bilda en allians inom 5 minuter', 5], ['Ta över ett grannland utan krig', 10], ['Spela som det minsta landet du hittar', 10]],
+    palmera: [['Gå ut på pirens yttersta spets', 4], ['Få tre personer att vinka tillbaka samtidigt', 5], ['Dansa på strandbaren mitt i natten', 6]],
     tvattbert: [['Ta dig från Masthuggskyrkan till Slottsskogen utan att bli biten', 8], ['Döda 10 zombier med bara kniven', 8], ['Hitta ett nytt vapen inom 5 minuter', 5]],
   };
 
