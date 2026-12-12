@@ -1,7 +1,7 @@
 // Edwards och Johns spel — GitHub Pages-safe PWA service worker.
 const SCOPE_URL = self.registration.scope;
 const CACHE_PREFIX = "eoj-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v5"; // v5: code is fetched network-first (v4 kept old JS forever)
+const CACHE_NAME = CACHE_PREFIX + "v6"; // v6: code is fetched network-first (v4/v5 kept old JS forever)
 
 const APP_FILES = [
   "./",
@@ -60,7 +60,7 @@ self.addEventListener("fetch", event => {
   // Leave API and query-string requests to the network.
   if (url.search || url.pathname.includes("/rest/") || url.pathname.includes("/auth/")) return;
   // Spelfabriken's list and games change all the time; the admin page should always be fresh.
-  if (url.pathname.includes("/ai-games/") || url.pathname.endsWith("/admin.html")) return;
+  if (url.pathname.includes("/ai-games/") || url.pathname.endsWith("/admin.html") || url.pathname.endsWith("/js/admin.js")) return;
   // Videos are streamed in parts (206 answers), which cannot be saved: let the browser handle them.
   if (request.headers.has("range") || request.destination === "video" || request.destination === "audio") return;
 
