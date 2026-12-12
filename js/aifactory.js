@@ -153,7 +153,7 @@
 
   function openGame(g) {
     const slot = slotOf(g);
-    modal(g.emoji + ' ' + g.title, h('div', { class: 'ai-game' },
+    modal((g.emoji || '🎮') + ' ' + g.title, h('div', { class: 'ai-game' },
       tile(g, true),
       h('div', null,
         h('div', { class: 'tags' }, h('span', { class: 'tag' }, g.tag || 'Spelfabriken'), h('span', { class: 'tag alt' }, '🤖 Gjort i Spelfabriken')),

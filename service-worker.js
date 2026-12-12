@@ -1,7 +1,7 @@
 // Edwards och Johns spel — GitHub Pages-safe PWA service worker.
 const SCOPE_URL = self.registration.scope;
 const CACHE_PREFIX = "eoj-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v4";
+const CACHE_NAME = CACHE_PREFIX + "v5"; // v5: code is fetched network-first (v4 kept old JS forever)
 
 const APP_FILES = [
   "./",
@@ -39,6 +39,17 @@ self.addEventListener("activate", event => {
   })());
 });
 
+// Only whole, normal answers from this site are saved (not errors, redirects or parts of a video).
+function save(event, cache, request, response) {
+  if (response.status !== 200 || response.type !== "basic") return;
+  const done = cache.put(request, response.clone()).catch(() => {});
+  try { event.waitUntil(done); } catch { /* the event is already over: the copy is still saved */ }
+}
+const offline = text => new Response(text, {
+  status: 503,
+  headers: { "Content-Type": "text/plain; charset=utf-8" }
+});
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
@@ -50,44 +61,59 @@ self.addEventListener("fetch", event => {
   if (url.search || url.pathname.includes("/rest/") || url.pathname.includes("/auth/")) return;
   // Spelfabriken's list and games change all the time; the admin page should always be fresh.
   if (url.pathname.includes("/ai-games/") || url.pathname.endsWith("/admin.html")) return;
+  // Videos are streamed in parts (206 answers), which cannot be saved: let the browser handle them.
+  if (request.headers.has("range") || request.destination === "video" || request.destination === "audio") return;
 
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-
-    if (request.mode === "navigate") {
+  if (request.mode === "navigate") {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
       try {
         const response = await fetch(request);
         // Only the app's own pages are kept for offline use (not games or other pages someone opens).
         const page = url.pathname.slice(new URL(SCOPE_URL).pathname.length);
-        if (response.ok && ["", "index.html", "app.html"].includes(page)) {
-          await cache.put(new URL(page || "index.html", SCOPE_URL).href, response.clone());
+        if (["", "index.html", "app.html"].includes(page)) {
+          save(event, cache, new URL(page || "index.html", SCOPE_URL).href, response);
         }
         return response;
       } catch {
         return (await cache.match(request)) ||
           (await cache.match(new URL("app.html", SCOPE_URL).href)) ||
           (await cache.match(new URL("index.html", SCOPE_URL).href)) ||
-          new Response("Sidan är inte tillgänglig offline.", {
-            status: 503,
-            headers: { "Content-Type": "text/plain; charset=utf-8" }
-          });
+          offline("Sidan är inte tillgänglig offline.");
+      }
+    })());
+    return;
+  }
+
+  // Code (JS, CSS, JSON) is asked for from the network first, so a new version of the site is used right away
+  // (the browser's own HTTP cache still makes this fast); the saved copy is used when offline.
+  // Pictures, sounds, fonts and the big 3D libraries rarely change: the saved copy is used at once and
+  // updated in the background for next time.
+  const code = /\.(m?js|css|json|html?)$/i.test(url.pathname) && !/\.min\.js$/i.test(url.pathname);
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    if (code) {
+      try {
+        const response = await fetch(request);
+        save(event, cache, request, response);
+        return response;
+      } catch {
+        return (await cache.match(request)) || offline("Filen är inte tillgänglig offline.");
       }
     }
-
     const cached = await cache.match(request);
-    if (cached) return cached;
-
-    try {
-      const response = await fetch(request);
-      if (response.ok && response.type === "basic") {
-        await cache.put(request, response.clone());
-      }
+    const fresh = fetch(request).then(response => {
+      save(event, cache, request, response);
       return response;
+    });
+    if (cached) {
+      event.waitUntil(fresh.catch(() => {}));
+      return cached;
+    }
+    try {
+      return await fresh;
     } catch {
-      return new Response("Filen är inte tillgänglig offline.", {
-        status: 503,
-        headers: { "Content-Type": "text/plain; charset=utf-8" }
-      });
+      return offline("Filen är inte tillgänglig offline.");
     }
   })());
 });

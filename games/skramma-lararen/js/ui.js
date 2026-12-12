@@ -115,8 +115,12 @@ function retrigger(el, cls) {
   el.classList.add(cls);
 }
 
+let lastWhere = '';
 export function setWhere(levelIdx, text) {
-  $('where').innerHTML = `<i style="background:${LEVEL_COLORS[levelIdx]}"></i>${LEVEL_NAMES[levelIdx]} · ${escapeHtml(text)}`;
+  const html = `<i style="background:${LEVEL_COLORS[levelIdx]}"></i>${LEVEL_NAMES[levelIdx]} · ${escapeHtml(text)}`;
+  if (html === lastWhere) return; // called 10 times a second: only touch the page when it changes
+  lastWhere = html;
+  $('where').innerHTML = html;
 }
 
 let lastChasers = '';
@@ -145,7 +149,7 @@ export function setActionLabel(text) {
 
 export function setVignette(mode) {
   const v = $('vignette');
-  v.className = mode || '';
+  if (v.className !== (mode || '')) v.className = mode || '';
 }
 
 export function showHidden(where) {

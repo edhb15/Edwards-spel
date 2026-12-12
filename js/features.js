@@ -139,13 +139,61 @@
 
   function communityDef() { return D.COMMUNITY[W.weekInfo().num % D.COMMUNITY.length]; }
 
-  async function refresh() {
+  // All "u:" rows since the start of the boss/week. They are kept between refreshes, so every 30 s only the new
+  // rows are downloaded (instead of up to thousands of rows each time). The last 2 minutes are asked for again,
+  // in case a row was saved a little late, and rows we already have are skipped.
+  const OVERLAP = 120e3;
+  const rowKey = (r) => r.board + '|' + r.name + '|' + r.score + '|' + r.created_at;
+  let cache = null; // { since, online, rows, keys }
+  async function worldRows(since) {
+    const sinceT = Date.parse(since);
+    if (!cache || cache.online !== W.isOnline() || sinceT < cache.sinceT) {
+      const all = await W.rows({ prefix: 'u:', since, order: 'created_at.asc', limit: 8000 });
+      cache = { sinceT, online: W.isOnline(), rows: all, keys: new Set(all.map(rowKey)) };
+      return all;
+    }
+    const lastRow = cache.rows[cache.rows.length - 1];
+    const from = new Date(Math.max(sinceT, lastRow ? Date.parse(lastRow.created_at) - OVERLAP : sinceT)).toISOString();
+    const fresh = await W.rows({ prefix: 'u:', since: from, order: 'created_at.asc', limit: 8000 });
+    if (cache.online !== W.isOnline()) { cache = null; return worldRows(since); } // the database stopped answering: use this device's rows
+    let unordered = false;
+    for (const r of fresh) {
+      const k = rowKey(r);
+      if (cache.keys.has(k)) continue;
+      const prev = cache.rows[cache.rows.length - 1];
+      if (prev && Date.parse(r.created_at) < Date.parse(prev.created_at)) unordered = true;
+      cache.keys.add(k);
+      cache.rows.push(r);
+    }
+    if (unordered) cache.rows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    if (sinceT > cache.sinceT) {
+      // the window moved on (new week or boss): forget the old rows
+      const keep = cache.rows.findIndex((r) => Date.parse(r.created_at) >= sinceT);
+      cache.rows = keep < 0 ? [] : cache.rows.slice(keep);
+      cache.keys = new Set(cache.rows.map(rowKey));
+      cache.sinceT = sinceT;
+    }
+    return cache.rows;
+  }
+
+  // The timer, coming back to the tab and solving the mystery can all ask at once: never run two refreshes side by side.
+  // Asking while one is running starts one more right after it (so the answer is fresh), however many ask.
+  let refreshing = null, queued = null;
+  function refresh() {
+    if (!refreshing) {
+      refreshing = doRefresh().finally(() => { refreshing = null; });
+      return refreshing;
+    }
+    if (!queued) queued = refreshing.catch(() => {}).then(() => { queued = null; return refresh(); });
+    return queued;
+  }
+  async function doRefresh() {
     const wk = W.weekInfo();
     live.week = wk;
     markers = (await W.rows({ prefix: 'u:boss-n:', order: 'created_at.desc', limit: 80 })).map(parseMarker).filter((m) => m.n > 0 && m.start > 0);
     const cur = markers.reduce((a, m) => (!a || m.n > a.n ? m : a), null) || { start: D.BOSS_EPOCH };
     const since = new Date(Math.min(cur.start, Date.parse(wk.start), Date.now() - 86400e3)).toISOString();
-    const [rows, feed] = await Promise.all([W.rows({ prefix: 'u:', since, order: 'created_at.asc', limit: 8000 }), W.rows({ limit: 150 })]);
+    const [rows, feed] = await Promise.all([worldRows(since), W.rows({ limit: 150 })]);
     await computeBoss(rows);
     W.world.setBoss(live.boss);
     const weekRows = rows.filter((r) => r.created_at >= wk.start);
@@ -578,8 +626,9 @@
       body.appendChild(h('ul', { class: 'feed-list' }, lines.map((l) => h('li', { class: l.best ? 'best' : l.hot ? 'hot' : '' }, h('span', null, l.text), h('small', null, W.ago(l.t))))));
     };
     render();
-    const off = () => { if (!document.body.contains(body)) return; render(); };
-    W.on('feed', off);
+    // listen while the board is open (before, every visit added a listener that was never removed)
+    const onFeed = () => { if (!document.body.contains(body)) W.off('feed', onFeed); else render(); };
+    W.on('feed', onFeed);
   }
 
   // ================================================================== 10. Community challenges
@@ -711,7 +760,7 @@
   function decodeRoom(code) {
     const v = (c) => Math.max(0, A64.indexOf(c));
     const room = { wall: v(code[0]) % D.WALLS.length, floor: v(code[1]) % D.FLOORS.length, items: [] };
-    for (let i = 2; i + 2 < code.length + 1 && room.items.length < MAXI; i += 3) {
+    for (let i = 2; i + 2 < code.length && room.items.length < MAXI; i += 3) {
       const it = v(code[i]), x = v(code[i + 1]), y = v(code[i + 2]);
       if (D.ITEMS[it] && x < RW && y < RH) room.items.push([it, x, y]);
     }

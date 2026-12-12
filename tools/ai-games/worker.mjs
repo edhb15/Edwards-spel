@@ -97,11 +97,20 @@ function dbConfig() {
   if (/^eyJ/.test(key)) headers.Authorization = 'Bearer ' + key;
   return { base: url.replace(/\/$/, '') + '/rest/v1/scores', headers };
 }
+// Supabase answers with at most 1000 rows per request (its "max rows" setting): read in pages, or the newest ideas
+// would be cut off once a week has more than 1000 rows.
+const PAGE = 1000;
 async function dbRows(db, prefix, since) {
-  const q = ['select=id,board,name,score,created_at', 'board=like.' + encodeURIComponent(prefix + '*'), 'created_at=gte.' + encodeURIComponent(since), 'order=created_at.asc', 'limit=5000'];
-  const r = await fetch(db.base + '?' + q.join('&'), { headers: db.headers });
-  if (!r.ok) throw new Error('Supabase ' + r.status + ': ' + (await r.text()).slice(0, 200));
-  return r.json();
+  const q = ['select=id,board,name,score,created_at', 'board=like.' + encodeURIComponent(prefix + '*'), 'created_at=gte.' + encodeURIComponent(since), 'order=created_at.asc,id.asc'];
+  const out = [];
+  for (let offset = 0; offset < 50000; offset += PAGE) {
+    const r = await fetch(db.base + '?' + q.join('&') + '&limit=' + PAGE + '&offset=' + offset, { headers: db.headers });
+    if (!r.ok) throw new Error('Supabase ' + r.status + ': ' + (await r.text()).slice(0, 200));
+    const page = await r.json();
+    out.push(...page);
+    if (page.length < PAGE) break;
+  }
+  return out;
 }
 async function dbInsert(db, board, score) {
   try {
@@ -316,12 +325,6 @@ async function main() {
   const since = new Date(Date.now() - LOOKBACK_DAYS * 86400e3).toISOString();
   const [reqRows, adminRows] = await Promise.all([dbRows(db, 'u:aq:', since), dbRows(db, 'u:av:', since)]);
   const requests = parseRequests(reqRows);
-  // games the admin asked to build again (their idea is saved in games.json, even when the rows are old)
-  for (const g of data.games) {
-    if (g.status === 'queued' && g.idea && !state.seen[g.id] && !requests.some((r) => r.id === g.id)) {
-      requests.push({ id: g.id, by: g.by, at: g.requested, title: g.idea.title, text: g.idea.text });
-    }
-  }
 
   // 1) admin decisions (cheap, always first)
   for (const a of parseAdmin(adminRows)) {
@@ -346,6 +349,14 @@ async function main() {
     if (a.action === 'remove') { g.status = 'removed'; g.decided = now; removeFile(a.id); done.push('tog bort ' + g.title); }
   }
   state.usedTokens = state.usedTokens.slice(-400);
+
+  // games the admin asked to build again (their idea is saved in games.json, even when the rows are old).
+  // After the decisions above, so a "build again" from this run is built now and not 5 minutes later.
+  for (const g of data.games) {
+    if (g.status === 'queued' && g.idea && !state.seen[g.id] && !requests.some((r) => r.id === g.id)) {
+      requests.push({ id: g.id, by: g.by, at: g.requested, title: g.idea.title, text: g.idea.text });
+    }
+  }
 
   // 2) new ideas
   const today = swedishDay();

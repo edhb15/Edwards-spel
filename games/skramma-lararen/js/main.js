@@ -165,6 +165,8 @@ let perfFrames = 0;
 let perfSum = 0;
 function adaptQuality(realDt) {
   if (settings.quality !== 'auto') return;
+  // one long frame (back from another tab, a menu, loading) says nothing about how fast the game runs
+  if (realDt > 0.25) return;
   perfT += realDt;
   perfFrames++;
   perfSum += realDt;

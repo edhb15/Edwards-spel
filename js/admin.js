@@ -63,12 +63,19 @@
     const d = db();
     if (!d) return [];
     const since = new Date(Date.now() - days * 86400e3).toISOString();
+    const q = d.base + '?select=board,name,score,created_at&board=like.' + encodeURIComponent(prefix + '*') + '&created_at=gte.' + encodeURIComponent(since) + '&order=created_at.asc';
+    const out = [];
     try {
-      const r = await fetch(d.base + '?select=board,name,score,created_at&board=like.' + encodeURIComponent(prefix + '*') + '&created_at=gte.' + encodeURIComponent(since) + '&order=created_at.asc&limit=5000', { headers: d.headers });
-      return r.ok ? await r.json() : [];
-    } catch (e) {
-      return [];
-    }
+      // Supabase gives at most 1000 rows per request: read in pages
+      for (let offset = 0; offset < 20000; offset += 1000) {
+        const r = await fetch(q + '&limit=1000&offset=' + offset, { headers: d.headers });
+        if (!r.ok) break;
+        const page = await r.json();
+        out.push(...page);
+        if (page.length < 1000) break;
+      }
+    } catch (e) {}
+    return out;
   }
   async function post(board) {
     const d = db();

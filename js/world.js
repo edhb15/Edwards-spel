@@ -84,8 +84,17 @@
     heat: {}, crowd: {}, ghosts: [], boss: null, rewards: {}, coins: [],
     district: null, near: null, t: 0,
   };
+  // billboard pictures, scaled down once (drawing the full-size pictures every frame is slow)
   const imgs = {};
-  D.GAMES.forEach((g) => { const im = new Image(); im.onload = () => (imgs[g.id] = im); im.src = g.img; });
+  function billboard(im) {
+    const c = document.createElement('canvas');
+    c.width = 260; c.height = 146;
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(im, 0, 0, c.width, c.height);
+    return c;
+  }
+  D.GAMES.forEach((g) => { const im = new Image(); im.onload = () => { try { imgs[g.id] = billboard(im); } catch (e) { imgs[g.id] = im; } }; im.src = g.img; });
 
   function dailyCoins() {
     const rr = W.daily('coins');
@@ -113,7 +122,8 @@
 
   // ------------------------------------------------------------------ canvas & camera
   let canvas, ctx, dpr = 1, vw = 0, vh = 0, zoom = 1, cam = { x: 0, y: 0 };
-  let staticC = null, staticS = 0;
+  let staticC = null, staticS = 0; // staticC.S = the scale it was painted at
+  let needDraw = true;
   const lightC = document.createElement('canvas');
   const lctx = lightC.getContext('2d');
   function resize() {
@@ -123,7 +133,9 @@
     zoom = Math.max(0.5, Math.min(0.92, Math.min(vw, vh) / 880));
     lightC.width = Math.ceil(vw / 2); lightC.height = Math.ceil(vh / 2);
     const want = Math.min(vw < 700 ? 1 : 1.25, Math.max(0.75, Math.round(dpr * zoom * 4) / 4));
-    if (want !== staticS) { staticS = want; staticC = null; setTimeout(() => { if (!staticC) staticC = buildStatic(staticS); }, 0); }
+    // a new ground picture at the new scale (the old one is drawn until it is ready, so the ground never blinks away)
+    if (want !== staticS) { staticS = want; setTimeout(() => { if (!staticC || staticC.S !== staticS) { staticC = buildStatic(staticS); needDraw = true; } }, 0); }
+    needDraw = true; // resizing clears the canvas: draw again even if a popup is open
   }
   const toWorld = (sx, sy) => [sx / zoom + cam.x, sy / zoom + cam.y];
 
@@ -135,19 +147,19 @@
     staticC = buildStatic(staticS);
     window.addEventListener('resize', resize);
     window.addEventListener('keydown', (e) => {
-      if (W.modalOpen() || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (!e.key || W.modalOpen() || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       keys[e.key.toLowerCase()] = true;
       if (e.key.startsWith('Arrow')) e.preventDefault();
       if ((e.key === 'e' || e.key === 'Enter' || e.key === ' ') && state.near) { e.preventDefault(); enter(state.near); }
     });
-    window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+    window.addEventListener('keyup', (e) => { if (e.key) keys[e.key.toLowerCase()] = false; });
     window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
     canvas.addEventListener('pointerdown', (e) => {
       const b = canvas.getBoundingClientRect();
       const [x, y] = toWorld(e.clientX - b.left, e.clientY - b.top);
       const hit = structs.slice().reverse().find((s) => !s.hidden && s.kind !== 'none' && x > s.rect[0] - 6 && x < s.rect[0] + s.rect[2] + 6 && y > s.rect[1] - 60 && y < s.y + 12);
       if (hit) {
-        if (hit.id === 'boss') { W.profile.pokes = (W.profile.pokes || 0) + 1; if (W.profile.pokes >= 30) W.award('boss-poke'); }
+        if (hit.id === 'boss') { W.profile.pokes = (W.profile.pokes || 0) + 1; if (W.profile.pokes >= 30) W.award('boss-poke'); else W.save(); }
         walkTo(hit.x, hit.y + 22, hit);
       } else walkTo(x, y, null);
     });
@@ -157,7 +169,8 @@
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       update(dt);
-      draw();
+      // a popup covers the world with a dark, blurred backdrop: don't redraw (and re-blur) it 60 times a second
+      if (!W.modalOpen() || needDraw) { needDraw = false; draw(); }
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
@@ -176,10 +189,14 @@
   }
   const puff = [];
 
+  // what you can't walk through (asked twice a frame while walking: only worked out again when the arcade machines change)
+  let solidList = null;
   function solids() {
-    const list = structs.filter((s) => s.kind !== 'none' && !empty(s)).map((s) => s.rect);
-    list.push([PLAZA.x - 62, PLAZA.y - 40, 124, 64]); // fountain
-    return list;
+    if (!solidList) {
+      solidList = structs.filter((s) => s.kind !== 'none' && !empty(s)).map((s) => s.rect);
+      solidList.push([PLAZA.x - 62, PLAZA.y - 40, 124, 64]); // fountain
+    }
+    return solidList;
   }
   function collide(x, y) {
     for (const [rx, ry, rw, rh] of solids()) if (x > rx - 12 && x < rx + rw + 12 && y > ry - 6 && y < ry + rh + 6) return true;
@@ -323,6 +340,7 @@
   function buildStatic(S) {
     const c = document.createElement('canvas');
     c.width = Math.round(WW * S); c.height = Math.round(WH * S);
+    c.S = S;
     const g = c.getContext('2d');
     g.scale(S, S);
     const r = W.rng(777);
@@ -1007,7 +1025,7 @@
     }
     // ground picture
     if (staticC) {
-      const S = staticS;
+      const S = staticC.S;
       const sx = Math.max(0, cam.x), sy = Math.max(0, cam.y);
       const sw = Math.min(WW, cam.x + vw / zoom) - sx, sh = Math.min(WH, cam.y + vh / zoom) - sy;
       if (sw > 0 && sh > 0) ctx.drawImage(staticC, sx * S, sy * S, sw * S, sh * S, sx, sy, sw, sh);
@@ -1178,7 +1196,7 @@
     if (vw < 520) { minimapRect = null; return; }
     ctx.fillStyle = 'rgba(11,11,22,0.8)'; rr(mx - 5, my - 5, mw + 10, mh + 10, 10); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1; ctx.stroke();
-    if (staticC) ctx.drawImage(staticC, 0, 0, staticC.width, staticC.height, mx, my, mw, mh);
+    if (staticC) ctx.drawImage(miniImage(mw, mh), mx, my, mw, mh);
     const k = mw / WW;
     structs.forEach((s) => { if (!s.hidden && s.kind !== 'none') { ctx.fillStyle = s.color; ctx.fillRect(mx + s.x * k - 2, my + s.y * k - 3, 4, 4); } });
     // view rectangle
@@ -1188,6 +1206,18 @@
     minimapRect = [mx, my, mw, mh, k];
   }
   let minimapRect = null;
+  let miniC = null;
+  function miniImage(mw, mh) {
+    const w = Math.max(1, Math.round(mw * dpr)), hh = Math.max(1, Math.round(mh * dpr));
+    if (!miniC || miniC.from !== staticC || miniC.width !== w || miniC.height !== hh) {
+      miniC = document.createElement('canvas');
+      miniC.width = w; miniC.height = hh; miniC.from = staticC;
+      const g = miniC.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(staticC, 0, 0, w, hh);
+    }
+    return miniC;
+  }
   document.addEventListener('pointerdown', (e) => {
     if (!minimapRect || !canvas || e.target !== canvas) return;
     const [mx, my, mw, mh, k] = minimapRect;
@@ -1216,6 +1246,7 @@
     setNeonLocked() {},
     // the newest approved games from Spelfabriken get an arcade machine outside the building
     setAiGames(games) {
+      solidList = null;
       structs.filter((s) => s.slot).forEach((s, i) => {
         const g = games[i];
         s.hidden = !g;

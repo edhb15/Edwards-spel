@@ -6,11 +6,19 @@
   // ------------------------------------------------------------------ time (Swedish time, same for everyone)
   const TZ = 'Europe/Stockholm';
   let FMT = null;
-  function parts(date) {
+  function calcParts(date) {
     const f = FMT || (FMT = new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }));
     const o = {};
-    f.formatToParts(date || new Date()).forEach((p) => (o[p.type] = p.value));
+    f.formatToParts(date).forEach((p) => (o[p.type] = p.value));
     return { y: +o.year, mo: +o.month, d: +o.day, h: +o.hour % 24, mi: +o.minute, s: +o.second };
+  }
+  // "now" is asked for several times every frame (day/night, daily coins): work it out once per second
+  let nowSec = -1, nowParts = null;
+  function parts(date) {
+    if (date) return calcParts(date);
+    const sec = Math.floor(Date.now() / 1000);
+    if (sec !== nowSec) { nowSec = sec; nowParts = calcParts(new Date(sec * 1000)); }
+    return nowParts;
   }
   const pad = (n) => String(n).padStart(2, '0');
   function today() {
@@ -138,8 +146,13 @@
   function on(ev, fn) {
     (listeners[ev] = listeners[ev] || []).push(fn);
   }
+  function off(ev, fn) {
+    const l = listeners[ev];
+    const i = l ? l.indexOf(fn) : -1;
+    if (i >= 0) l.splice(i, 1);
+  }
   function emit(ev, data) {
-    (listeners[ev] || []).forEach((fn) => {
+    (listeners[ev] || []).slice().forEach((fn) => {
       try {
         fn(data);
       } catch (e) {
@@ -184,6 +197,7 @@
           method: 'POST',
           headers: headers(cfg(), { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
           body: JSON.stringify(row),
+          keepalive: true, // "u:play:" is sent right before the page goes to the game: let it finish anyway
         });
         if (r.ok) {
           emit('inserted', row);
@@ -197,6 +211,8 @@
     emit('inserted', row);
     return true;
   }
+  // Supabase answers with at most 1000 rows per request (its "max rows" setting), so bigger reads are fetched in pages.
+  const PAGE = 1000;
   // q: { board: 'exact' | prefix: 'u:play:', since: iso, order: 'created_at.desc', limit }
   async function rows(q) {
     q = q || {};
@@ -206,10 +222,19 @@
       if (q.prefix) p.push('board=like.' + encodeURIComponent(q.prefix.replace(/[%_]/g, (m) => '\\' + m) + '*'));
       if (q.since) p.push('created_at=gte.' + encodeURIComponent(q.since));
       p.push('order=' + (q.order || 'created_at.desc'));
-      p.push('limit=' + (q.limit || 1000));
+      const want = q.limit || 1000;
       try {
-        const r = await fetch(base() + '?' + p.join('&'), { headers: headers(cfg()) });
-        if (r.ok) return await r.json();
+        let out = [];
+        for (let offset = 0; offset < want; ) {
+          const n = Math.min(PAGE, want - offset);
+          const r = await fetch(base() + '?' + p.join('&') + '&limit=' + n + (offset ? '&offset=' + offset : ''), { headers: headers(cfg()) });
+          if (!r.ok) throw new Error('Supabase ' + r.status);
+          const page = await r.json();
+          out = out.concat(page);
+          if (page.length < n) break;
+          offset += page.length;
+        }
+        return out;
       } catch (e) {}
       // Online leaderboard is down (paused project etc.) – keep the world working on this device.
       online = false;
@@ -394,7 +419,7 @@
   window.W = {
     D, today, dayOf, hour, weekInfo, dayStartIso, hash, rng, daily, pick, fmt, ago, ls, cleanName,
     get profile() { return profile; },
-    save, on, emit, insert, rows, isOnline: () => online,
+    save, on, off, emit, insert, rows, isOnline: () => online,
     $, h, toast, modal, closeModal, modalOpen, needName, track, share, SITE,
     level, levelXp, addXp, addCoins, award, has,
     reset() { profile = defaults(); save(); },

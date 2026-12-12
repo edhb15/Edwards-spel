@@ -111,8 +111,10 @@
   const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
   let kp = 0;
   window.addEventListener('keydown', (e) => {
+    if (!e.key) return; // e.g. autofill sends key events without a key
     const k = e.key.toLowerCase();
-    kp = k === KONAMI[kp] ? kp + 1 : k === KONAMI[0] ? 1 : 0;
+    // ↑↑↑↓↓… still counts: an extra ↑ keeps the two ↑ you already have
+    kp = k === KONAMI[kp] ? kp + 1 : k === KONAMI[0] ? (kp === 2 ? 2 : 1) : 0;
     if (kp === KONAMI.length) { kp = 0; document.body.classList.toggle('retro'); W.award('konami'); }
   });
   // 2) seven clicks at the bottom
