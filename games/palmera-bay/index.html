@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Palmera Bay</title>
+  <meta name="claude:search" content="Palmera Bay: open-world 3D city game in third person – walk a sunny, neon-lit coastal city with lifelike people, traffic, a beach, a pier and a day–night cycle">
+  <meta name="robots" content="noindex, nofollow"> <!-- hidden game: only for people who have the link -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a0f2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="Walk around Palmera Bay – a sunny, neon-lit coastal city full of people.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌴</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&family=Inter:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="touchArea"></div>
+
+  <!-- heads-up display -->
+  <div id="hud" hidden>
+    <div id="topbar">
+      <div id="clock">5:36 PM</div>
+      <div id="place"></div>
+    </div>
+    <canvas id="radar" width="200" height="200"></canvas>
+    <div id="speed" hidden></div>
+    <div id="prompt" hidden></div>
+    <div id="toast" hidden></div>
+    <div id="bubbles"></div>
+    <button id="pauseBtn" aria-label="Pause">❚❚</button>
+    <div id="fps" hidden></div>
+  </div>
+
+  <!-- touch controls (phones and tablets) -->
+  <div id="touch" hidden>
+    <div id="joy"><div id="knob"></div></div>
+    <div id="btns">
+      <button data-btn="jump" class="b-jump" aria-label="Jump">⤒</button>
+      <button data-btn="sprint" class="b-sprint foot" aria-label="Run">»</button>
+      <button data-btn="act" class="b-act foot" aria-label="Talk or sit">💬</button>
+      <button data-btn="car" class="b-car" aria-label="Drive or get out">🚗</button>
+      <button data-btn="wave" class="b-wave foot" aria-label="Wave">👋</button>
+      <button data-btn="dance" class="b-dance foot" aria-label="Dance">💃</button>
+      <button data-btn="horn" class="b-horn drive" aria-label="Horn">📯</button>
+    </div>
+  </div>
+
+  <div id="lost" hidden>
+    <div class="panel"><p>The graphics took a little break (the device ran low on memory).</p><button class="big" onclick="location.reload()">Restart</button></div>
+  </div>
+
+  <!-- loading -->
+  <div id="loading">
+    <div class="logo">Palmera Bay</div>
+    <div class="loadbar"><i id="loadBar"></i></div>
+    <div id="loadMsg">Loading…</div>
+    <p class="hint">Building a whole city in your browser – this takes a few seconds.</p>
+  </div>
+
+  <!-- title screen -->
+  <div id="title" hidden>
+    <div class="panel">
+      <div class="logo">Palmera Bay</div>
+      <p class="tag">A sunny coastal city that never sleeps.</p>
+      <button id="play" class="big">Play</button>
+      <div class="row">
+        <button id="newLook">👕 New look</button>
+      </div>
+      <div class="row hours">
+        <button data-hour="7.4">🌅 Morning</button>
+        <button data-hour="12.5">☀️ Noon</button>
+        <button data-hour="17.6">🌇 Sunset</button>
+        <button data-hour="21.5">🌃 Night</button>
+      </div>
+      <div class="help keys">
+        <span><b>WASD</b> walk</span><span><b>Shift</b> run</span><span><b>Space</b> jump</span><span><b>Mouse</b> look</span>
+        <span><b>E</b> talk / sit</span><span><b>F</b> drive a parked car</span><span><b>Q</b> wave</span><span><b>B</b> dance</span>
+        <span><b>H</b> horn</span><span><b>Esc</b> menu</span>
+      </div>
+      <div class="help touchhelp">
+        <span>Left thumb: walk / drive</span><span>Right thumb: look</span><span>💬 talk / sit</span><span>🚗 drive a parked car</span>
+      </div>
+      <a class="back" href="../../">← Edwards och Johns spel</a>
+    </div>
+  </div>
+
+  <!-- pause menu -->
+  <div id="pause" hidden>
+    <div class="panel">
+      <h2>Paused</h2>
+      <button id="resume" class="big">Resume</button>
+      <div class="row hours">
+        <button data-hour="7.4">🌅 Morning</button>
+        <button data-hour="12.5">☀️ Noon</button>
+        <button data-hour="17.6">🌇 Sunset</button>
+        <button data-hour="21.5">🌃 Night</button>
+      </div>
+      <label>Look speed <input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
+      <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label>
+      <label>Music <input id="music" type="range" min="0" max="1" step="0.05"></label>
+      <label>Day length
+        <select id="tspeed">
+          <option value="0">Stop the clock</option>
+          <option value="0.5">48 minutes</option>
+          <option value="1">24 minutes</option>
+          <option value="2">12 minutes</option>
+          <option value="6">4 minutes</option>
+        </select>
+      </label>
+      <label>Graphics
+        <select id="quality">
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low (phones)</option>
+        </select>
+      </label>
+      <p id="qnote" hidden>New graphics setting is used after a restart. <button id="reload">Restart now</button></p>
+      <label class="check"><input id="invert" type="checkbox"> Invert look up/down</label>
+      <label class="check"><input id="radio" type="checkbox"> Car radio</label>
+      <a class="back" href="../../">← Edwards och Johns spel</a>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

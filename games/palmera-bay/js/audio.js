@@ -1,0 +1,403 @@
+// All sound is made on the fly with Web Audio: city hum, traffic, waves, gulls and birds by day,
+// crickets at night, footsteps on stone, sand and wood, the car engine and horn, little voice
+// murmurs when people talk – and a synthwave radio station (also playing at the beach bar at night).
+import { clamp, lerp } from './util.js';
+
+const CHORDS = [
+  [57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62], // Am F C G
+  [50, 53, 57], [53, 57, 60], [48, 52, 55], [52, 56, 59], // Dm F C E
+];
+const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+export class Sound {
+  constructor() {
+    this.ctx = null;
+    this.volume = 0.8;
+    this.musicVol = 0.7;
+    this.radioOn = true;
+    this.beat = undefined;
+    this.lastStep = 0;
+  }
+
+  start() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+    } catch (e) {
+      this.ctx = null;
+      return;
+    }
+    const c = this.ctx;
+    if (c.state === 'suspended') c.resume().catch(() => {});
+    this.master = c.createGain();
+    this.master.gain.value = this.volume;
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.ratio.value = 4;
+    this.master.connect(comp).connect(c.destination);
+    this.sfx = c.createGain();
+    this.sfx.connect(this.master);
+
+    // noise buffers
+    const len = c.sampleRate * 3;
+    const white = c.createBuffer(1, len, c.sampleRate), brown = c.createBuffer(1, len, c.sampleRate), pink = c.createBuffer(1, len, c.sampleRate);
+    const w = white.getChannelData(0), b = brown.getChannelData(0), p = pink.getChannelData(0);
+    let last = 0, b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const x = Math.random() * 2 - 1;
+      w[i] = x;
+      last = (last + 0.02 * x) / 1.02;
+      b[i] = last * 3.5;
+      b0 = 0.997 * b0 + x * 0.029591;
+      b1 = 0.985 * b1 + x * 0.032534;
+      b2 = 0.95 * b2 + x * 0.048056;
+      p[i] = (b0 + b1 + b2 + x * 0.05) * 0.6;
+    }
+    this.white = white;
+    const loop = (buf, type, freq, q) => {
+      const s = c.createBufferSource();
+      s.buffer = buf;
+      s.loop = true;
+      s.loopStart = Math.random();
+      const f = c.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      if (q) f.Q.value = q;
+      const g = c.createGain();
+      g.gain.value = 0;
+      s.connect(f).connect(g).connect(this.master);
+      s.start(0, Math.random() * 2);
+      return { s, f, g };
+    };
+    this.cityHum = loop(brown, 'lowpass', 380);
+    this.traffic = loop(pink, 'bandpass', 700, 0.6);
+    this.ocean = loop(brown, 'lowpass', 700);
+    this.surf = loop(white, 'bandpass', 1400, 0.4);
+    this.wind = loop(pink, 'highpass', 2500);
+    this.squeal = loop(white, 'bandpass', 2600, 6);
+
+    // engine of the player's car
+    this.eng = c.createGain();
+    this.eng.gain.value = 0;
+    const ef = c.createBiquadFilter();
+    ef.type = 'lowpass';
+    ef.frequency.value = 600;
+    this.engF = ef;
+    this.engO = [c.createOscillator(), c.createOscillator(), c.createOscillator()];
+    this.engO[0].type = 'sawtooth';
+    this.engO[1].type = 'square';
+    this.engO[2].type = 'sine';
+    const mix = [0.35, 0.18, 0.6];
+    this.engO.forEach((o, i) => {
+      const g = c.createGain();
+      g.gain.value = mix[i];
+      o.connect(g).connect(ef);
+      o.start();
+    });
+    ef.connect(this.eng).connect(this.master);
+
+    // horn
+    this.hornG = c.createGain();
+    this.hornG.gain.value = 0;
+    const hf = c.createBiquadFilter();
+    hf.type = 'lowpass';
+    hf.frequency.value = 1800;
+    for (const f of [349, 440]) {
+      const o = c.createOscillator();
+      o.type = 'square';
+      o.frequency.value = f;
+      o.connect(hf);
+      o.start();
+    }
+    hf.connect(this.hornG).connect(this.master);
+
+    // music bus: radio in the car, or the beach bar's speakers
+    this.music = c.createGain();
+    this.music.gain.value = 0;
+    this.musicF = c.createBiquadFilter();
+    this.musicF.type = 'lowpass';
+    this.musicF.frequency.value = 18000;
+    this.music.connect(this.musicF).connect(this.master);
+    // a short echo for the snare and lead
+    this.echo = c.createDelay(1);
+    this.echo.delayTime.value = 0.45;
+    const fb = c.createGain();
+    fb.gain.value = 0.3;
+    const ehp = c.createBiquadFilter();
+    ehp.type = 'highpass';
+    ehp.frequency.value = 500;
+    this.echo.connect(fb).connect(ehp).connect(this.echo);
+    this.echo.connect(this.music);
+    this.bpm = 102;
+    this.step = 0;
+    this.nextT = c.currentTime + 0.1;
+    this.song = 0;
+    this.newSong();
+    this.chirpT = 0;
+    this.gullT = 3;
+    this.cricketT = 0;
+    this.waveT = 0;
+  }
+
+  setVolume(v) {
+    this.volume = v;
+    if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+  }
+
+  newSong() {
+    this.song++;
+    const r = (n) => Math.floor(Math.random() * n);
+    this.prog = [r(2) * 4, r(2) * 4];
+    this.lead = [];
+    const scale = [0, 3, 5, 7, 10, 12, 15];
+    for (let i = 0; i < 32; i++) this.lead.push(Math.random() < 0.55 ? scale[r(scale.length)] : null);
+    this.bpm = 96 + r(16);
+  }
+
+  // ------------------------------------------------------------------ one-shots
+  env(g, t, a, peak, d) {
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+  }
+  noiseHit(t, type, freq, q, peak, dur, dest = this.sfx) {
+    const c = this.ctx;
+    const s = c.createBufferSource();
+    s.buffer = this.white;
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = c.createGain();
+    s.connect(f).connect(g).connect(dest);
+    this.env(g, t, 0.004, peak, dur);
+    s.start(t, Math.random() * 2, dur + 0.05);
+    return f;
+  }
+  tone(t, type, f0, f1, peak, dur, dest = this.sfx, a = 0.005) {
+    const c = this.ctx;
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+    const g = c.createGain();
+    o.connect(g).connect(dest);
+    this.env(g, t, a, peak, dur);
+    o.start(t);
+    o.stop(t + a + dur + 0.05);
+  }
+
+  footstep(surface, speed) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const v = clamp(0.1 + speed * 0.05, 0.1, 0.4);
+    if (surface === 'sand') this.noiseHit(t, 'lowpass', 900, 0.7, v * 0.9, 0.11);
+    else if (surface === 'wood') {
+      this.noiseHit(t, 'bandpass', 700, 1.4, v * 0.8, 0.06);
+      this.tone(t, 'sine', 160, 90, v * 0.6, 0.08);
+    } else if (surface === 'grass') this.noiseHit(t, 'highpass', 2500, 0.5, v * 0.35, 0.07);
+    else if (surface === 'water') this.noiseHit(t, 'bandpass', 1200, 0.6, v * 1.1, 0.25);
+    else {
+      this.noiseHit(t, 'bandpass', 2200 + Math.random() * 600, 1.2, v * 0.7, 0.045);
+      this.tone(t, 'sine', 120, 70, v * 0.35, 0.05);
+    }
+  }
+  splash() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const f = this.noiseHit(t, 'lowpass', 3000, 0.5, 0.6, 0.9);
+    f.frequency.exponentialRampToValueAtTime(300, t + 0.9);
+  }
+  crash(strength) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const v = clamp(strength / 15, 0.2, 1);
+    this.noiseHit(t, 'lowpass', 1800, 0.5, 0.7 * v, 0.35);
+    this.tone(t, 'sine', 90, 40, 0.8 * v, 0.3);
+    this.noiseHit(t + 0.02, 'highpass', 4000, 0.5, 0.25 * v, 0.25);
+  }
+  bump() {
+    if (!this.ctx) return;
+    this.tone(this.ctx.currentTime, 'sine', 140, 80, 0.3, 0.12);
+  }
+  // gibberish voice for speech bubbles
+  voice(pitch, dist) {
+    if (!this.ctx) return;
+    const v = clamp(1 - dist / 16, 0, 1) * 0.16;
+    if (v <= 0.01) return;
+    const c = this.ctx;
+    let t = c.currentTime;
+    const n = 4 + Math.floor(Math.random() * 6);
+    for (let i = 0; i < n; i++) {
+      const o = c.createOscillator();
+      o.type = 'triangle';
+      const f = pitch * (0.85 + Math.random() * 0.35);
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.linearRampToValueAtTime(f * (Math.random() < 0.3 ? 1.25 : 0.92), t + 0.08);
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 700 + Math.random() * 1200;
+      bp.Q.value = 1.5;
+      const g = c.createGain();
+      o.connect(bp).connect(g).connect(this.sfx);
+      const d = 0.06 + Math.random() * 0.06;
+      this.env(g, t, 0.012, v * 2.4, d);
+      o.start(t);
+      o.stop(t + d + 0.05);
+      t += d + 0.025 + Math.random() * 0.04;
+    }
+  }
+  honk(dist) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const v = clamp(1 - dist / 60, 0, 1) * 0.12;
+    for (const f of [392, 494]) this.tone(t, 'square', f, f, v, 0.35, this.sfx, 0.01);
+  }
+  cheer() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 10; i++) this.noiseHit(t + i * 0.07 + Math.random() * 0.05, 'bandpass', 1800, 2, 0.12, 0.05);
+  }
+
+  // ------------------------------------------------------------------ continuous sounds
+  update(dt, s) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const set = (param, v, tc = 0.3) => param.setTargetAtTime(v, t, tc);
+    const day = 1 - s.night;
+    // the city: louder downtown in the day, quiet on the beach
+    const urban = clamp(1 - (s.x - 200) / 80, 0.15, 1);
+    set(this.cityHum.g.gain, (0.05 + 0.07 * day) * urban * (s.inCar ? 0.5 : 1));
+    set(this.traffic.g.gain, clamp(1 - s.trafficDist / 40, 0, 1) * 0.12 * (s.inCar ? 0.4 : 1));
+    this.traffic.f.frequency.setTargetAtTime(500 + clamp(1 - s.trafficDist / 40, 0, 1) * 500, t, 0.3);
+    // waves breaking: slow swells
+    this.waveT += dt;
+    const beach = clamp(1 - Math.abs(s.x - 326) / 120, 0, 1);
+    const swell = 0.55 + 0.45 * Math.pow(Math.sin(this.waveT * 0.85) * 0.5 + 0.5, 3);
+    set(this.ocean.g.gain, beach * 0.32 * swell * (s.inCar ? 0.5 : 1), 0.2);
+    set(this.surf.g.gain, beach * 0.07 * swell * swell, 0.2);
+    set(this.wind.g.gain, 0.012 + beach * 0.02 + (s.underwater ? 0 : 0) + (s.inCar ? Math.min(Math.abs(s.carV) / 40, 1) * 0.05 : 0));
+
+    // birds and gulls by day, crickets at night
+    this.chirpT -= dt;
+    if (this.chirpT < 0 && day > 0.4 && !s.inCar) {
+      this.chirpT = 1.5 + Math.random() * 5;
+      const n = 2 + Math.floor(Math.random() * 5), f = 2800 + Math.random() * 2200;
+      for (let i = 0; i < n; i++) this.tone(t + i * 0.09, 'sine', f * (1 + Math.random() * 0.15), f * 1.3, 0.025 * urban + 0.01, 0.06);
+    }
+    this.gullT -= dt;
+    if (this.gullT < 0 && day > 0.4 && beach > 0.2) {
+      this.gullT = 4 + Math.random() * 9;
+      for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.tone(t + i * 0.32, 'sawtooth', 1300, 820, 0.035 * beach, 0.26);
+    }
+    this.cricketT -= dt;
+    if (this.cricketT < 0 && s.night > 0.6 && !s.inCar) {
+      this.cricketT = 0.4 + Math.random() * 0.8;
+      const f = 4300 + Math.random() * 600;
+      for (let i = 0; i < 3; i++) this.tone(t + i * 0.045, 'sine', f, f, 0.012 * (1 - beach * 0.5), 0.025);
+    }
+
+    // engine
+    if (s.inCar) {
+      const v = Math.abs(s.carV);
+      const gear = Math.min(4, Math.floor(v / 9));
+      const rpm = 0.25 + ((v - gear * 9) / 9) * 0.55 + gear * 0.05 + s.throttle * 0.15;
+      const f = 34 + rpm * 70;
+      this.engO[0].frequency.setTargetAtTime(f, t, 0.05);
+      this.engO[1].frequency.setTargetAtTime(f * 0.5, t, 0.05);
+      this.engO[2].frequency.setTargetAtTime(f * 0.5, t, 0.05);
+      set(this.engF.frequency, 380 + s.throttle * 900 + v * 15, 0.08);
+      set(this.eng.gain, 0.13 + s.throttle * 0.08, 0.08);
+      set(this.squeal.g.gain, s.skid ? 0.06 : 0, 0.05);
+    } else {
+      set(this.eng.gain, 0, 0.15);
+      set(this.squeal.g.gain, 0, 0.05);
+    }
+    set(this.hornG.gain, s.horn ? 0.14 : 0, 0.02);
+
+    // music: the car radio, or the beach bar at night
+    const bar = s.barDist !== undefined ? clamp(1 - s.barDist / 70, 0, 1) * s.party : 0;
+    const want = s.inCar && this.radioOn ? 1 : bar;
+    set(this.music.gain, want * this.musicVol * 0.55, 0.4);
+    set(this.musicF.frequency, s.inCar ? 16000 : lerp(500, 6000, bar), 0.3);
+    if (want > 0.01) this.schedule();
+    else {
+      this.nextT = t + 0.05;
+      this.beat = undefined;
+    }
+    if (want > 0.01) this.beat = this.step / 4 + (t - this.nextT) * (this.bpm / 60);
+  }
+
+  schedule() {
+    const c = this.ctx;
+    const spb = 60 / this.bpm / 4; // sixteenth notes
+    while (this.nextT < c.currentTime + 0.12) {
+      this.play16(this.step, this.nextT, spb);
+      this.nextT += spb;
+      this.step++;
+      if (this.step % 256 === 0) this.newSong();
+    }
+  }
+
+  play16(step, t, spb) {
+    const m = this.music;
+    const bar = Math.floor(step / 16);
+    const s16 = step % 16;
+    const prog = this.prog[Math.floor(bar / 8) % 2];
+    const chord = CHORDS[prog + (bar % 4)];
+    // drums
+    if (s16 % 4 === 0) this.tone(t, 'sine', 150, 45, 0.9, 0.28, m);
+    if (s16 === 4 || s16 === 12) {
+      this.noiseHit(t, 'bandpass', 1800, 0.7, 0.5, 0.22, m);
+      this.noiseHit(t, 'bandpass', 1800, 0.7, 0.18, 0.22, this.echo);
+      this.tone(t, 'triangle', 220, 160, 0.25, 0.1, m);
+    }
+    if (s16 % 2 === 0) this.noiseHit(t, 'highpass', 8000, 0.7, s16 % 4 === 2 ? 0.16 : 0.07, 0.04, m);
+    // bass: driving eighths
+    if (s16 % 2 === 0) {
+      const root = chord[0] - 24 + (s16 === 14 ? 12 : 0);
+      this.synth(t, 'sawtooth', mtof(root), 0.28, spb * 1.6, 500, m);
+    }
+    // pad on each bar
+    if (s16 === 0)
+      for (const n of chord) {
+        this.synth(t, 'sawtooth', mtof(n) * 1.003, 0.05, spb * 15, 1400, m, 0.25);
+        this.synth(t, 'sawtooth', mtof(n) * 0.997, 0.05, spb * 15, 1400, m, 0.25);
+      }
+    // arpeggio
+    if (bar % 8 >= 2 && s16 % 2 === 1) {
+      const n = chord[(s16 >> 1) % 3] + 12;
+      this.synth(t, 'square', mtof(n), 0.05, spb * 0.9, 2600, m);
+    }
+    // lead melody in the second half of each song section
+    if (bar % 8 >= 4 && s16 % 4 === 0) {
+      const note = this.lead[(bar % 4) * 4 + s16 / 4 + (bar % 8 >= 6 ? 16 : 0)];
+      if (note !== null && note !== undefined) {
+        this.synth(t, 'sawtooth', mtof(69 + note), 0.07, spb * 3.5, 3200, m, 0.02);
+        this.synth(t, 'sawtooth', mtof(69 + note), 0.03, spb * 3.5, 3200, this.echo, 0.02);
+      }
+    }
+  }
+  synth(t, type, f, peak, dur, cutoff, dest, a = 0.005) {
+    const c = this.ctx;
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.value = f;
+    const fl = c.createBiquadFilter();
+    fl.type = 'lowpass';
+    fl.frequency.setValueAtTime(cutoff, t);
+    fl.frequency.exponentialRampToValueAtTime(Math.max(120, cutoff * 0.3), t + a + dur);
+    const g = c.createGain();
+    o.connect(fl).connect(g).connect(dest);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + a);
+    g.gain.setValueAtTime(peak, t + a + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + dur);
+    o.start(t);
+    o.stop(t + a + dur + 0.05);
+  }
+}

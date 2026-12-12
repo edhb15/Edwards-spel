@@ -1,0 +1,354 @@
+// You: walking, sprinting, jumping, swimming, sitting on benches, waving and dancing – plus the
+// third-person camera that orbits behind you and never goes through walls.
+import * as THREE from '../lib/three.min.js';
+import { createHuman, randomLook } from './human.js';
+import { Animator } from './anim.js';
+import { clamp, lerp, damp, dampAngle, wrapAngle, rng } from './util.js';
+import { groundHeight, WATER_Y, BOUNDS, onPier } from './city.js';
+
+export class Player {
+  constructor(scene, city, q) {
+    this.scene = scene;
+    this.city = city;
+    this.q = q;
+    this.x = 262;
+    this.z = 46;
+    this.y = 0.15;
+    this.vx = this.vz = this.vy = 0;
+    this.dir = Math.PI;
+    this.grounded = true;
+    this.mode = 'foot'; // foot | car
+    this.st = { speed: 0, turn: 0, mode: null, arms: null, look: { yaw: 0, pitch: 0 }, seatH: 0.46 };
+    this.emote = null;
+    this.emoteT = 0;
+    this.seat = null;
+    this.swimming = false;
+    this.air = 0;
+    this.stumbleT = 0;
+    this.onStep = null;
+  }
+
+  setLook(seed) {
+    if (this.h) {
+      this.scene.remove(this.h.root);
+      this.h.mesh.geometry.dispose();
+    }
+    const r = rng(seed);
+    const kind = r() < 0.3 ? 'beach' : 'city';
+    const spec = randomLook(r, kind);
+    if (spec.age === 'kid' || spec.age === 'old') spec.age = 'adult';
+    spec.seed = r();
+    spec.height = clamp(spec.height, 1.6, 1.88);
+    this.spec = spec;
+    this.h = createHuman(spec);
+    this.h.mesh.castShadow = true;
+    this.h.mesh.frustumCulled = false;
+    this.scene.add(this.h.root);
+    this.anim = new Animator(this.h);
+    this.anim.onStep = (side, s) => this.onStep && this.onStep(side, s, this);
+    this.sync();
+  }
+
+  get eye() {
+    return this.h ? this.h.dims.eyeY : 1.6;
+  }
+
+  sync() {
+    if (!this.h) return;
+    this.h.root.position.set(this.x, this.y, this.z);
+    this.h.root.rotation.y = this.dir;
+  }
+
+  // on foot
+  update(dt, input, camYaw, ctx) {
+    const st = this.st;
+    st.mode = null;
+    st.arms = null;
+    const ax = input.axis();
+    const mag = Math.min(1, Math.hypot(ax.x, ax.y));
+    const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+    const rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
+    let wx = fx * ax.y + rx * ax.x, wz = fz * ax.y + rz * ax.x;
+    const wl = Math.hypot(wx, wz);
+    if (wl > 1e-3) {
+      wx /= wl;
+      wz /= wl;
+    }
+    const sprint = input.down('ShiftLeft', 'ShiftRight', 'btn:sprint');
+    const depth = WATER_Y - groundHeight(this.x, this.z);
+    this.swimming = depth > 1.15 && this.y < WATER_Y - 0.5;
+    const wading = !this.swimming && depth > 0.35;
+    let vmax;
+    if (this.swimming) vmax = sprint ? 1.9 : 1.15;
+    else if (ax.analog) vmax = sprint ? 5.6 : mag < 0.85 ? lerp(0.9, 2.0, mag / 0.85) : 3.1;
+    else vmax = sprint ? 5.6 : 1.95;
+    if (wading) vmax *= 0.55;
+
+    // getting up from a bench, ending emotes
+    if (this.seat && (mag > 0.2 || input.hit('Space', 'btn:jump'))) this.standUp(ctx); // E is handled in main.js (it would undo the sit in the same frame)
+    if (this.emote === 'dance' && mag > 0.2) this.emote = null;
+
+    if (this.seat) {
+      const s = this.seat;
+      this.x = damp(this.x, s.x, 8, dt);
+      this.z = damp(this.z, s.z, 8, dt);
+      this.y = s.y;
+      this.dir = dampAngle(this.dir, s.rot, 8, dt);
+      this.vx = this.vz = 0;
+      st.mode = s.lie ? 'lie' : 'sit';
+      st.seatH = s.h;
+      if (s.lie) {
+        this.x = s.x + Math.sin(s.rot) * 0.85;
+        this.z = s.z + Math.cos(s.rot) * 0.85;
+        this.y = s.y + s.h - 0.02;
+      }
+    } else {
+      const tvx = wx * vmax * (mag > 0.05 ? 1 : 0), tvz = wz * vmax * (mag > 0.05 ? 1 : 0);
+      const k = this.grounded || this.swimming ? (mag > 0.05 ? 9 : 12) : 1.5;
+      this.vx = damp(this.vx, tvx, k, dt);
+      this.vz = damp(this.vz, tvz, k, dt);
+      if (this.stumbleT > 0) {
+        this.stumbleT -= dt;
+        st.mode = 'stumble';
+      }
+      // move with a step-height rule (curbs yes, walls no)
+      const ox = this.x, oz = this.z;
+      const tryMove = (nx, nz) => {
+        const g = groundHeight(nx, nz);
+        if (g - this.y > 0.5 && !this.swimming) return false;
+        this.x = nx;
+        this.z = nz;
+        return true;
+      };
+      if (!tryMove(ox + this.vx * dt, oz + this.vz * dt)) {
+        if (!tryMove(ox + this.vx * dt, oz)) tryMove(ox, oz + this.vz * dt);
+      }
+      this.city.collide(this, 0.32, this.y);
+      this.collideCars(ctx.cars);
+      this.x = clamp(this.x, BOUNDS.x0 + 1, BOUNDS.x1 - 2);
+      this.z = clamp(this.z, BOUNDS.z0 + 1, BOUNDS.z1 - 1);
+      // vertical
+      const g = groundHeight(this.x, this.z);
+      if (this.swimming) {
+        this.vy = 0;
+        const sy = WATER_Y - 1.28 + (ctx.wave ? ctx.wave(this.x, this.z) : 0);
+        this.y = damp(this.y, sy, 4, dt);
+        this.grounded = false;
+        if (depth < 1.1) {
+          this.swimming = false;
+          this.y = Math.max(this.y, g);
+        }
+      } else {
+        if (this.grounded && input.hit('Space', 'btn:jump') && !wading) {
+          this.vy = 4.3;
+          this.grounded = false;
+          this.air = 0;
+        }
+        this.vy -= 17 * dt;
+        this.y += this.vy * dt;
+        if (this.y <= g) {
+          if (!this.grounded && this.vy < -3 && this.onLand) this.onLand(this);
+          this.y = this.grounded ? damp(this.y, g, 20, dt) : g;
+          if (Math.abs(this.y - g) < 0.01) this.y = g;
+          this.y = Math.max(this.y, g - 0.02);
+          this.vy = 0;
+          this.grounded = true;
+        } else if (this.y - g < 0.2 && this.vy <= 0 && this.grounded) {
+          // stick to stairs and curbs going down
+          this.y = damp(this.y, g, 18, dt);
+          this.vy = 0;
+        } else {
+          this.grounded = false;
+        }
+        // into the sea from the pier
+        if (WATER_Y - g > 1.15 && this.y < WATER_Y - 0.6) {
+          this.swimming = true;
+          if (this.onSplash) this.onSplash(this);
+        }
+      }
+      this.air = this.grounded ? 0 : this.air + dt;
+      const sp = Math.hypot(this.vx, this.vz);
+      if (sp > 0.25) {
+        const prev = this.dir;
+        this.dir = dampAngle(this.dir, Math.atan2(this.vx, this.vz), sp > 3 ? 9 : 11, dt);
+        st.turn = wrapAngle(this.dir - prev) / Math.max(dt, 1e-3);
+      } else st.turn = 0;
+      st.speed = this.grounded || this.swimming ? sp : st.speed;
+      if (this.swimming) st.mode = sp > 0.3 ? 'swim' : 'tread';
+      else if (!this.grounded && this.air > 0.12) st.mode = 'jump';
+    }
+
+    // emotes
+    if (input.hit('KeyQ', 'btn:wave') && !this.swimming) {
+      this.emote = 'wave';
+      this.emoteT = 2.2;
+      if (this.onWave) this.onWave(this);
+    }
+    if (input.hit('KeyB', 'btn:dance') && !this.swimming && !this.seat) {
+      this.emote = this.emote === 'dance' ? null : 'dance';
+      if (this.emote === 'dance' && this.onDance) this.onDance(this);
+    }
+    if (this.emote === 'wave') {
+      this.emoteT -= dt;
+      st.arms = 'wave';
+      if (this.emoteT <= 0) this.emote = null;
+    }
+    if (this.emote === 'dance' && !st.mode) {
+      st.mode = 'dance';
+      st.beat = ctx.beat;
+    } else st.beat = undefined;
+    // the head follows the camera a little when standing
+    const ly = wrapAngle(camYaw - this.dir);
+    st.look = Math.abs(ly) < 1.7 && !this.seat?.lie ? { yaw: ly * 0.8, pitch: 0 } : null;
+    if (ctx.lookAt) {
+      const dx = ctx.lookAt.x - this.x, dz = ctx.lookAt.z - this.z;
+      st.look = { yaw: wrapAngle(Math.atan2(dx, dz) - this.dir), pitch: 0.05 };
+    }
+    this.anim.update(dt, st);
+    this.sync();
+  }
+
+  collideCars(cars) {
+    if (!cars) return;
+    for (const c of cars.cars) {
+      const dx = this.x - c.x, dz = this.z - c.z;
+      if (dx * dx + dz * dz > 30) continue;
+      if (this.y > c.y + c.m.cabin[1][1] + 0.1) continue; // standing on the roof
+      const fx = Math.sin(c.h), fz = Math.cos(c.h);
+      const f = dx * fx + dz * fz, l = dx * fz - dz * fx;
+      const hl = c.m.L / 2 + 0.3, hw = c.m.W / 2 + 0.3;
+      if (Math.abs(f) < hl && Math.abs(l) < hw) {
+        const pf = hl - Math.abs(f), pl = hw - Math.abs(l);
+        if (pf < pl) {
+          this.x += fx * Math.sign(f) * pf;
+          this.z += fz * Math.sign(f) * pf;
+        } else {
+          this.x += fz * Math.sign(l) * pl;
+          this.z += -fx * Math.sign(l) * pl;
+        }
+        // a moving car nudges you
+        if (Math.abs(c.v) > 2.5 && this.stumbleT <= 0) {
+          this.stumbleT = 0.7;
+          this.vx += fx * c.v * 0.5;
+          this.vz += fz * c.v * 0.5;
+          if (this.onNudge) this.onNudge(c);
+        }
+      }
+    }
+  }
+
+  // sitting down on a bench, café chair, bar stool or sun lounger
+  trySit(people) {
+    let best = null, bd = 1.7;
+    for (const s of this.city.benches) {
+      const d = Math.hypot(s.x - this.x, s.z - this.z);
+      if (d < bd && !people.taken.has(s) && Math.abs(s.y - this.y) < 1) {
+        bd = d;
+        best = s;
+      }
+    }
+    if (!best) return false;
+    this.seat = best;
+    people.taken.add(best);
+    this.emote = null;
+    return true;
+  }
+  standUp(ctx) {
+    const s = this.seat;
+    if (!s) return;
+    if (ctx.people) ctx.people.taken.delete(s);
+    this.seat = null;
+    this.x = s.x + Math.sin(s.rot) * 0.6;
+    this.z = s.z + Math.cos(s.rot) * 0.6;
+    this.y = groundHeight(this.x, this.z);
+  }
+
+  hide(v) {
+    if (this.h) this.h.root.visible = !v;
+  }
+}
+
+// ------------------------------------------------------------------ camera
+const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _t = new THREE.Vector3();
+
+export class CameraRig {
+  constructor(camera, city) {
+    this.camera = camera;
+    this.city = city;
+    this.yaw = Math.PI;
+    this.pitch = 0.16;
+    this.dist = 3.9;
+    this.cur = 3.9;
+    this.carDist = 7.2;
+    this.pivot = new THREE.Vector3();
+    this.shake = 0;
+    this.fov = 62;
+    this.lastManual = -10;
+  }
+
+  update(dt, input, target, settings, time) {
+    const sens = settings.sens || 1;
+    const invert = settings.invert ? -1 : 1;
+    const manual = input.lookX !== 0 || input.lookY !== 0;
+    this.yaw -= input.lookX * 0.0024 * sens;
+    this.pitch = clamp(this.pitch + input.lookY * 0.0024 * sens * invert, -0.55, 1.15);
+    if (manual) this.lastManual = time;
+    if (input.wheel) {
+      if (target.car) this.carDist = clamp(this.carDist + input.wheel * 0.8, 4.5, 14);
+      else this.dist = clamp(this.dist + input.wheel * 0.4, 1.8, 8);
+    }
+    let dist, fov;
+    if (target.car) {
+      const car = target.car;
+      _t.set(car.x, car.y + 1.45, car.z);
+      const sp = Math.abs(car.v);
+      dist = this.carDist + Math.min(sp * 0.05, 2);
+      fov = 63 + Math.min(sp * 0.35, 14);
+      if (time - this.lastManual > 1.3 && sp > 1.5) {
+        const back = car.v < -1 ? car.h + Math.PI : car.h;
+        this.yaw = dampAngle(this.yaw, back, 2.6, dt);
+        this.pitch = damp(this.pitch, 0.2, 1.5, dt);
+      }
+      this.pivot.lerp(_t, 1 - Math.exp(-14 * dt));
+    } else {
+      const p = target.player;
+      const sitting = !!p.seat;
+      _t.set(p.x, p.y + (sitting ? 1.0 : p.swimming ? 0.35 : p.eye + 0.05), p.z);
+      // look over the right shoulder a little
+      const rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
+      _t.x += rx * 0.35;
+      _t.z += rz * 0.35;
+      dist = this.dist;
+      fov = 60 + Math.min(Math.hypot(p.vx, p.vz) * 0.9, 6);
+      this.pivot.lerp(_t, 1 - Math.exp(-(p.grounded ? 18 : 10) * dt));
+      if (this.pivotJump) {
+        this.pivot.copy(_t);
+        this.pivotJump = false;
+      }
+    }
+    this.fov = damp(this.fov, fov, 3, dt);
+    const cp = Math.cos(this.pitch), sp2 = Math.sin(this.pitch);
+    _d.set(-Math.sin(this.yaw) * cp, sp2, -Math.cos(this.yaw) * cp); // from pivot towards the camera
+    // keep the camera out of buildings
+    _o.copy(this.pivot);
+    const hit = this.city.raycast(_o, _d, dist + 0.3);
+    const want = Math.max(0.6, Math.min(dist, hit - 0.35));
+    this.cur = want < this.cur ? damp(this.cur, want, 25, dt) : damp(this.cur, want, 3, dt);
+    const cam = this.camera;
+    cam.position.copy(this.pivot).addScaledVector(_d, this.cur);
+    const g = groundHeight(cam.position.x, cam.position.z);
+    cam.position.y = Math.max(cam.position.y, Math.max(g, onPier(cam.position.x, cam.position.z) ? g : WATER_Y) + 0.28);
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - dt * 2.5);
+      const s = this.shake * 0.12;
+      cam.position.x += (Math.random() - 0.5) * s;
+      cam.position.y += (Math.random() - 0.5) * s;
+      cam.position.z += (Math.random() - 0.5) * s;
+    }
+    cam.lookAt(this.pivot);
+    if (Math.abs(cam.fov - this.fov) > 0.05) {
+      cam.fov = this.fov;
+      cam.updateProjectionMatrix();
+    }
+  }
+}

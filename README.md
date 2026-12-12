@@ -28,6 +28,9 @@ Själva spelen ligger kvar i [EoJ-spel](https://github.com/edhb15/EoJ-spel) och 
 - **[Skrämma läraren](games/skramma-lararen/)** – 3D-spel där du smyger runt i skolan (byggd efter riktiga planritningar), skrämmer lärarna och försöker bli 5 stjärnor efterlyst utan att gå pank. Funkar på iPhone och dator. Se [games/skramma-lararen/README.md](games/skramma-lararen/README.md).
   På kartan är det den stora tegelskolan med klocktornet (och ett spöke på taket) längst ner i Skolgården. Spelet skickar själv `u:time:skramma` och `u:res:skramma-lararen`, så det räknas för bossen, live-flödet och utmaningarna precis som de andra spelen.
 
+- **[Palmera Bay](games/palmera-bay/)** – öppen 3D-värld i tredjepersonsvy: en solig kuststad (egen påhittad stad, inte en kopia av något spel) med art deco-hotell, neonskyltar, strand, pir och en dygnscykel. Folk går på trottoarerna, väntar på grön gubbe, pratar med varandra, sitter på bänkar och kaféer, solar, badar, joggar och dansar på strandbaren på natten – och reagerar på dig. Bilar håller sig i filen och stannar vid rödljus; parkerade bilar kan du köra. Funkar på iPhone och dator. Se [games/palmera-bay/README.md](games/palmera-bay/README.md).
+  **Dolt spel:** det finns inte på kartan, i spellistorna eller i mysteriet/lyckohjulet, och sökmotorer ombeds att inte visa det (`noindex`). Man kommer bara dit om man har länken till `games/palmera-bay/`. Spelet skickar själv `u:time:palmera` var 2:a minut, så speltiden räknas ändå för bossen.
+
 ## Online-delen
 
 Allt delat (boss, live-flöde, mysteriet, rum, dueller) sparas i **samma Supabase-tabell `scores`** som topplistorna i EoJ-spel använder (`js/config.js`). Ingen ny inställning behövs. Världens rader har boards som börjar med `u:` så de aldrig blandas ihop med spelens poäng:
@@ -35,7 +38,7 @@ Allt delat (boss, live-flöde, mysteriet, rum, dueller) sparas i **samma Supabas
 | Board | Betyder |
 |---|---|
 | `u:play:<spel>` | Någon startade ett spel |
-| `u:time:<spel>` | 2 minuters speltid (skickas av spelen själva via `shared/eoj.js` i EoJ-spel; Skrämma läraren från sin `js/leaderboard.js`) → 100 skada |
+| `u:time:<spel>` | 2 minuters speltid (skickas av spelen själva via `shared/eoj.js` i EoJ-spel; Skrämma läraren från sin `js/leaderboard.js`, Palmera Bay från `js/playtime.js`) → 100 skada |
 | `u:res:<topplista>` | Ett resultat i ett spel (skickas av spelen) → skada och duellresultat |
 | `u:boss-n:<nr>:<start>:<k/w>` | En ny boss har kommit (k = förra dog, w = förra vann) |
 | `u:mystery:<datum>` | Löste dagens mysterium (score = poäng) |
