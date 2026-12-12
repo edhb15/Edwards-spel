@@ -485,7 +485,7 @@ function frame(now) {
 
   if (bloom) {
     bloom.strength = 0.18 + night * 0.62;
-    bloom.threshold = lerp(0.95, 0.82, night);
+    bloom.threshold = lerp(6, 0.85, night); // HDR values before tone mapping: by day only real highlights glow
   }
   if (composer) composer.render();
   else renderer.render(scene, camera);

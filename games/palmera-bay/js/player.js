@@ -85,7 +85,7 @@ export class Player {
     if (wading) vmax *= 0.55;
 
     // getting up from a bench, ending emotes
-    if (this.seat && (mag > 0.2 || input.hit('KeyE', 'btn:act', 'Space', 'btn:jump'))) this.standUp(ctx);
+    if (this.seat && (mag > 0.2 || input.hit('Space', 'btn:jump'))) this.standUp(ctx); // E is handled in main.js (it would undo the sit in the same frame)
     if (this.emote === 'dance' && mag > 0.2) this.emote = null;
 
     if (this.seat) {
