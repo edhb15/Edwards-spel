@@ -1,6 +1,40 @@
 {
  "games": [
   {
+   "id": "nu42yz",
+   "by": "Agge thalin",
+   "requested": "2026-12-11T13:34:56.70329+00:00",
+   "idea": {
+    "title": "Grand pri- gokart",
+    "text": "Ett fartfyllt 3D-racingspel där du tävlar mot 11 datorstyrda motståndare på en spännande gokartbana full av loopar och utmaningar. Målet är att komma först i mål efter tre varv. Du kan använda en boost som ökar din hastighet med 50 % i 5 sekunder. Efter varje race får du poäng baserat på din placering. Använd poängen för att köpa snabbare och häftigare fordon: vanlig gokart, PRO-gokart, Batman-gokart, Ninja-gokart och slutligen en riktig Formel 1-bil. Varje nytt fordon blir dyrare ju fler du köper. Bli snabbast och dominera racingbanan!"
+   },
+   "title": "Grand pri- gokart",
+   "emoji": "🏎️",
+   "color": "#ff5533",
+   "tag": "3D • Racing",
+   "desc": "Kör 3 varv mot 11 rivaler på en fartfylld gokartbana, använd turbo och köp snabbare fordon med dina poäng!",
+   "how": "WASD eller piltangenter för att köra, mellanslag för turbo. På mobilen finns stora knappar på skärmen.",
+   "status": "review",
+   "built": "2026-12-12T01:59:23.076Z"
+  },
+  {
+   "id": "s5dcst",
+   "by": "Philip Gais",
+   "requested": "2026-12-11T12:36:56.378892+00:00",
+   "idea": {
+    "title": "Zombiedoggy",
+    "text": "Ett 3d förstaperspektiv skräckspel som utspelas i skogen som har bra grafik är läskigt och ger en rysningar men man ska samlas på ficklampor och köra bil"
+   },
+   "title": "Zombiedoggy",
+   "emoji": "🐶",
+   "color": "#65c94d",
+   "tag": "3D • Första person",
+   "desc": "Kör genom den dimmiga skogen i pannlampssken, samla åtta ficklampor och passa dig för Zombiedoggy som jagar din bil. Tuta för att säga poff!",
+   "how": "Kör med WASD eller pilarna, tuta med mellanslag. På mobilen används knapparna på skärmen.",
+   "status": "review",
+   "built": "2026-12-12T01:55:42.721Z"
+  },
+  {
    "id": "129ai9",
    "by": "August",
    "requested": "2026-12-11T12:33:31.273713+00:00",
@@ -166,8 +200,8 @@
  ],
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
-  "date": "2026-12-11",
-  "built": 10,
+  "date": "2026-12-12",
+  "built": 2,
   "limit": 10
  }
 }

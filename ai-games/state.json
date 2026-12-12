@@ -8,7 +8,9 @@
   "363x5c": "built",
   "w32ebk": "built",
   "rcyhfn": "built",
-  "129ai9": "built"
+  "129ai9": "built",
+  "s5dcst": "built",
+  "nu42yz": "built"
  },
  "tries": {},
  "usedTokens": [
@@ -30,23 +32,15 @@
  ],
  "rebuilds": [],
  "daily": {
-  "date": "2026-12-11",
-  "count": 10,
+  "date": "2026-12-12",
+  "count": 2,
   "names": {
-   "valter": 1,
-   "henry": 1,
-   "august": 2,
-   "elcher": 1,
-   "kattunge": 2
+   "philip gais": 1,
+   "agge thalin": 1
   },
   "games": [
-   "md9gz0",
-   "n4z84h",
-   "jtzi1l",
-   "363x5c",
-   "rcyhfn",
-   "w32ebk",
-   "129ai9"
+   "s5dcst",
+   "nu42yz"
   ]
  }
 }
