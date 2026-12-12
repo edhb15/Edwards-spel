@@ -827,21 +827,6 @@
         iconY = ry - rh - 26;
         break;
       }
-      case 'deco': {
-        // Palmera Bay: a pastel art-deco beach hotel with a neon sign and palm trees
-        const th = s.h * 0.82, tt = base - th;
-        box(x, tt, w, th, 30, '#f7b9c8', { roof: '#ffe3ea' });
-        ctx.fillStyle = '#a9e5d0'; ctx.fillRect(x, tt + th * 0.3, w, 6); ctx.fillRect(x, tt + th * 0.6, w, 6);
-        windows(x, tt + 14, w, th - 50, 4, 4, night, s.x);
-        const glow = 0.6 + 0.4 * Math.sin(t * 3);
-        ctx.save(); ctx.shadowColor = '#ff4fa3'; ctx.shadowBlur = night > 0.25 ? 18 * glow : 6;
-        text('PALMERA', s.x, tt + 8, 15, night > 0.25 ? '#ffd6ec' : '#ff4fa3', 900);
-        ctx.restore();
-        emoji('🌴', x - 8, base - 24, 40);
-        emoji('🌴', x + w + 8, base - 30, 46);
-        iconY = tt - 34;
-        break;
-      }
       case 'tower': {
         const th = s.h * 0.88, tt = base - th;
         box(x, tt, w, th, 36, col, { roof: shade(col, 1.15) });
