@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<script>(function(){function m(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('x')}catch(e){try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(e2){}}})})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Smash the car</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#87ceeb; font-family: "Comic Sans MS", "Trebuchet MS", system-ui, sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #wrap { position:fixed; inset:0; overflow:hidden; }
+  canvas { position:absolute; inset:0; display:block; touch-action:none; }
+
+  /* HUD */
+  #hud { position:absolute; top:8px; left:8px; right:8px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; z-index:5; gap:8px; }
+  .pill { background:rgba(255,255,255,.92); border:3px solid #222; border-radius:999px; padding:6px 14px; font-weight:900; color:#222; box-shadow:0 3px 0 #222; font-size:clamp(13px,2.4vw,19px); white-space:nowrap; }
+  .pill b { color:#e84118; }
+  #muteBtn { pointer-events:auto; cursor:pointer; font-size:18px; padding:6px 12px; }
+  #combo { position:absolute; top:56px; left:50%; transform:translateX(-50%) scale(0); background:#fbc531; border:3px solid #222; border-radius:999px; padding:5px 16px; font-weight:900; font-size:clamp(14px,2.6vw,20px); color:#7f3600; box-shadow:0 3px 0 #222; z-index:5; transition:transform .12s; pointer-events:none; white-space:nowrap; }
+  #combo.on { transform:translateX(-50%) scale(1); }
+
+  /* HP-bar */
+  #hpWrap { position:absolute; top:96px; left:50%; transform:translateX(-50%); width:min(540px,86vw); z-index:5; pointer-events:none; text-align:center; }
+  #hpLabel { font-weight:900; color:#fff; text-shadow:2px 2px 0 #222, -1px -1px 0 #222; font-size:clamp(14px,2.8vw,21px); margin-bottom:4px; }
+  #hpBarOuter { height:20px; background:rgba(0,0,0,.45); border:3px solid #222; border-radius:999px; overflow:hidden; box-shadow:0 3px 0 rgba(0,0,0,.4); }
+  #hpBar { height:100%; width:100%; background:linear-gradient(90deg,#2ed573,#7bed9f); border-radius:999px; transition:width .15s; }
+  #hpText { font-size:12px; font-weight:900; color:#fff; text-shadow:1px 1px 0 #222; margin-top:2px; }
+
+  #announce { position:absolute; top:22%; left:50%; transform:translate(-50%,-50%) scale(.6); z-index:6; pointer-events:none; font-weight:900; font-size:clamp(24px,6vw,46px); color:#fff; text-shadow:3px 3px 0 #e84118, 6px 6px 0 #222; opacity:0; text-align:center; width:94vw; }
+  #announce.show { animation:annPop 1.8s ease forwards; }
+  @keyframes annPop { 0%{opacity:0; transform:translate(-50%,-50%) scale(.5) rotate(-4deg);} 15%{opacity:1; transform:translate(-50%,-50%) scale(1.15) rotate(2deg);} 30%{transform:translate(-50%,-50%) scale(1);} 80%{opacity:1;} 100%{opacity:0; transform:translate(-50%,-60%) scale(1);} }
+
+  /* Verktygsrad */
+  #toolbar { position:absolute; left:50%; transform:translateX(-50%); bottom:max(10px, env(safe-area-inset-bottom)); display:flex; gap:10px; z-index:5; padding:0 6px; }
+  .tool { position:relative; width:clamp(74px,17vw,104px); height:clamp(80px,15vw,100px); background:#fff; border:3px solid #222; border-radius:18px; box-shadow:0 4px 0 #222; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; overflow:hidden; font-family:inherit; transition:transform .08s; }
+  .tool:active { transform:scale(.93); }
+  .tool.selected { background:#ffeaa7; border-color:#e84118; box-shadow:0 4px 0 #e84118, 0 0 0 3px #fbc531; transform:translateY(-4px) scale(1.05); }
+  .tool .icon { font-size:clamp(28px,6vw,40px); line-height:1.1; }
+  .tool .name { font-size:clamp(10px,2.2vw,13px); font-weight:900; color:#222; text-align:center; line-height:1.1; padding:0 2px; }
+  .tool .dmg { font-size:clamp(9px,2vw,11px); font-weight:900; color:#e84118; }
+  .tool.locked { filter:grayscale(1); opacity:.55; }
+  .tool .cdmask { position:absolute; left:0; right:0; bottom:0; height:0%; background:rgba(0,0,0,.28); pointer-events:none; }
+  .tool .key { position:absolute; top:3px; left:6px; font-size:10px; font-weight:900; color:#888; }
+
+  /* Överlägg */
+  .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:20; background:radial-gradient(ellipse at center, rgba(20,20,50,.35), rgba(20,20,50,.72)); padding:14px; }
+  .hidden { display:none !important; }
+  .card { background:#fff8ec; border:4px solid #222; border-radius:26px; box-shadow:0 8px 0 #222, 0 20px 40px rgba(0,0,0,.4); max-width:560px; width:100%; padding:22px 22px 18px; text-align:center; max-height:94vh; overflow-y:auto; }
+  .card .bigcar { font-size:clamp(52px,12vw,76px); animation:bounceCar 1s ease-in-out infinite; display:inline-block; }
+  @keyframes bounceCar { 0%,100%{transform:translateY(0) rotate(-2deg);} 50%{transform:translateY(-10px) rotate(2deg);} }
+  .card h1 { font-size:clamp(30px,7vw,46px); color:#e84118; -webkit-text-stroke:1px #222; text-shadow:3px 3px 0 #fbc531; letter-spacing:.5px; margin:2px 0 6px; }
+  .card h2 { font-size:clamp(26px,6vw,38px); color:#e84118; text-shadow:2px 2px 0 #fbc531; margin:2px 0 6px; }
+  .card p { color:#333; font-size:clamp(14px,3vw,18px); line-height:1.45; font-weight:700; margin:6px 0; }
+  .card .howbox { background:#dff9fb; border:3px dashed #0984e3; border-radius:16px; padding:10px 12px; margin:12px 0; }
+  .card .toolsRow { display:flex; justify-content:center; gap:8px; font-size:clamp(11px,2.6vw,14px); font-weight:900; color:#222; flex-wrap:wrap; margin:6px 0; }
+  .card .toolsRow span { background:#fff; border:2px solid #222; border-radius:999px; padding:4px 10px; box-shadow:0 2px 0 #222; }
+  .bigbtn { font-family:inherit; font-size:clamp(20px,4.5vw,27px); font-weight:900; color:#fff; background:linear-gradient(180deg,#ff7675,#e84118); border:3px solid #222; border-radius:999px; padding:13px 38px; box-shadow:0 6px 0 #7f1d00; cursor:pointer; margin:12px 6px 4px; transition:transform .08s; }
+  .bigbtn:hover { transform:scale(1.05) rotate(-1deg); }
+  .bigbtn:active { transform:translateY(4px); box-shadow:0 2px 0 #7f1d00; }
+  .bigbtn.alt { background:linear-gradient(180deg,#1dd1a1,#10ac84); box-shadow:0 6px 0 #065f46; }
+  .smallbtn { font-family:inherit; font-size:15px; font-weight:900; color:#222; background:#fbc531; border:3px solid #222; border-radius:999px; padding:10px 22px; box-shadow:0 4px 0 #222; cursor:pointer; margin:8px 4px 2px; }
+  .smallbtn:active { transform:translateY(3px); box-shadow:0 1px 0 #222; }
+  .idea { font-size:11px; color:#999; margin-top:12px; font-weight:700; }
+  .stats { display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin:10px 0; }
+  .stat { background:#fff; border:3px solid #222; border-radius:16px; padding:8px 14px; box-shadow:0 3px 0 #222; min-width:100px; }
+  .stat .v { font-size:24px; font-weight:900; color:#e84118; }
+  .stat .l { font-size:11px; font-weight:900; color:#777; text-transform:uppercase; }
+  #hint { position:absolute; bottom:calc(clamp(80px,15vw,100px) + 26px); left:50%; transform:translateX(-50%); z-index:4; pointer-events:none; font-weight:900; color:#fff; text-shadow:2px 2px 0 #222; font-size:clamp(13px,2.8vw,18px); white-space:nowrap; animation:hintPulse 1.4s ease-in-out infinite; }
+  @keyframes hintPulse { 0%,100%{opacity:.65; transform:translateX(-50%) scale(1);} 50%{opacity:1; transform:translateX(-50%) scale(1.06);} }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+
+  <div id="hud">
+    <div class="pill">⭐ Poäng: <b id="scoreTxt">0</b></div>
+    <div class="pill">🚗 Bilar: <b id="carsTxt">0/5</b></div>
+    <button class="pill" id="muteBtn" type="button">🔊</button>
+  </div>
+  <div id="combo">🔥 KOMBO x12</div>
+
+  <div id="hpWrap">
+    <div id="hpLabel">🚗 Bubbelbilen</div>
+    <div id="hpBarOuter"><div id="hpBar"></div></div>
+    <div id="hpText">100 HP kvar</div>
+  </div>
+
+  <div id="announce"></div>
+  <div id="hint">👆 Tryck på bilen för att SMASHA!</div>
+
+  <div id="toolbar"></div>
+
+  <!-- START -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="bigcar">🏏🚗💥</div>
+      <h1>Smash the car</h1>
+      <p>Välkommen till Smash-zonen! Ta sönder bilarna med roliga verktyg – slå, banka och skvätt färg tills varje bil är helt mosad!</p>
+      <div class="toolsRow">
+        <span>🏏 Basebollträ</span><span>🔨 Hammare</span><span>🎳 Bowlingklot</span><span>🎨 Färgkanon</span>
+      </div>
+      <div class="howbox">
+        <p id="howText">🎯 <b>Mål:</b> Smasha <b>5 bilar</b> och samla så många poäng du kan!<br>
+        👆 <b>Tryck på bilen</b> för att slå till där.<br>
+        📱 Välj verktyg med knapparna längst ner.<br>
+        💻 Eller använd tangenterna <b>1–4</b> och <b>Mellanslag</b>.</p>
+      </div>
+      <button class="bigbtn" id="startBtn" type="button">▶ STARTA SMASHEN!</button>
+      <div class="idea">Idé: John</div>
+    </div>
+  </div>
+
+  <!-- VINST -->
+  <div class="overlay hidden" id="winOverlay">
+    <div class="card">
+      <div class="bigcar">🏆🚗💥</div>
+      <h2>DU SMASHADE 5 BILAR!</h2>
+      <p>Grattis, smashmästare! Alla fem bilarna är mosade. Vill du fortsätta smasha ännu starkare bilar?</p>
+      <div class="stats">
+        <div class="stat"><div class="v" id="winScore">0</div><div class="l">Poäng</div></div>
+        <div class="stat"><div class="v" id="winCombo">0</div><div class="l">Bästa kombo</div></div>
+        <div class="stat"><div class="v" id="winCars">5</div><div class="l">Bilar</div></div>
+      </div>
+      <button class="bigbtn alt" id="continueBtn" type="button">🚗 FORTSÄTT SMASHA!</button><br>
+      <button class="smallbtn" id="againBtn" type="button">↺ Spela igen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- Ljud ----------
+let audioCtx = null, muted = false;
+function ensureAudio(){
+  if (!audioCtx){
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function tone(freq, dur, type, vol, delay, slideTo){
+  if (!audioCtx || muted) return;
+  const t = audioCtx.currentTime + (delay || 0);
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+  g.gain.setValueAtTime(vol || 0.15, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur, vol, freq, delay, q){
+  if (!audioCtx || muted) return;
+  const t = audioCtx.currentTime + (delay || 0);
+  const len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i=0;i<len;i++) d[i] = Math.random()*2 - 1;
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 800; f.Q.value = q || 0.8;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol || 0.15, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+  src.start(t);
+}
+function playToolSound(id){
+  if (id === 'bat'){ tone(200,0.14,'sine',0.35,0,60); noise(0.08,0.2,500); }
+  else if (id === 'hammer'){ tone(540,0.09,'square',0.14); tone(880,0.14,'triangle',0.16,0.01); tone(160,0.16,'sine',0.3,0,70); noise(0.07,0.16,2400); }
+  else if (id === 'bowling'){ tone(110,0.28,'sine',0.45,0,40); noise(0.18,0.28,300); tone(300,0.1,'triangle',0.1,0.16,900); }
+  else if (id === 'paint'){ noise(0.28,0.16,3800,0,0.5); noise(0.2,0.1,5200,0.03,0.7); }
+}
+function playPop(){ tone(300,0.12,'square',0.2,0,900); noise(0.25,0.3,900); tone(600,0.2,'triangle',0.2,0.08,1400); tone(900,0.25,'triangle',0.18,0.16,1800); }
+function playWin(){ [523,659,784,1047,784,1047].forEach((f,i)=> tone(f,0.22,'triangle',0.2,i*0.11)); noise(0.4,0.08,5000,0.1,0.5); }
+function playUnlock(){ tone(660,0.12,'triangle',0.2); tone(880,0.12,'triangle',0.2,0.09); tone(1320,0.25,'triangle',0.22,0.18); }
+function playClick(){ tone(700,0.06,'triangle',0.12); }
+document.getElementById('muteBtn').addEventListener('click', function(e){
+  e.stopPropagation(); ensureAudio(); muted = !muted;
+  this.textContent = muted ? '🔇' : '🔊';
+  if (!muted) playClick();
+});
+
+// ---------- Data ----------
+const TOOLS = [
+  { id:'bat',     icon:'🏏', name:'Basebollträ', dmg:11, cd:0.34, score:12, unlockAt:0, words:['BONK!','KLONK!','SMACK!','PANG!'] },
+  { id:'hammer',  icon:'🔨', name:'Hammare',     dmg:21, cd:0.62, score:20, unlockAt:0, words:['KLANG!','BULT!','DUNK!','BAM!'] },
+  { id:'bowling', icon:'🎳', name:'Bowlingklot', dmg:38, cd:1.15, score:34, unlockAt:1, words:['BOOM!','KRAK!','DUNK!','SMASH!'] },
+  { id:'paint',   icon:'🎨', name:'Färgkanon',   dmg:6,  cd:0.20, score:16, unlockAt:2, words:['SPLATT!','SKVÄTT!','FÄRG!','PLASK!'] }
+];
+const CAR_TYPES = [
+  { name:'Bubbelbilen',        color:'#ff4757', type:'small',   hp:110 },
+  { name:'Blå Pickupen',       color:'#3742fa', type:'pickup',  hp:175 },
+  { name:'Taxin Zara',         color:'#ffa502', type:'taxi',    hp:240 },
+  { name:'Gröna Monsterbilen', color:'#2ed573', type:'monster', hp:340 },
+  { name:'Regnbågsbilen',      color:'#fd79a8', type:'rainbow', hp:460 }
+];
+const PAINT_COLORS = ['#ff4757','#ffa502','#2ed573','#1e90ff','#eccc68','#fd79a8','#a55eea','#00d2d3'];
+
+// ---------- State ----------
+let state = 'menu'; // menu | playing | won
+let gameTime = 0;
+let score = 0, smashed = 0, carIndex = 0;
+let selectedTool = 0;
+let nextAllowed = 0;
+let combo = 0, comboTimer = 0, maxCombo = 0, comboMult = 1;
+let shake = 0, carSquash = 0;
+let swing = null; // {tool,x,y,start,dur}
+let particles = [], floaters = [], dents = [], splats = [], smokes = [];
+let car = null;
+let carBounds = { cx:0, cy:0, w:300, h:140, top:0, ground:0 };
+let nextCarTimer = -1, pendingWin = false, endless = false, hintDone = false;
+let dodgeOffset = 0, dodgeTarget = 0, dodgeTimer = 3;
+
+// ---------- DOM ----------
+const scoreTxt = document.getElementById('scoreTxt');
+const carsTxt = document.getElementById('carsTxt');
+const comboEl = document.getElementById('combo');
+const hpLabel = document.getElementById('hpLabel');
+const hpBar = document.getElementById('hpBar');
+const hpText = document.getElementById('hpText');
+const announceEl = document.getElementById('announce');
+const hintEl = document.getElementById('hint');
+const toolbar = document.getElementById('toolbar');
+
+const toolBtns = [];
+TOOLS.forEach((t, i)=>{
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'tool';
+  b.innerHTML = '<span class="key">'+(i+1)+'</span><span class="icon">'+t.icon+'</span><span class="name">'+t.name+'</span><span class="dmg">'+t.dmg+' skada</span><span class="cdmask"></span>';
+  b.addEventListener('pointerdown', function(e){
+    e.stopPropagation(); ensureAudio();
+    if (smashed < t.unlockAt){ announce('🔒 Lås upp genom att smasha fler bilar!'); playClick(); return; }
+    if (selectedTool !== i){ selectedTool = i; playClick(); refreshTools(); }
+  });
+  toolbar.appendChild(b);
+  toolBtns.push(b);
+});
+function refreshTools(){
+  TOOLS.forEach((t,i)=>{
+    toolBtns[i].classList.toggle('selected', i === selectedTool);
+    const locked = smashed < t.unlockAt;
+    toolBtns[i].classList.toggle('locked', locked);
+    const nm = toolBtns[i].querySelector('.name');
+    nm.textContent = locked ? '🔒 ' + t.name : t.name;
+  });
+}
+
+let announceTimeout = null;
+function announce(txt){
+  announceEl.textContent = txt;
+  announceEl.classList.remove('show');
+  void announceEl.offsetWidth;
+  announceEl.classList.add('show');
+  if (announceTimeout) clearTimeout(announceTimeout);
+  announceTimeout = setTimeout(()=> announceEl.classList.remove('show'), 1850);
+}
+
+function updateHUD(){
+  scoreTxt.textContent = score;
+  carsTxt.textContent = Math.min(smashed,5) + '/5' + (smashed > 5 ? ' (+' + (smashed-5) + ')' : '');
+  if (combo >= 3){
+    comboEl.textContent = '🔥 KOMBO x' + combo + '  →  poäng x' + comboMult.toFixed(1).replace('.0','');
+    comboEl.classList.add('on');
+  } else comboEl.classList.remove('on');
+  if (car){
+    hpLabel.textContent = '🚗 ' + car.name + (carIndex >= car.defIdx+1 ? '' : '');
+    const pct = Math.max(0, car.hp / car.maxHp * 100);
+    hpBar.style.width = pct + '%';
+    hpBar.style.background = pct > 50 ? 'linear-gradient(90deg,#2ed573,#7bed9f)' : (pct > 25 ? 'linear-gradient(90deg,#ffa502,#eccc68)' : 'linear-gradient(90deg,#ff4757,#ff6b81)');
+    hpText.textContent = Math.max(0, Math.ceil(car.hp)) + ' HP kvar av ' + car.maxHp + '  •  Skada: ' + Math.round((1 - car.hp/car.maxHp)*100) + '%';
+  }
+}
+
+// ---------- Bil ----------
+function makeCar(idx){
+  const defIdx = idx % CAR_TYPES.length;
+  const cycle = Math.floor(idx / CAR_TYPES.length);
+  const def = CAR_TYPES[defIdx];
+  const maxHp = Math.round(def.hp * (1 + cycle * 0.45));
+  return {
+    defIdx: defIdx, type: def.type, color: def.color,
+    name: def.name + (cycle > 0 ? ' Turbo ' + (cycle+1) : ''),
+    maxHp: maxHp, hp: maxHp,
+    enterT: 0, gone: false, cracks: 0, wheelTilt: 0
+  };
+}
+function spawnNextCar(){
+  car = makeCar(carIndex);
+  dents = []; splats = []; smokes = [];
+  dodgeOffset = 0; dodgeTarget = 0; dodgeTimer = 3 + Math.random()*2;
+  updateHUD();
+}
+function smashCar(){
+  car.gone = true;
+  const bonus = 150 + carIndex * 60;
+  score += bonus;
+  playPop();
+  shake = Math.max(shake, 18);
+  const cx = carBounds.cx, cy = carBounds.cy;
+  const cols = PAINT_COLORS.concat(['#ffffff','#fbc531']);
+  for (let i=0;i<46;i++){
+    const a = Math.random()*Math.PI*2, sp = 120 + Math.random()*380;
+    particles.push({ x:cx, y:cy, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - 140, g:700, life:0, ttl:0.8+Math.random()*0.7, size:6+Math.random()*10, color:cols[(Math.random()*cols.length)|0], star:Math.random()<0.45, rot:Math.random()*6, vr:(Math.random()-0.5)*12 });
+  }
+  for (let i=0;i<14;i++){
+    particles.push({ x:cx+(Math.random()-0.5)*carBounds.w*0.7, y:cy+(Math.random()-0.5)*40, vx:(Math.random()-0.5)*80, vy:-40-Math.random()*60, g:-60, life:0, ttl:0.9, size:14+Math.random()*16, color:'rgba(220,220,230,0.85)', star:false, rot:0, vr:0 });
+  }
+  addFloater(cx, cy - 60, '💥 SMASHAD! +' + bonus, '#fff', 34);
+  smashed++;
+  carIndex++;
+  // Upplåsningar
+  TOOLS.forEach((t,i)=>{
+    if (t.unlockAt === smashed){
+      setTimeout(()=>{ announce(t.icon + ' Nytt verktyg: ' + t.name + '!'); playUnlock(); refreshTools(); }, 700);
+    }
+  });
+  refreshTools();
+  updateHUD();
+  if (smashed >= 5 && !endless){
+    pendingWin = true;
+    nextCarTimer = 1.2;
+  } else {
+    nextCarTimer = 1.2;
+    setTimeout(()=>{ if (state==='playing') announce('🚗 Ny bil på väg: ' + CAR_TYPES[carIndex % CAR_TYPES.length].name + '!'); }, 500);
+  }
+}
+
+// ---------- Effekter ----------
+function addFloater(x, y, text, color, size){
+  floaters.push({ x:x, y:y, text:text, color:color || '#fff', size:size || 26, life:0, ttl:1.0 });
+  if (floaters.length > 14) floaters.shift();
+}
+function burst(x, y, n, colors, power){
+  for (let i=0;i<n;i++){
+    const a = Math.random()*Math.PI*2, sp = (0.4+Math.random()*0.6)*(power||260);
+    particles.push({ x:x, y:y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - 60, g:650, life:0, ttl:0.5+Math.random()*0.5, size:4+Math.random()*7, color:colors[(Math.random()*colors.length)|0], star:Math.random()<0.3, rot:Math.random()*6, vr:(Math.random()-0.5)*14 });
+  }
+  if (particles.length > 350) particles.splice(0, particles.length - 350);
+}
+
+// ---------- Slå ----------
+function doHit(x, y, fromSpace){
+  if (state !== 'playing' || !car || car.gone) return;
+  if (gameTime < nextAllowed) return;
+  const tool = TOOLS[selectedTool];
+  nextAllowed = gameTime + tool.cd;
+  swing = { tool: tool, x: x, y: y, start: gameTime, dur: tool.id==='bowling' ? 0.42 : 0.27 };
+
+  // Kombo
+  combo++; comboTimer = 1.6;
+  if (combo > maxCombo) maxCombo = combo;
+  comboMult = Math.min(3, 1 + Math.floor(combo/6) * 0.5);
+
+  let dmg = tool.dmg;
+  if (tool.id==='bat') dmg = 9 + Math.random()*5;
+  if (tool.id==='paint') dmg = 4 + Math.random()*4;
+  dmg = Math.round(dmg);
+  car.hp -= dmg;
+
+  const gained = Math.round(tool.score * comboMult * (tool.id==='paint' ? 1.4 : 1));
+  score += gained;
+
+  playToolSound(tool.id);
+  shake = Math.max(shake, tool.id==='bowling' ? 15 : tool.id==='hammer' ? 10 : tool.id==='paint' ? 3 : 7);
+  carSquash = 1;
+
+  // Partiklar & spår på bilen
+  const cx = carBounds.cx, top = carBounds.top, w = carBounds.w, h = carBounds.h;
+  if (tool.id === 'paint'){
+    burst(x, y, 20, PAINT_COLORS, 200);
+    for (let i=0;i<5;i++){
+      splats.push({ nx:(x-cx)/w + (Math.random()-0.5)*0.12, ny:(y-top)/h + (Math.random()-0.5)*0.16, r:0.03+Math.random()*0.05, color:PAINT_COLORS[(Math.random()*PAINT_COLORS.length)|0] });
+    }
+    if (splats.length > 90) splats.splice(0, splats.length-90);
+  } else {
+    burst(x, y, tool.id==='bowling' ? 22 : 13, ['#fbc531','#ffffff','#ff7675','#57606f'], 300);
+    dents.push({ nx:(x-cx)/w, ny:(y-top)/h, r:0.035+Math.random()*0.035 });
+    if (dents.length > 70) dents.shift();
+    // Sprickor i rutan om träffen är högt upp
+    const winY = top + h*0.18;
+    if (y < top + h*0.45 && Math.abs(x-cx) < w*0.30 && car.cracks < 5) car.cracks++;
+  }
+  if (car.hp < car.maxHp*0.4 && car.wheelTilt < 1) car.wheelTilt = Math.min(1, car.wheelTilt + 0.34);
+
+  const word = tool.words[(Math.random()*tool.words.length)|0];
+  addFloater(x, y - 46, word, tool.id==='paint' ? PAINT_COLORS[(Math.random()*PAINT_COLORS.length)|0] : '#ffffff', tool.id==='bowling' ? 36 : 27);
+  addFloater(x + 8, y - 14, '+' + gained, '#fbc531', 19);
+
+  if (!fromSpace && !hintDone){ hintDone = true; hintEl.style.display = 'none'; }
+  updateHUD();
+
+  if (car.hp <= 0) smashCar();
+}
+function doMiss(x, y){
+  if (state !== 'playing') return;
+  if (gameTime < nextAllowed) return;
+  const tool = TOOLS[selectedTool];
+  nextAllowed = gameTime + Math.max(0.25, tool.cd * 0.7);
+  swing = { tool: tool, x: x, y: y, start: gameTime, dur: 0.27 };
+  noise(0.15, 0.08, 1200);
+  addFloater(x, y - 30, 'MISS!', '#dfe6e9', 22);
+  combo = 0; comboMult = 1; updateHUD();
+}
+
+// ---------- Rita bakgrund ----------
+function drawBackground(t){
+  const sky = ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#4fc3f7'); sky.addColorStop(0.55,'#b3e5fc'); sky.addColorStop(0.72,'#ffe0b2'); sky.addColorStop(1,'#ffcc80');
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
+
+  // Moln
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  for (let i=0;i<4;i++){
+    const cx = ((i*W*0.33 + t*(8+i*3)) % (W+240)) - 120;
+    const cy = 30 + i*22, s = 0.8 + (i%3)*0.25;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 42*s, 16*s, 0, 0, Math.PI*2);
+    ctx.ellipse(cx+28*s, cy+3, 32*s, 13*s, 0, 0, Math.PI*2);
+    ctx.ellipse(cx-30*s, cy+4, 30*s, 12*s, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+  // Sol
+  ctx.save();
+  ctx.fillStyle = '#ffd32a'; ctx.shadowColor = '#ffd32a'; ctx.shadowBlur = 25;
+  ctx.beginPath(); ctx.arc(W-70, 62, 30, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#ffdd59';
+  ctx.beginPath(); ctx.arc(W-70, 62, 24, 0, Math.PI*2); ctx.fill();
+
+  const groundY = H * 0.70;
+  // Staket
+  ctx.fillStyle = '#a1887f';
+  ctx.fillRect(0, groundY-86, W, 10);
+  ctx.fillStyle = '#8d6e63';
+  for (let x=12; x<W; x+=54) ctx.fillRect(x, groundY-96, 10, 96);
+  // Skylt
+  ctx.save();
+  ctx.translate(W/2, groundY-128); ctx.rotate(-0.02);
+  ctx.fillStyle = '#8d5a2b'; ctx.strokeStyle = '#222'; ctx.lineWidth = 3;
+  roundRect(-120,-22,240,44,10); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = '900 22px "Comic Sans MS", sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('🔨 SMASH-ZONEN 💥', 0, 2);
+  ctx.restore();
+
+  // Mark
+  const gGrad = ctx.createLinearGradient(0,groundY,0,H);
+  gGrad.addColorStop(0,'#95a5a6'); gGrad.addColorStop(0.25,'#7f8c8d'); gGrad.addColorStop(1,'#57606f');
+  ctx.fillStyle = gGrad; ctx.fillRect(0, groundY, W, H-groundY);
+  ctx.fillStyle = '#fbc531'; ctx.fillRect(0, groundY, W, 5);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  for (let x=10; x<W; x+=90) ctx.fillRect(x, groundY + (H-groundY)*0.55, 42, 6);
+
+  // Koner
+  drawCone(40, groundY+16); drawCone(W-52, groundY+16);
+  drawCone(W*0.22, groundY+30);
+  // Däckstack
+  drawTires(86, groundY+8); drawTires(W-96, groundY+8);
+
+  return groundY;
+}
+function drawCone(x, yBase){
+  ctx.save(); ctx.translate(x, yBase);
+  ctx.fillStyle = '#e84118';
+  ctx.beginPath(); ctx.moveTo(0,-34); ctx.lineTo(15,0); ctx.lineTo(-15,0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(-9,-19,18,7);
+  ctx.fillStyle = '#c23616'; ctx.fillRect(-18,-4,36,5);
+  ctx.restore();
+}
+function drawTires(x, yBase){
+  ctx.save(); ctx.translate(x, yBase);
+  for (let i=0;i<3;i++){
+    ctx.fillStyle = '#2f3542';
+    ctx.beginPath(); ctx.ellipse(0, -10 - i*17, 27, 11, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#747d8c';
+    ctx.beginPath(); ctx.ellipse(0, -12 - i*17, 14, 5, 0, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+// ---------- Rita bilen ----------
+function drawCar(t){
+  if (!car || car.gone) return;
+  const groundY = H * 0.70;
+  const isTouchSmall = W < 520;
+  let carW = Math.min(Math.max(W * 0.52, 270), 580);
+  if (car.type === 'monster') carW *= 1.08;
+  const carH = carW * 0.46;
+
+  // Inkörning
+  let enterOff = 0;
+  if (car.enterT < 1){
+    const e = 1 - Math.pow(1 - car.enterT, 3);
+    enterOff = -W * 0.75 * (1 - e);
+  }
+  const bounce = Math.sin(t * 7) * (car.enterT < 1 ? 2.5 : 1.2);
+  const cx = W/2 + enterOff + dodgeOffset;
+  const baseY = groundY - 6 + bounce;
+  const squashY = 1 - carSquash * 0.10;
+  const squashX = 1 + carSquash * 0.06;
+
+  carBounds = { cx: cx, cy: baseY - carH*0.55, w: carW, h: carH, top: baseY - carH, ground: groundY };
+
+  ctx.save();
+  ctx.translate(cx, baseY);
+  ctx.scale(squashX, squashY);
+
+  // Skugga (ritas oskalad-ish under)
+  ctx.save();
+  ctx.scale(1/squashX, 1/squashY);
+  ctx.fillStyle = 'rgba(0,0,0,0.30)';
+  ctx.beginPath(); ctx.ellipse(0, 8, carW*0.46, 14, 0, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  const bodyY = -carH*0.42;          // karossens topp-y (lokalt)
+  const bodyH = carH*0.42;
+  const wheelR = car.type==='monster' ? carW*0.17 : carW*0.105;
+  const wheelLift = car.type==='monster' ? carH*0.22 : 0;
+
+  // Rök bakom bilen vid stor skada
+  // Kaross
+  let bodyGrad;
+  if (car.type === 'rainbow'){
+    bodyGrad = ctx.createLinearGradient(-carW/2, 0, carW/2, 0);
+    bodyGrad.addColorStop(0,'#ff4757'); bodyGrad.addColorStop(0.25,'#ffa502');
+    bodyGrad.addColorStop(0.5,'#2ed573'); bodyGrad.addColorStop(0.75,'#1e90ff'); bodyGrad.addColorStop(1,'#a55eea');
+  } else {
+    bodyGrad = ctx.createLinearGradient(0, bodyY, 0, 0);
+    bodyGrad.addColorStop(0, shade(car.color, 26)); bodyGrad.addColorStop(1, car.color);
+  }
+
+  // Hytt / lastflak beroende på typ
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = '#222'; ctx.lineWidth = 3.5;
+  if (car.type === 'pickup'){
+    // flak bak, hytt fram (höger)
+    roundRect(-carW/2, bodyY + carH*0.06, carW*0.48, bodyH - carH*0.06, 10); ctx.fill(); ctx.stroke();
+    roundRect(carW*0.02, bodyY - carH*0.20, carW*0.36, bodyH + carH*0.20, 12); ctx.fill(); ctx.stroke();
+  } else if (car.type === 'small'){
+    roundRect(-carW*0.38, bodyY - carH*0.16, carW*0.66, bodyH + carH*0.16, 22); ctx.fill(); ctx.stroke();
+  } else {
+    roundRect(-carW*0.42, bodyY - carH*0.24, carW*0.78, bodyH + carH*0.24, 18); ctx.fill(); ctx.stroke();
+  }
+  // Huvudkaross
+  ctx.fillStyle = bodyGrad;
+  roundRect(-carW/2, bodyY, carW, bodyH, 14); ctx.fill(); ctx.stroke();
+
+  // Färgplask på karossen
+  splats.forEach(s=>{
+    const sx = s.nx * carW, sy = -carH + s.ny * carH + carH*0.30;
+    ctx.fillStyle = s.color;
+    ctx.beginPath(); ctx.ellipse(sx, sy, s.r*carW, s.r*carW*0.7, 0.4, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx + s.r*carW*1.1, sy + 3, s.r*carW*0.5, s.r*carW*0.4, 0, 0, Math.PI*2); ctx.fill();
+  });
+
+  // Bucklor
+  dents.forEach(d=>{
+    const dx = d.nx * carW, dy = -carH*0.72 + d.ny * carH*0.62;
+    ctx.fillStyle = 'rgba(0,0,0,0.20)';
+    ctx.beginPath(); ctx.ellipse(dx, dy, d.r*carW, d.r*carW*0.7, 0.3, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(dx, dy, d.r*carW*0.6, d.r*carW*0.45, 0.3, 0, Math.PI*2); ctx.stroke();
+  });
+
+  // Fönster
+  const winY = bodyY - (car.type==='pickup' ? carH*0.14 : carH*0.17);
+  const winH = carH*0.26;
+  ctx.fillStyle = '#dff9fb'; ctx.strokeStyle = '#222'; ctx.lineWidth = 3;
+  if (car.type === 'pickup'){
+    roundRect(carW*0.07, winY, carW*0.26, winH, 8); ctx.fill(); ctx.stroke();
+  } else if (car.type === 'small'){
+    roundRect(-carW*0.32, winY, carW*0.56, winH, 12); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-carW*0.04, winY); ctx.lineTo(-carW*0.04, winY+winH); ctx.strokeStyle='#222'; ctx.stroke();
+  } else {
+    roundRect(-carW*0.36, winY, carW*0.68, winH, 10); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-carW*0.13, winY); ctx.lineTo(-carW*0.13, winY+winH);
+    ctx.moveTo(carW*0.10, winY); ctx.lineTo(carW*0.10, winY+winH);
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 2.5; ctx.stroke();
+  }
+  // Fönstersprickor
+  if (car.cracks > 0){
+    ctx.strokeStyle = 'rgba(30,40,50,0.85)'; ctx.lineWidth = 1.6;
+    const cx0 = car.type==='pickup' ? carW*0.19 : -carW*0.02;
+    const cy0 = winY + winH*0.5;
+    for (let i=0;i<car.cracks*3;i++){
+      const a = (i/(car.cracks*3))*Math.PI*2 + i*1.7;
+      const len = 12 + (i%4)*7 + car.cracks*3;
+      ctx.beginPath(); ctx.moveTo(cx0, cy0);
+      ctx.lineTo(cx0 + Math.cos(a)*len*0.6, cy0 + Math.sin(a)*len*0.35);
+      ctx.lineTo(cx0 + Math.cos(a)*len, cy0 + Math.sin(a)*len*0.55);
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(cx0, cy0, 5+car.cracks*1.5, 0, Math.PI*2); ctx.stroke();
+  }
+  if (car.cracks >= 5){
+    // krossad ruta → stjärnor
+    ctx.font = '16px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('✨', cx0less(car), winY + winH*0.6);
+  }
+
+  // Taxi-skylt & schackmönster
+  if (car.type === 'taxi'){
+    ctx.fillStyle = '#fbc531'; ctx.strokeStyle = '#222'; ctx.lineWidth = 2.5;
+    roundRect(-carW*0.09, winY - carH*0.16, carW*0.18, carH*0.13, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#222'; ctx.font = '900 ' + Math.round(carW*0.055) + 'px "Comic Sans MS", sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('TAXI', 0, winY - carH*0.09);
+    // schackrand
+    for (let i=0;i<14;i++){
+      ctx.fillStyle = i%2 ? '#222' : '#fff';
+      ctx.fillRect(-carW/2 + i*(carW/14), -8, carW/14, 9);
+    }
+  }
+  if (car.type === 'rainbow'){
+    ctx.font = Math.round(carW*0.09) + 'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('⭐', -carW*0.28, bodyY + bodyH*0.45);
+    ctx.fillText('⭐', carW*0.34, bodyY + bodyH*0.45);
+  }
+  if (car.type === 'pickup'){
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = '900 ' + Math.round(carW*0.06) + 'px "Comic Sans MS", sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('🍕 PIZZA', -carW*0.26, bodyY + bodyH*0.35);
+  }
+
+  // Dörrhandtag & list
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-carW/2 + 8, bodyY + bodyH*0.62); ctx.lineTo(carW/2 - 8, bodyY + bodyH*0.62); ctx.stroke();
+  ctx.fillStyle = '#222';
+  ctx.beginPath(); ctx.ellipse(carW*0.16, bodyY + bodyH*0.38, 9, 3.5, 0, 0, Math.PI*2); ctx.fill();
+
+  // Strålkastare & bakljus
+  ctx.fillStyle = '#fff3b0'; ctx.strokeStyle = '#222'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.ellipse(carW*0.47, bodyY + bodyH*0.42, 11, 8, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ff6b81';
+  ctx.beginPath(); ctx.ellipse(-carW*0.47, bodyY + bodyH*0.42, 9, 7, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  // Stötfångare
+  ctx.fillStyle = '#747d8c';
+  roundRect(carW*0.40, -6 - wheelLift*0.2, carW*0.12, 10, 4); ctx.fill(); ctx.stroke();
+  roundRect(-carW*0.52, -6 - wheelLift*0.2, carW*0.12, 10, 4); ctx.fill(); ctx.stroke();
+
+  // Hjul
+  drawWheel(-carW*0.32, -wheelR*0.75 - wheelLift, wheelR, t, false);
+  drawWheel(carW*0.32, -wheelR*0.75 - wheelLift, wheelR, t, true);
+
+  ctx.restore();
+
+  // Svett-dropp / stjärnor runt huvudet när skadad
+  const dmgPct = 1 - car.hp/car.maxHp;
+  if (dmgPct > 0.55){
+    ctx.font = '22px sans-serif'; ctx.textAlign='center';
+    const sx = cx + carW*0.30 + Math.sin(t*6)*4, sy = baseY - carH*1.05 + Math.cos(t*5)*4;
+    ctx.fillText('💫', sx, sy);
+    if (dmgPct > 0.8) ctx.fillText('💨', cx - carW*0.42, baseY - carH*0.75 + Math.sin(t*4)*3);
+  }
+}
+function cx0less(c){ return 0; }
+function drawWheel(x, y, r, t, front){
+  ctx.save(); ctx.translate(x, y);
+  if (front && car && car.wheelTilt > 0) ctx.rotate(car.wheelTilt * 0.22);
+  ctx.fillStyle = '#1e272e'; ctx.strokeStyle = '#222'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#a4b0be';
+  ctx.beginPath(); ctx.arc(0,0,r*0.55,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#57606f';
+  for (let i=0;i<5;i++){
+    const a = t*2 + i*(Math.PI*2/5);
+    ctx.beginPath(); ctx.arc(Math.cos(a)*r*0.34, Math.sin(a)*r*0.34, r*0.16, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.fillStyle = '#222';
+  ctx.beginPath(); ctx.arc(0,0,r*0.16,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function shade(hex, amt){
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n>>16)+amt, g = ((n>>8)&255)+amt, b = (n&255)+amt;
+  r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
+  return '#' + ((r<<16)|(g<<8)|b).toString(16).padStart(6,'0');
+}
+
+// ---------- Verktygssving ----------
+function drawSwing(t){
+  if (!swing) return;
+  const p = (t - swing.start) / swing.dur;
+  if (p >= 1){ swing = null; return; }
+  const tool = swing.tool;
+  ctx.save();
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  if (tool.id === 'bowling'){
+    const ease = p*p;
+    const bx = swing.x, by = swing.y - 320*(1-ease) - 40*(1-p);
+    ctx.font = Math.round(56 + p*14) + 'px sans-serif';
+    ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 5;
+    ctx.fillText('🎳', bx, by);
+  } else if (tool.id === 'paint'){
+    ctx.font = '54px sans-serif';
+    ctx.translate(swing.x + 26, swing.y - 30);
+    ctx.rotate(-0.5 + p*0.7);
+    ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 4;
+    ctx.fillText('🎨', 0, 0);
+  } else {
+    const ang = -1.5 + p*2.6;
+    const size = tool.id==='hammer' ? 62 : 70;
+    ctx.translate(swing.x + Math.cos(ang)*34, swing.y - 26 + Math.sin(ang)*10);
+    ctx.rotate(ang);
+    ctx.font = size + 'px sans-serif';
+    ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 4;
+    ctx.fillText(tool.icon, 0, 0);
+  }
+  ctx.restore();
+  // Stötvåg vid träffögonblicket
+  if (p > 0.55 && p < 0.95){
+    ctx.save();
+    ctx.globalAlpha = (0.95 - p) * 1.4;
+    ctx.strokeStyle = tool.id==='paint' ? PAINT_COLORS[(Math.random()*PAINT_COLORS.length)|0] : '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(swing.x, swing.y, 14 + (p-0.55)*90, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// ---------- Partiklar ----------
+function drawParticles(dt){
+  particles = particles.filter(p => p.life < p.ttl);
+  particles.forEach(p=>{
+    p.life += dt;
+    p.vy += p.g * dt; p.x += p.vx*dt; p.y += p.vy*dt; p.rot += p.vr*dt;
+    const a = Math.max(0, 1 - p.life/p.ttl);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    ctx.fillStyle = p.color;
+    if (p.star){
+      ctx.font = p.size*1.7 + 'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('⭐', 0, 0);
+    } else {
+      ctx.beginPath(); ctx.arc(0,0,p.size*0.5,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  });
+  floaters = floaters.filter(f => f.life < f.ttl);
+  floaters.forEach(f=>{
+    f.life += dt; f.y -= 46*dt;
+    const p = f.life / f.ttl;
+    const scale = p < 0.18 ? (0.5 + p/0.18*0.6) : 1.1 - p*0.12;
+    ctx.save();
+    ctx.globalAlpha = p > 0.7 ? (1-p)/0.3 : 1;
+    ctx.translate(f.x, f.y); ctx.scale(scale, scale);
+    ctx.font = '900 ' + f.size + 'px "Comic Sans MS", sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(20,20,30,0.85)';
+    ctx.strokeText(f.text, 0, 0);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, 0, 0);
+    ctx.restore();
+  });
+  // Rök ur motorhuven
+  if (car && !car.gone && car.hp < car.maxHp*0.4 && Math.random() < 0.22){
+    smokes.push({ x: carBounds.cx + carBounds.w*0.38 + (Math.random()-0.5)*20, y: carBounds.top + carBounds.h*0.30, vy:-34-Math.random()*26, vx:(Math.random()-0.5)*14, r:8+Math.random()*8, life:0, ttl:1.1 });
+  }
+  smokes = smokes.filter(s => s.life < s.ttl);
+  smokes.forEach(s=>{
+    s.life += dt; s.x += s.vx*dt; s.y += s.vy*dt; s.r += 12*dt;
+    ctx.save();
+    ctx.globalAlpha = 0.4 * (1 - s.life/s.ttl);
+    ctx.fillStyle = '#dfe4ea';
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+}
+
+// ---------- Huvudloop ----------
+let lastTs = 0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  const now = ts/1000;
+  let dt = lastTs ? now - lastTs : 0.016;
+  lastTs = now;
+  if (dt > 0.05) dt = 0.05;
+  if (dt < 0) dt = 0;
+  gameTime += dt;
+
+  // Bilens tillstånd
+  if (car && !car.gone && car.enterT < 1) car.enterT = Math.min(1, car.enterT + dt/0.85);
+
+  // Undvikande på senare bilar
+  if (state==='playing' && car && !car.gone && car.defIdx >= 2){
+    dodgeTimer -= dt;
+    if (dodgeTimer <= 0){ dodgeTarget = (Math.random()-0.5)*90; dodgeTimer = 2.4 + Math.random()*2.2; }
+  }
+  dodgeOffset += (dodgeTarget - dodgeOffset) * Math.min(1, dt*3.2);
+
+  // Nästa bil efter smash
+  if (nextCarTimer > 0){
+    nextCarTimer -= dt;
+    if (nextCarTimer <= 0){
+      nextCarTimer = -1;
+      if (pendingWin && state==='playing'){
+        pendingWin = false;
+        state = 'won';
+        document.getElementById('winScore').textContent = score;
+        document.getElementById('winCombo').textContent = maxCombo;
+        document.getElementById('winCars').textContent = smashed;
+        document.getElementById('winOverlay').classList.remove('hidden');
+        playWin();
+        const cx = W/2, cy = H*0.4;
+        for (let i=0;i<50;i++) burst(cx, cy, 1, PAINT_COLORS, 320);
+      } else if (state==='playing'){
+        spawnNextCar();
+      }
+    }
+  }
+
+  // Kombo-timer
+  if (combo > 0){
+    comboTimer -= dt;
+    if (comboTimer <= 0){ combo = 0; comboMult = 1; updateHUD(); }
+  }
+  carSquash = Math.max(0, carSquash - dt*5);
+  shake = Math.max(0, shake - dt*46);
+
+  // Nedkylningsmasker på verktygsknappar
+  TOOLS.forEach((t,i)=>{
+    const remain = Math.max(0, nextAllowed - gameTime);
+    const pct = (selectedTool===i && remain > 0) ? Math.min(100, remain / t.cd * 100) : 0;
+    const mask = toolBtns[i].querySelector('.cdmask');
+    if (mask) mask.style.height = pct + '%';
+  });
+
+  ctx.save();
+  if (shake > 0.2){
+    ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+  }
+  drawBackground(gameTime);
+  drawCar(gameTime);
+  drawParticles(dt);
+  drawSwing(gameTime);
+  ctx.restore();
+}
+requestAnimationFrame(loop);
+
+// ---------- Inmatning ----------
+canvas.addEventListener('pointerdown', function(e){
+  ensureAudio();
+  if (state !== 'playing') return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  const m = 46;
+  const inside = x > carBounds.cx - carBounds.w/2 - m && x < carBounds.cx + carBounds.w/2 + m &&
+                 y > carBounds.top - 30 && y < carBounds.ground + 24 && car && !car.gone;
+  if (inside) doHit(x, y, false); else doMiss(x, y);
+});
+window.addEventListener('keydown', function(e){
+  ensureAudio();
+  if (e.code === 'Space'){
+    e.preventDefault();
+    if (state === 'playing' && car && !car.gone){
+      const jitterX = (Math.random()-0.5)*carBounds.w*0.3;
+      const jitterY = carBounds.top + carBounds.h*(0.35 + Math.random()*0.3);
+      doHit(carBounds.cx + jitterX, jitterY, true);
+      if (!hintDone){ hintDone = true; hintEl.style.display = 'none'; }
+    }
+  }
+  const numMap = { Digit1:0, Digit2:1, Digit3:2, Digit4:3, Numpad1:0, Numpad2:1, Numpad3:2, Numpad4:3 };
+  if (e.code in numMap){
+    const i = numMap[e.code], t = TOOLS[i];
+    if (smashed >= t.unlockAt && selectedTool !== i){ selectedTool = i; playClick(); refreshTools(); }
+    else if (smashed < t.unlockAt) announce('🔒 Lås upp genom att smasha fler bilar!');
+  }
+  if (e.code === 'Enter' && state === 'menu') startGame();
+});
+document.addEventListener('visibilitychange', function(){ lastTs = 0; });
+
+// ---------- Spelstart / omstart ----------
+function resetGame(){
+  score = 0; smashed = 0; carIndex = 0;
+  selectedTool = 0; nextAllowed = 0;
+  combo = 0; comboTimer = 0; maxCombo = 0; comboMult = 1;
+  shake = 0; carSquash = 0; swing = null;
+  particles = []; floaters = []; nextCarTimer = -1; pendingWin = false; endless = false; hintDone = false;
+  hintEl.style.display = '';
+  spawnNextCar();
+  refreshTools();
+  updateHUD();
+}
+function startGame(){
+  ensureAudio(); playClick();
+  document.getElementById('startOverlay').classList.add('hidden');
+  document.getElementById('winOverlay').classList.add('hidden');
+  resetGame();
+  state = 'playing';
+  announce('🚗 Smasha Bubbelbilen!');
+  burst(carBounds.cx || W/2, (carBounds.cy || H*0.5), 18, ['#fbc531','#ffffff','#ff7675'], 260);
+}
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('againBtn').addEventListener('click', startGame);
+document.getElementById('continueBtn').addEventListener('click', function(){
+  ensureAudio(); playClick();
+  document.getElementById('winOverlay').classList.add('hidden');
+  endless = true;
+  state = 'playing';
+  announce('♾️ Oändligt läge! Bilarna blir starkare!');
+  spawnNextCar();
+});
+
+// Startdemo-bil bakom startskärmen
+spawnNextCar();
+refreshTools();
+updateHUD();
+if ('ontouchstart' in window){
+  document.getElementById('howText').innerHTML =
+    '🎯 <b>Mål:</b> Smasha <b>5 bilar</b> och samla så många poäng du kan!<br>' +
+    '👆 <b>Tryck på bilen</b> för att slå till där.<br>' +
+    '🔧 Välj verktyg med de stora knapparna längst ner.<br>' +
+    '🔒 Nya verktyg låses upp när du smasar fler bilar!';
+  hintEl.textContent = '👆 Tryck på bilen för att SMASHA!';
+}
+</script>
+</body>
+</html>
