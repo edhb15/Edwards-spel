@@ -1,11 +1,13 @@
 # Spelfabriken – AI bygger spelen som spelarna beskriver
 
 I världen finns en ny byggnad, **🤖 Spelfabriken** (längst ner, under Mitt rum), och en knapp **🤖 Bygg ett spel** i menyn.
-Där skriver man ett namn och beskriver spelet man vill ha. En AI bygger spelet via [OpenRouter](https://openrouter.ai) (som standard de gratis modellerna Muse Ember 1.1 från Meta och, som reserv, Flint 1.1 från Recursive), och sedan granskar admin det.
+Där skriver man ett namn och beskriver spelet man vill ha. Admin säger OK till idén (eller tar bort den), en AI bygger spelet via [OpenRouter](https://openrouter.ai) (som standard de gratis modellerna Muse Ember 1.1 från Meta och, som reserv, Flint 1.1 från Recursive), och sedan granskar admin det.
 Godkända spel får en egen spelautomat i världen, bredvid fabriken, och syns i **Alla spel**.
 
 ```
-Spelare beskriver ett spel ─► rader i Supabase ─► roboten (GitHub Actions, var 5:e minut)
+Spelare beskriver ett spel ─► rader i Supabase ─► Admin: 💡 ✅ Bygg spelet  (eller 🗑️ Ta bort idén)
+                                                     │
+                                                  roboten (GitHub Actions, var 5:e minut)
                                                      │  AI:n bygger spelet (OpenRouter)
                                                      ▼
                                    ai-games/games/<id>.html + ai-games/games.json
@@ -44,10 +46,13 @@ https://edhb15.github.io/edwards-spel/?admin&code=DIN-KOD
 
 | Avdelning | Vad du kan göra |
 |---|---|
+| 💡 Nya idéer – väntar på ditt OK | ✅ **Bygg spelet** eller 🗑️ **Ta bort idén**. En borttagen idé byggs aldrig och texten sparas inte |
 | 🔍 Att granska | ▶ **Testa här** (spelet öppnas på sidan), ↗ Ny flik, ✅ **Godkänn**, ❌ Neka, 🔁 Bygg om |
-| 🛠️ På väg | Idéer som väntar eller byggs just nu |
+| 🛠️ På väg | Idéer som väntar på roboten eller byggs just nu. 🗑️ Ta bort idén går fortfarande |
 | 🌍 Publicerade i världen | 🗑️ Ta bort från världen, 🔁 Bygg om |
 | 🗂️ Nekade, borttagna och misslyckade | 🔁 Bygg om (t.ex. om AI:n misslyckades) |
+
+**Nya idéer kollar du först** (så är det från början): inget byggs förrän du har tryckt ✅ Bygg spelet. Spelaren ser "Admin kollar din idé först". Är du borta en tid kan du trycka **Bygg direkt i stället** högst upp på sidan; då bygger roboten alla nya idéer själv (även de som väntar), och du kan fortfarande neka spelen efteråt. Samma knapp slår på det igen. Idéer som ingen har sagt OK till på 7 dagar försvinner.
 
 Knapparna gör inte ändringen direkt: de skickar ett signerat beslut som roboten utför vid nästa körning (oftast inom 5–10 minuter, sedan någon minut till för GitHub Pages). Sidan visar "väntar på roboten" så länge.
 Skriver man fel kod står det **Fel kod.**
@@ -58,7 +63,7 @@ Skriver man fel kod står det **Fel kod.**
 - **Det är gratis** med standardmodellerna (de slutar på `:free`), och reservmodellen är också gratis, så det kan aldrig kosta något. Byter du `AI_MODEL` till en modell som inte är gratis kostar varje spel krediter, och då syns kostnaden i loggen för körningen (*Actions → Spelfabriken*) och på [openrouter.ai/activity](https://openrouter.ai/activity).
 - Gratismodellerna har gränser hos OpenRouter: **20 anrop i minuten och 50 om dagen** (1 000 om dagen om kontot någon gång har köpt krediter för minst 10 dollar). Roboten gör högst ett anrop per spel och bygger högst 10 spel om dagen, så det räcker. Blir det ändå fullt väntar spelen i kön till nästa körning, de försvinner inte.
 - Gratismodellerna är mindre och snabbare än de stora betalmodellerna, så spelen kan bli enklare. Vill du ha bättre spel kan du sätta `AI_MODEL` till t.ex. `anthropic/claude-opus-5.5` (kostar ungefär 3–5 kr per spel).
-- Det tar oftast **5–15 minuter** från beställning till färdigt spel. GitHub kör ibland schemalagda jobb lite senare än var 5:e minut.
+- Det tar oftast **5–15 minuter** från ditt OK (eller från beställningen, om idéer byggs direkt) till färdigt spel. GitHub kör ibland schemalagda jobb lite senare än var 5:e minut.
 - GitHub stänger av schemalagda jobb i repon där inget har hänt på 60 dagar. Då startar du det igen under *Actions → Spelfabriken → Enable workflow*.
 
 Valfria inställningar (**Settings → Secrets and variables → Actions → Variables**):
@@ -76,6 +81,7 @@ Valfria inställningar (**Settings → Secrets and variables → Actions → Var
 
 - Spelen körs i en **sandlåda** (`<iframe sandbox>`) på `play.html`. De kan inte läsa resten av sidan, inte skicka något till internet (roboten lägger in en Content-Security-Policy i varje spel) och inte spara något mellan besöken.
 - AI:n får tydliga regler: barnvänligt (från 7 år), inget blod, inga elaka saker om riktiga personer. Ber någon om ett känt spel (t.ex. Minecraft) blir det ett eget spel i samma stil, med egna namn och figurer. Går en idé inte alls att göra snäll byggs den inte (den hamnar under *Misslyckade* med en förklaring). Fula ord i namnet tas bort.
+- **Ingen idé byggs innan du har sagt OK** (om du inte har valt *Bygg direkt*), och dumma idéer kan du ta bort innan de blir spel.
 - **Inget spel syns i världen innan du har godkänt det.** Den som beställde spelet kan testa sitt eget spel innan dess (det står "Väntar på granskning" på det).
 - Admin-besluten kan inte förfalskas utan koden, och samma beslut kan inte skickas igen.
 
@@ -105,7 +111,7 @@ Valfria inställningar (**Settings → Secrets and variables → Actions → Var
 |---|---|
 | `u:aq:<id>:<del>:<text>` | En idé. Texten (namn + beskrivning) delas upp på flera rader eftersom board får vara högst 60 tecken. `score` = antal delar, `name` = vem som beställde |
 | `u:ab:<id>` | Roboten har börjat bygga spelet |
-| `u:av:<id>:<beslut>:<tid>:<token>` | Ett admin-beslut (1 godkänn, 2 neka, 3 ta bort, 4 bygg om), signerat med admin-koden |
+| `u:av:<id>:<beslut>:<tid>:<token>` | Ett admin-beslut (1 godkänn, 2 neka, 3 ta bort från världen, 4 bygg om, 5 ta bort idén, 6 OK till idén, 7/8 med id `config`: bygg nya idéer direkt / kolla dem först), signerat med admin-koden |
 | `u:play:ai`, `u:time:ai` | Någon spelar ett AI-spel (räknas i live-flödet och för bossen) |
 
 ### Köra roboten själv

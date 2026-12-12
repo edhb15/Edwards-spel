@@ -106,7 +106,9 @@
     if (st === 'rejected') return { icon: '🙈', text: 'Admin valde att inte lägga ut det här spelet i världen.', end: true };
     if (st === 'removed') return { icon: '🗑️', text: 'Spelet är borttaget från världen.', end: true };
     if (st === 'failed') return { icon: '😵', text: (g && g.note) || 'Det gick inte att bygga spelet.', end: true };
+    if (st === 'dropped') return { icon: '🗑️', text: 'Admin tog bort idén innan den byggdes. Hitta på en ny!', end: true };
     if (building[id]) return { icon: '🛠️', text: 'AI:n bygger ditt spel just nu… Det brukar ta några minuter.', busy: true };
+    if (!g && list.reviewIdeas !== false) return { icon: '💡', text: 'Admin kollar din idé först. Sedan bygger AI:n spelet – det tar några minuter.', wait: true };
     const s = list.stats;
     if (s && s.date === W.today() && s.built >= s.limit) return { icon: '⏳', text: 'Spelfabriken har byggt så många spel den hinner idag. Ditt spel byggs i morgon!', wait: true };
     return { icon: '⏳', text: 'I kö. Roboten vaknar ungefär var 5:e minut och börjar bygga.', wait: true };
@@ -125,6 +127,7 @@
         if (g.status === 'review') toast('🤖 Ditt spel "' + g.title + '" är klart! Gå till Spelfabriken och testa.', 'big');
         if (g.status === 'approved') toast('🌍 "' + g.title + '" är godkänt och står nu i världen!', 'big');
         if (g.status === 'failed') toast('😵 Spelfabriken kunde inte bygga "' + (g.title || m.title) + '".');
+        if (g.status === 'dropped') toast('🗑️ Admin tog bort idén "' + m.title + '". Hitta på en ny!');
       }
       seen[m.id] = g.status;
       changed = true;
@@ -237,7 +240,7 @@
       return h('div', null,
         h('p', { class: 'lead' }, 'Beskriv spelet du drömmer om – så bygger AI:n det åt dig! När det är klart kan du spela det direkt. Om admin tycker att det är bra hamnar det i världen så att alla kan spela det.'),
         form,
-        h('p', { class: 'muted small' }, '⏱️ Det tar oftast 5–15 minuter. Du kan stänga rutan och utforska världen under tiden – du får en notis när spelet är klart. Skriv inga riktiga namn och inget hemligt eller elakt: idén skickas till en AI och kan läsas av admin.'));
+        h('p', { class: 'muted small' }, (list.reviewIdeas !== false ? '⏱️ Admin kollar idén först, sedan bygger AI:n den på några minuter.' : '⏱️ Det tar oftast 5–15 minuter.') + ' Du kan stänga rutan och utforska världen under tiden – du får en notis när spelet är klart. Skriv inga riktiga namn och inget hemligt eller elakt: idén skickas till en AI och kan läsas av admin.'));
     }
     function minePane() {
       const m = mine();
@@ -247,7 +250,7 @@
         const s = statusOf(x.id);
         return h('li', { class: 'ai-item' + (s.busy ? ' busy' : '') }, tile(g),
           h('div', null,
-            h('b', null, g.title || x.title || 'Mitt spel'), h('small', { class: 'muted' }, ' · ' + W.ago(new Date(x.t).toISOString())),
+            h('b', null, (g.status === 'dropped' ? x.title : g.title) || x.title || 'Mitt spel'), h('small', { class: 'muted' }, ' · ' + W.ago(new Date(x.t).toISOString())),
             h('p', { class: 'ai-status' }, h('span', { class: s.busy ? 'ai-spin' : '' }, s.icon), ' ', s.text),
             s.ready ? h('div', { class: 'row' }, btn('▶ Spela', () => play(g), 'chip'), s.live ? btn('📤 Dela', () => share(g), 'chip ghost') : null) : null));
       }));

@@ -7,7 +7,9 @@
 // Rows in "scores" (board is at most 60 characters, so long texts are split into several rows):
 //   u:aq:<id>:<part>:<text>               an idea, part 0..n-1 (base 36), score = n. Text = title + "\n" + description
 //   u:ab:<id>                             the robot has started building the game
-//   u:av:<id>:<action>:<time>:<token>     an admin decision: 1 approve, 2 reject, 3 remove from the world, 4 build again
+//   u:av:<id>:<action>:<time>:<token>     an admin decision: 1 approve, 2 reject, 3 remove from the world, 4 build again,
+//                                         5 remove an idea before it is built, 6 OK an idea (build it),
+//                                         7/8 (id "config") build new ideas directly / wait for the admin's OK first
 //
 // The token proves that the admin code was used: PBKDF2-SHA256(code, "eoj-ai|<id>|<action>|<time>").
 // The code itself is only in the GitHub secret ADMIN_CODE, never in the repository.
@@ -48,7 +50,7 @@ const TIMEOUT_MS = 15 * 60 * 1000;
 const REFUSED = 'AI:n ville inte bygga det här spelet. Försök beskriva ett snällare spel!';
 
 const ID = /^[a-z0-9]{6}$/;
-const ACTIONS = { 1: 'approve', 2: 'reject', 3: 'remove', 4: 'rebuild' };
+const ACTIONS = { 1: 'approve', 2: 'reject', 3: 'remove', 4: 'rebuild', 5: 'drop', 6: 'build', 7: 'auto', 8: 'review' };
 // the same list as player names in js/core.js (without "sex", which is also the number six)
 const BAD = ['fitta', 'kuk', 'hora', 'jävla', 'javla', 'neger', 'nigg', 'fuck', 'shit', 'cunt', 'dick', 'bitch', 'whore', 'slut', 'cock', 'pussy', 'hitler', 'nazi', 'rape', 'våldt', 'bög', 'fag', 'retard', 'mongo', 'porr', 'porn'];
 
@@ -150,7 +152,7 @@ export function parseRequests(rows) {
 export function parseAdmin(rows) {
   const out = [];
   for (const r of rows) {
-    const m = /^u:av:([a-z0-9]{6}):([1-4]):([0-9a-z]{1,10}):([A-Za-z0-9_-]{32})$/.exec(r.board);
+    const m = /^u:av:([a-z0-9]{6}):([1-8]):([0-9a-z]{1,10}):([A-Za-z0-9_-]{32})$/.exec(r.board);
     if (!m) continue;
     out.push({ id: m[1], action: ACTIONS[m[2]], a: m[2], ts: m[3], token: m[4], at: r.created_at });
   }
@@ -304,7 +306,7 @@ async function main() {
   state.seen = state.seen || {};
   state.tries = state.tries || {};
   state.usedTokens = state.usedTokens || [];
-  state.rebuilds = state.rebuilds || []; // games the admin asked to build again: they don't count against the person's limit
+  state.rebuilds = state.rebuilds || []; // games the admin asked to build (rebuilds and OK'd ideas): they don't count against the person's limit
   const byId = Object.fromEntries(data.games.map((g) => [g.id, g]));
   const fileOf = (id) => path.join(GAME_DIR, id + '.html');
   const removeFile = (id) => { try { fs.unlinkSync(fileOf(id)); } catch (e) {} };
@@ -332,6 +334,40 @@ async function main() {
     state.usedTokens.push(a.token);
     const g = byId[a.id];
     const now = new Date().toISOString();
+    if (a.action === 'auto' || a.action === 'review') {
+      data.reviewIdeas = a.action === 'review';
+      done.push(data.reviewIdeas ? 'nya idéer väntar på admin' : 'nya idéer byggs direkt');
+      continue;
+    }
+    if (a.action === 'drop') {
+      // the idea is never built; its text is not saved (it may be the reason it was removed)
+      const req = requests.find((r) => r.id === a.id);
+      if (g || req) {
+        const entry = { id: a.id, by: (g && g.by) || req.by, requested: (g && g.requested) || req.at, title: 'Borttagen idé', emoji: '🗑️', status: 'dropped', decided: now };
+        if (g) data.games[data.games.indexOf(g)] = entry;
+        else data.games.push(entry);
+        byId[a.id] = entry;
+      }
+      removeFile(a.id);
+      state.seen[a.id] = 'dropped';
+      delete state.tries[a.id];
+      state.rebuilds = state.rebuilds.filter((id) => id !== a.id);
+      done.push('tog bort idén ' + a.id);
+      continue;
+    }
+    if (a.action === 'build') {
+      // the admin said OK to an idea: it gets an entry with status "queued", and queued games are built
+      const req = requests.find((r) => r.id === a.id);
+      if (!g && req && !state.seen[a.id]) {
+        const title = isBad(req.title) ? '' : req.title;
+        const entry = { id: a.id, by: req.by, requested: req.at, idea: { title, text: req.text }, title: title || 'Nytt spel', status: 'queued' };
+        data.games.push(entry);
+        byId[a.id] = entry;
+        if (!state.rebuilds.includes(a.id)) state.rebuilds.push(a.id);
+        done.push('godkände idén ' + a.id);
+      }
+      continue;
+    }
     if (a.action === 'rebuild') {
       if (g) { removeFile(a.id); g.status = 'queued'; g.note = 'Byggs om'; delete g.approved; }
       delete state.seen[a.id];
@@ -353,9 +389,12 @@ async function main() {
   daily.games = daily.games || []; // the games that count against someone's limit today (a retry after an error counts once)
   const canBuild = MOCK || !!env.OPENROUTER_API_KEY;
   if (!canBuild) log('OPENROUTER_API_KEY is not set: no games are built.');
+  // new ideas wait for the admin's OK (on admin.html) unless the admin turned that off
+  const reviewIdeas = data.reviewIdeas !== false;
   let builtNow = 0;
   for (const req of requests) {
     if (state.seen[req.id]) continue;
+    if (reviewIdeas && !(byId[req.id] && byId[req.id].status === 'queued')) continue;
     if (!canBuild || builtNow >= PER_RUN || daily.count >= DAILY_LIMIT) break;
     const who = req.by.toLowerCase();
     // a rude title is dropped (the AI names the game instead); the description is checked by the AI's content rules and the admin
