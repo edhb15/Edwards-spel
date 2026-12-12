@@ -10,7 +10,9 @@
   "rcyhfn": "built",
   "129ai9": "built",
   "s5dcst": "built",
-  "nu42yz": "built"
+  "nu42yz": "built",
+  "5dwwc8": "built",
+  "l0pwfp": "built"
  },
  "tries": {},
  "usedTokens": [
@@ -28,19 +30,25 @@
   "OojsFDkc1CaJqLDyOPFP40Wybyp2r_jn",
   "VVDB67Grqn2_FOd4RpHcf3VGilvxDchL",
   "pbhkWvuiawtcMZE03ynhYPJA2bl-NNCz",
-  "OL_8C4MgFPP_eQyAGYI-Tahu6MPbkqhz"
+  "OL_8C4MgFPP_eQyAGYI-Tahu6MPbkqhz",
+  "oaDA6jjOityso7kFOJuu1oty08YUxEAx",
+  "JlqNEVSPtTiGTAXecKXcsmgC2qlt6Tj3"
  ],
  "rebuilds": [],
  "daily": {
   "date": "2026-12-12",
-  "count": 2,
+  "count": 4,
   "names": {
    "philip gais": 1,
-   "agge thalin": 1
+   "agge thalin": 1,
+   "kattunge": 1,
+   "valter": 1
   },
   "games": [
    "s5dcst",
-   "nu42yz"
+   "nu42yz",
+   "5dwwc8",
+   "l0pwfp"
   ]
  }
 }
