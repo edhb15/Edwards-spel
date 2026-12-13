@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<script>(function(){function m(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('x')}catch(e){try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(e2){}}})})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bygg en segelbåt!</title>
+<script src="../lib/three.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin:0; padding:0; -webkit-tap-highlight-color: transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; overscroll-behavior:none; }
+  body {
+    font-family: "Trebuchet MS", "Comic Sans MS", Verdana, system-ui, sans-serif;
+    background:#7fd4f2; color:#17384a; user-select:none; -webkit-user-select:none;
+    touch-action:none;
+  }
+  #scene { position:fixed; inset:0; touch-action:none; }
+  #scene canvas { display:block; }
+  .hidden { display:none !important; }
+
+  /* ---------- HUD (lopp) ---------- */
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:10; }
+  .hudTop {
+    position:absolute; top:10px; left:10px; right:10px;
+    display:flex; align-items:flex-start; gap:10px;
+  }
+  .pill {
+    background:rgba(255,255,255,.92); border-radius:999px; padding:8px 14px;
+    font-weight:800; font-size:16px; box-shadow:0 3px 10px rgba(0,50,80,.25);
+    white-space:nowrap; border:2px solid #bfe6f5;
+  }
+  .progressWrap { flex:1; max-width:560px; margin:0 auto; }
+  .progressLabel {
+    display:flex; justify-content:space-between; font-weight:800; font-size:14px;
+    color:#fff; text-shadow:0 2px 4px rgba(0,60,100,.6); margin-bottom:4px; padding:0 2px;
+  }
+  .trackBar {
+    position:relative; height:16px; background:rgba(0,60,100,.45);
+    border:2px solid rgba(255,255,255,.85); border-radius:999px; overflow:visible;
+  }
+  #progressFill {
+    height:100%; width:0%; border-radius:999px;
+    background:linear-gradient(90deg,#ffd23f,#ff9f1c); transition:width .1s linear;
+  }
+  .pMark {
+    position:absolute; top:50%; transform:translate(-50%,-50%);
+    font-size:11px; width:16px; height:16px; line-height:15px; text-align:center;
+    border-radius:50%; background:#888; border:2px solid #fff; pointer-events:none;
+  }
+  .pMark.player { font-size:18px; background:transparent; border:none; width:24px; height:24px; line-height:22px; z-index:2; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+  #pauseBtn { pointer-events:auto; cursor:pointer; font-size:16px; }
+  #pauseBtn:active { transform:scale(.92); }
+  #standings {
+    position:absolute; top:72px; right:12px; background:rgba(255,255,255,.85);
+    border-radius:14px; padding:8px 12px; font-size:13px; font-weight:700; line-height:1.5;
+    box-shadow:0 3px 10px rgba(0,50,80,.2); min-width:140px; border:2px solid #bfe6f5;
+  }
+  #standings .me { color:#e07b00; }
+  #hudSpeed {
+    position:absolute; bottom:22px; left:50%; transform:translateX(-50%);
+    background:rgba(0,60,100,.65); color:#fff; font-weight:800; font-size:17px;
+    padding:8px 18px; border-radius:999px; border:2px solid rgba(255,255,255,.6);
+  }
+  #boostBadge {
+    position:absolute; top:96px; left:50%; transform:translateX(-50%);
+    background:linear-gradient(90deg,#00d4ff,#0077ff); color:#fff; font-weight:900;
+    font-size:19px; padding:8px 20px; border-radius:999px; box-shadow:0 4px 14px rgba(0,119,255,.5);
+    animation:pulse .4s infinite alternate;
+  }
+  @keyframes pulse { from{transform:translateX(-50%) scale(1);} to{transform:translateX(-50%) scale(1.1);} }
+  #raceMsg {
+    position:absolute; top:30%; left:50%; transform:translate(-50%,-50%) scale(.7);
+    font-size:clamp(24px,5vw,44px); font-weight:900; color:#fff; text-align:center; width:90%;
+    text-shadow:0 3px 0 #0077a8, 0 6px 14px rgba(0,0,0,.4); opacity:0; transition:all .18s; pointer-events:none;
+  }
+  #raceMsg.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #floatLayer { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .floatMoney {
+    position:absolute; left:50%; top:55%; font-weight:900; font-size:24px; color:#ffd23f;
+    text-shadow:0 2px 0 #b97b00, 0 3px 8px rgba(0,0,0,.4); animation:floatUp .95s ease-out forwards;
+  }
+  @keyframes floatUp { to { transform:translateY(-80px); opacity:0; } }
+  .touchControls {
+    position:absolute; bottom:16px; left:16px; right:16px; display:none;
+    justify-content:space-between; pointer-events:none;
+  }
+  body.touch #hud.racing .touchControls { display:flex; }
+  .touchControls button {
+    pointer-events:auto; width:78px; height:78px; border-radius:50%; border:3px solid #fff;
+    background:rgba(0,119,168,.75); color:#fff; font-size:34px; font-weight:900;
+    box-shadow:0 5px 14px rgba(0,0,0,.35); touch-action:none; cursor:pointer;
+  }
+  .touchControls button.active { background:#ff9f1c; transform:scale(.93); }
+  #countdown {
+    position:fixed; top:38%; left:50%; transform:translate(-50%,-50%); z-index:25;
+    font-size:clamp(70px,16vw,150px); font-weight:900; color:#fff; pointer-events:none;
+    text-shadow:0 5px 0 #0077a8, 0 10px 24px rgba(0,0,0,.45);
+  }
+  #countdown.pop { animation:pop .35s ease-out; }
+  @keyframes pop { 0%{transform:translate(-50%,-50%) scale(1.7);} 100%{transform:translate(-50%,-50%) scale(1);} }
+
+  /* ---------- Varv / verkstad ---------- */
+  #workshop { position:fixed; inset:0; z-index:11; pointer-events:none; }
+  .workTop {
+    position:absolute; top:10px; left:10px; right:10px; display:flex; align-items:center; gap:10px;
+  }
+  .moneyPill { background:#fff3c4; border-color:#ffd23f; font-size:18px; }
+  .workTitle {
+    flex:1; text-align:center; font-size:clamp(20px,4vw,30px); font-weight:900; color:#fff;
+    text-shadow:0 3px 0 #0077a8, 0 5px 12px rgba(0,0,0,.35);
+  }
+  #raceBtn {
+    pointer-events:auto; position:absolute; top:66px; left:50%; transform:translateX(-50%);
+    background:linear-gradient(180deg,#38d35f,#16a34a); color:#fff; border:3px solid #fff;
+    font-size:clamp(18px,3.4vw,24px); font-weight:900; padding:13px 30px; border-radius:999px;
+    box-shadow:0 6px 16px rgba(0,100,40,.45); cursor:pointer; font-family:inherit;
+    animation:bobBtn 1.2s ease-in-out infinite;
+  }
+  #raceBtn:hover { filter:brightness(1.1); }
+  #raceBtn:active { transform:translateX(-50%) scale(.95); }
+  @keyframes bobBtn { 0%,100%{transform:translateX(-50%) translateY(0);} 50%{transform:translateX(-50%) translateY(-5px);} }
+  #workHint {
+    position:absolute; top:128px; left:50%; transform:translateX(-50%);
+    background:rgba(255,255,255,.92); border-radius:999px; padding:7px 16px; font-weight:800;
+    font-size:14px; box-shadow:0 3px 10px rgba(0,50,80,.25); white-space:nowrap; max-width:94vw;
+    overflow:hidden; text-overflow:ellipsis;
+  }
+  .statsBox {
+    position:absolute; left:12px; top:150px; background:rgba(255,255,255,.9); border-radius:16px;
+    padding:10px 14px; width:178px; box-shadow:0 3px 12px rgba(0,50,80,.25); border:2px solid #bfe6f5;
+    font-size:13px; font-weight:800;
+  }
+  .statsBox .row { display:flex; align-items:center; gap:6px; margin:5px 0; }
+  .statsBox .bar { flex:1; height:10px; background:#dceef7; border-radius:99px; overflow:hidden; }
+  .statsBox .fill { height:100%; background:linear-gradient(90deg,#00a6d6,#38d35f); border-radius:99px; transition:width .3s; }
+  .statsBox .val { min-width:52px; text-align:right; font-size:12px; }
+  #toast {
+    position:absolute; bottom:212px; left:50%; transform:translateX(-50%) translateY(10px);
+    background:#17384a; color:#fff; font-weight:800; font-size:16px; padding:11px 22px; border-radius:999px;
+    opacity:0; transition:all .25s; pointer-events:none; max-width:92vw; text-align:center; z-index:5;
+    box-shadow:0 5px 16px rgba(0,0,0,.35);
+  }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  .bottomPanel {
+    pointer-events:auto; position:absolute; left:0; right:0; bottom:0;
+    background:linear-gradient(180deg,#9a683c,#75502c); border-top:5px solid #5d3f20;
+    box-shadow:0 -6px 20px rgba(0,0,0,.35); padding:12px 12px 10px;
+  }
+  #upgradeRow {
+    display:flex; gap:10px; overflow-x:auto; padding:2px 2px 8px; justify-content:center;
+    scrollbar-width:thin; touch-action:pan-x pan-y;
+  }
+  .uCard {
+    flex:0 0 172px; background:#fff; border-radius:18px; padding:10px 12px 12px; text-align:center;
+    box-shadow:0 4px 10px rgba(0,0,0,.3); border:3px solid transparent;
+  }
+  .uCard.shake { animation:shake .35s; }
+  @keyframes shake { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-6px);} 75%{transform:translateX(6px);} }
+  .uCard .icon { font-size:30px; }
+  .uCard .name { font-weight:900; font-size:17px; margin-top:2px; }
+  .uCard .desc { font-size:12px; color:#5a7182; min-height:30px; margin:2px 0 4px; }
+  .uCard .dots { color:#00a6d6; letter-spacing:3px; font-size:15px; margin-bottom:7px; }
+  .buyBtn {
+    width:100%; padding:10px 6px; border:none; border-radius:999px; cursor:pointer;
+    background:linear-gradient(180deg,#ffd23f,#ff9f1c); color:#5f3d00; font-weight:900;
+    font-size:15px; font-family:inherit; box-shadow:0 3px 0 #c27400;
+  }
+  .buyBtn:active { transform:translateY(2px); box-shadow:none; }
+  .buyBtn.cant { background:#d7e3eb; color:#7b93a5; box-shadow:0 3px 0 #a9bdca; }
+  .buyBtn.maxed { background:#38d35f; color:#fff; box-shadow:0 3px 0 #1e8a3e; cursor:default; }
+  .colorRow {
+    display:flex; align-items:center; gap:8px; justify-content:center; flex-wrap:wrap;
+    color:#fff; font-weight:900; font-size:15px; text-shadow:0 1px 3px rgba(0,0,0,.5);
+  }
+  .swatch {
+    width:34px; height:34px; border-radius:50%; border:3px solid rgba(255,255,255,.85);
+    cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.35); padding:0; flex:0 0 auto;
+  }
+  .swatch.sel { border-color:#ffd23f; transform:scale(1.2); box-shadow:0 0 0 3px #ffd23f, 0 2px 6px rgba(0,0,0,.35); }
+  .swatch:active { transform:scale(1.1); }
+  .colorHint { font-size:12px; font-weight:700; opacity:.9; }
+
+  /* ---------- Överlägg: start / resultat / paus ---------- */
+  .centerOverlay {
+    position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(ellipse at center, rgba(0,80,120,.15), rgba(0,50,90,.45));
+    padding:14px; overflow-y:auto;
+  }
+  .card {
+    background:rgba(255,255,255,.97); border-radius:26px; padding:26px 28px; max-width:600px; width:100%;
+    text-align:center; box-shadow:0 14px 40px rgba(0,40,70,.45); border:4px solid #bfe6f5; position:relative;
+  }
+  .bigBoat { font-size:66px; animation:bobBoat 1.6s ease-in-out infinite; display:inline-block; }
+  @keyframes bobBoat { 0%,100%{transform:translateY(0) rotate(-3deg);} 50%{transform:translateY(-9px) rotate(3deg);} }
+  .card h1 { font-size:clamp(32px,7vw,52px); color:#0077a8; font-weight:900; line-height:1.05; margin:4px 0 10px; }
+  .card h2 { font-size:clamp(26px,6vw,40px); color:#0077a8; font-weight:900; margin-bottom:8px; }
+  .goal { font-size:clamp(15px,2.6vw,18px); line-height:1.45; color:#2c4b5e; }
+  .features { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:14px 0; }
+  .features span { background:#e8f6ff; border:2px solid #bfe6f5; border-radius:999px; padding:7px 14px; font-weight:800; font-size:14px; }
+  .controlsBox { background:#fff8dc; border:2px dashed #ffd23f; border-radius:16px; padding:10px 14px; font-size:14px; line-height:1.7; margin-bottom:16px; }
+  .bigBtn {
+    background:linear-gradient(180deg,#38d35f,#16a34a); color:#fff; border:3px solid #fff;
+    font-size:22px; font-weight:900; padding:15px 36px; border-radius:999px; cursor:pointer;
+    font-family:inherit; box-shadow:0 6px 0 #0f7a36, 0 10px 22px rgba(0,120,60,.4);
+    animation:bobBtn2 1.2s ease-in-out infinite;
+  }
+  .bigBtn:hover { filter:brightness(1.1); }
+  .bigBtn:active { transform:translateY(4px); box-shadow:0 2px 0 #0f7a36; }
+  @keyframes bobBtn2 { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-4px);} }
+  .secondaryBtn {
+    background:#e8f6ff; color:#0077a8; border:3px solid #0077a8; font-size:17px; font-weight:900;
+    padding:12px 24px; border-radius:999px; cursor:pointer; font-family:inherit;
+  }
+  .secondaryBtn:active { transform:scale(.95); }
+  .ideaText { margin-top:14px; font-size:12px; color:#7b93a5; }
+  #loadErr { margin-top:10px; color:#c0392b; font-weight:800; font-size:14px; }
+  #resultEmoji { font-size:64px; animation:bobBoat 1.4s ease-in-out infinite; display:inline-block; }
+  #resultPlace { font-size:19px; font-weight:900; color:#e07b00; margin-bottom:12px; }
+  .rewardLines { background:#fff8dc; border:2px solid #ffd23f; border-radius:16px; padding:12px 18px; margin-bottom:12px; }
+  .rewardLines .rrow { display:flex; justify-content:space-between; font-size:17px; font-weight:800; padding:3px 0; }
+  .rewardLines .rtotal { border-top:2px dashed #ffd23f; margin-top:6px; padding-top:8px; font-size:21px; color:#16a34a; }
+  #resultMoneyNow { font-weight:900; font-size:17px; margin-bottom:16px; color:#17384a; }
+  .resultBtns { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  #confettiLayer { position:fixed; inset:0; pointer-events:none; z-index:45; overflow:hidden; }
+  .confettiPiece { position:absolute; top:-20px; width:11px; height:16px; border-radius:3px; animation:fall linear forwards; }
+  @keyframes fall { to { transform:translateY(112vh) rotate(720deg); } }
+  .pauseBtns { display:flex; flex-direction:column; gap:10px; align-items:center; margin-top:10px; }
+
+  @media (max-width:700px) {
+    #standings, .statsBox { display:none; }
+    #upgradeRow { justify-content:flex-start; }
+    .uCard { flex-basis:150px; }
+    #toast { bottom:238px; font-size:14px; }
+    #hudSpeed { bottom:112px; font-size:14px; padding:6px 14px; }
+    .pill { font-size:13px; padding:7px 10px; }
+    .card { padding:20px 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<!-- HUD under lopp -->
+<div id="hud" class="hidden">
+  <div class="hudTop">
+    <div class="pill" id="hudMoney">💰 0 kr</div>
+    <div class="progressWrap">
+      <div class="progressLabel"><span id="hudDist">0 / 450 m</span><span id="hudPlace">Plats 5/5</span></div>
+      <div class="trackBar"><div id="progressFill"></div><div id="markers"></div></div>
+    </div>
+    <div class="pill" id="hudTime">⏱ 0:00</div>
+    <button class="pill" id="pauseBtn" type="button">⏸</button>
+  </div>
+  <div id="standings"></div>
+  <div id="boostBadge" class="hidden">💨 TURBO!</div>
+  <div id="raceMsg"></div>
+  <div id="floatLayer"></div>
+  <div id="hudSpeed">0 knop</div>
+  <div class="touchControls">
+    <button id="btnLeft" type="button">◀</button>
+    <button id="btnRight" type="button">▶</button>
+  </div>
+</div>
+<div id="countdown" class="hidden"></div>
+
+<!-- Varvet -->
+<div id="workshop" class="hidden">
+  <div class="workTop">
+    <div class="pill moneyPill" id="workMoney">💰 200 kr</div>
+    <div class="workTitle">🔨 Ditt varv</div>
+    <div class="pill" id="nextRaceInfo">🏁 450 m</div>
+  </div>
+  <button id="raceBtn" type="button">🏁 Segla loppet!</button>
+  <div id="workHint"></div>
+  <div class="statsBox">
+    <div style="text-align:center; margin-bottom:4px;">⛵ Din båt</div>
+    <div class="row"><span>💨</span><div class="bar"><div class="fill" id="statSpeedFill" style="width:30%"></div></div><span class="val" id="statSpeedVal">13 knop</span></div>
+    <div class="row"><span>🧭</span><div class="bar"><div class="fill" id="statSteerFill" style="width:25%"></div></div><span class="val" id="statSteerVal">Lugn</span></div>
+    <div class="row"><span>🛶</span><div class="bar"><div class="fill" id="statHullFill" style="width:25%"></div></div><span class="val" id="statHullVal">Liten</span></div>
+  </div>
+  <div id="toast"></div>
+  <div class="bottomPanel">
+    <div id="upgradeRow"></div>
+    <div class="colorRow"><span>🎨 Färg på skrovet:</span><div id="colorRow" style="display:flex; gap:7px;"></div><span class="colorHint">Vinn pengar i loppen för att bygga ut båten!</span></div>
+  </div>
+</div>
+
+<!-- Startskärm -->
+<div id="startScreen" class="centerOverlay">
+  <div class="card">
+    <div class="bigBoat">⛵</div>
+    <h1>Bygg en segelbåt!</h1>
+    <p class="goal">Bygg och uppgradera din egen segelbåt i 3D, segla mot fyra rivaler, samla mynt på havet och vinn pengar så du kan bygga båten ännu bättre!</p>
+    <div class="features">
+      <span>🔨 Bygg och måla</span><span>💰 Tjäna pengar</span><span>🏁 Segla lopp</span><span>💥 Undvik stenar</span>
+    </div>
+    <div class="controlsBox">
+      <div>⌨️ <b>Dator:</b> ← → eller A/D för att styra &nbsp;•&nbsp; P för paus</div>
+      <div>📱 <b>Mobil:</b> Tryck på ◀ ▶-knapparna för att styra</div>
+    </div>
+    <button id="startBtn" class="bigBtn" type="button">Börja bygga! 🔨</button>
+    <div id="loadErr" class="hidden">Oj, 3D-motorn kunde inte laddas. Försök ladda om sidan!</div>
+    <div class="ideaText">Idé: Valter</div>
+  </div>
+</div>
+
+<!-- Resultat -->
+<div id="resultScreen" class="centerOverlay hidden">
+  <div class="card">
+    <div id="resultEmoji">🏆</div>
+    <h2 id="resultTitle">Du vann loppet!</h2>
+    <div id="resultPlace">Plats 1 av 5</div>
+    <div class="rewardLines">
+      <div class="rrow"><span>🪙 Mynt du samlade</span><span id="resCoins">0 kr</span></div>
+      <div class="rrow"><span>🏁 Prispengar för platsen</span><span id="resBonus">0 kr</span></div>
+      <div class="rrow rtotal"><span>Totalt vunnit</span><span id="resTotal">0 kr</span></div>
+    </div>
+    <div id="resultMoneyNow">💰 Du har 0 kr</div>
+    <div class="resultBtns">
+      <button id="againBtn" class="bigBtn" type="button">🏁 Segla igen</button>
+      <button id="workshopBtn" class="secondaryBtn" type="button">🔨 Till varvet</button>
+    </div>
+  </div>
+</div>
+<div id="confettiLayer" class="hidden"></div>
+
+<!-- Paus -->
+<div id="pauseScreen" class="centerOverlay hidden" style="z-index:40;">
+  <div class="card" style="max-width:380px;">
+    <h2>Paus ⏸</h2>
+    <p class="goal">Ta en liten vattenpaus! 🌊</p>
+    <div class="pauseBtns">
+      <button id="resumeBtn" class="bigBtn" type="button">Fortsätt segla</button>
+      <button id="quitBtn" class="secondaryBtn" type="button">🔨 Till varvet</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const hasThree = typeof THREE !== 'undefined';
+const isTouch = ('ontouchstart' in window) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+if (isTouch) document.body.classList.add('touch');
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const rand = (a,b)=>a+Math.random()*(b-a);
+
+// ---------------- Ljud (Web Audio) ----------------
+let audioCtx = null;
+function initAudio(){
+  if(!audioCtx){ try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ audioCtx = null; } }
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function tone(freq, dur, type, vol, delay, slideTo){
+  if(!audioCtx) return;
+  type = type||'sine'; vol = vol||0.14; delay = delay||0;
+  const t = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  if(slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20,slideTo), t+dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+  osc.connect(g); g.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t+dur+0.05);
+}
+const sfxClick = ()=>tone(700,0.07,'triangle',0.12);
+const sfxCoin  = ()=>{ tone(980,0.08,'sine',0.13); tone(1450,0.16,'sine',0.13,0.07); };
+const sfxCrash = ()=>{ tone(160,0.22,'square',0.16,0,70); tone(90,0.25,'triangle',0.14,0.02,50); };
+const sfxBuy   = ()=>{ [523,659,784,1047].forEach((f,i)=>tone(f,0.14,'triangle',0.14,i*0.07)); };
+const sfxError = ()=>tone(200,0.18,'sawtooth',0.08,0,140);
+const sfxBoost = ()=>tone(280,0.45,'sawtooth',0.07,0,950);
+const sfxWin   = ()=>{ [523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,0.22,'triangle',0.15,i*0.11)); };
+const sfxTone2 = ()=>{ [440,523,659].forEach((f,i)=>tone(f,0.2,'triangle',0.12,i*0.11)); };
+document.addEventListener('pointerdown', initAudio);
+document.addEventListener('keydown', initAudio);
+
+// ---------------- Speltillstånd ----------------
+let mode = 'start'; // start | workshop | countdown | race | result
+let paused = false;
+let money = 200;
+let raceNum = 1;
+let boughtCount = 0;
+let hullColorIdx = 0;
+const state = { segel:1, skrov:1, roder:1, extra:0 };
+const COLORS = [
+  {name:'Röd',    hex:'#ef476f', three:0xef476f},
+  {name:'Blå',    hex:'#118ab2', three:0x118ab2},
+  {name:'Gul',    hex:'#ffd23f', three:0xffd23f},
+  {name:'Grön',   hex:'#06d6a0', three:0x06d6a0},
+  {name:'Lila',   hex:'#9b5de5', three:0x9b5de5},
+  {name:'Orange', hex:'#fb8500', three:0xfb8500},
+  {name:'Rosa',   hex:'#ff8fab', three:0xff8fab}
+];
+const UPGRADES = [
+  {id:'segel', icon:'⛵', name:'Segel',      desc:'Större segel ger mer fart i vinden!', max:4, base:120},
+  {id:'skrov', icon:'🛶', name:'Skrov',      desc:'Längre skrov glider lättare genom vågorna', max:4, base:100},
+  {id:'roder', icon:'🧭', name:'Roder',      desc:'Styr båten skarpare och snabbare', max:4, base:70},
+  {id:'extra', icon:'🌈', name:'Extra segel', desc:'Ett litet segel i fronten ger extra fart', max:3, base:150}
+];
+function priceOf(cfg){ return cfg.base * Math.max(1, state[cfg.id]); }
+function topSpeed(){ return 9 + (state.segel-1)*3 + (state.skrov-1)*2 + state.extra*2.5; }
+function steerSpeed(){ return 6 + (state.roder-1)*2.5; }
+function targetForRace(n){ return Math.min(1000, 450 + (n-1)*100); }
+
+// ---------------- Inmatning ----------------
+const keys = {};
+let touchLeft = false, touchRight = false;
+window.addEventListener('keydown', e=>{
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if(e.code==='KeyP' || e.code==='Escape'){
+    if(paused) setPaused(false);
+    else if(mode==='race' || mode==='countdown') setPaused(true);
+  }
+  if(e.code==='Enter'){
+    if(mode==='start') startGame();
+    else if(mode==='workshop') startRace();
+  }
+});
+window.addEventListener('keyup', e=>{ keys[e.code] = false; });
+function steerAxis(){
+  let a = 0;
+  if(keys['ArrowLeft'] || keys['KeyA'] || touchLeft) a -= 1;
+  if(keys['ArrowRight'] || keys['KeyD'] || touchRight) a += 1;
+  return a;
+}
+function bindHold(el, set){
+  const on = e=>{ e.preventDefault(); initAudio(); set(true); el.classList.add('active'); try{el.setPointerCapture(e.pointerId);}catch(err){} };
+  const off = ()=>{ set(false); el.classList.remove('active'); };
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('lostpointercapture', off);
+  el.addEventListener('contextmenu', e=>e.preventDefault());
+}
+bindHold($('btnLeft'), v=>{ touchLeft = v; });
+bindHold($('btnRight'), v=>{ touchRight = v; });
+
+// ---------------- Three.js scen ----------------
+let scene, camera, renderer, clock;
+let waterMesh, waterGeo, waterBaseX = [], waterBaseZ = [];
+let playerBoat = null, worldGroup = null;
+let entities = [], opponents = [], particles = [], clouds = [];
+let sunMesh;
+const particleGeoHolder = {};
+
+function makeBoatMat(color, opts){
+  const m = new THREE.MeshPhongMaterial(Object.assign({color:color}, opts||{}));
+  return m;
+}
+function buildBoat(p){
+  // p: {segel, skrov, roder, extra, hull, sail, accent}
+  const g = new THREE.Group();
+  const hullCol = p.hull, sailCol = p.sail || 0xffffff, accCol = p.accent || 0xff9f1c;
+  const L = 3.6 + (p.skrov-1)*0.45;
+  const W = 1.9 + (p.skrov-1)*0.16;
+  const bowLen = 1.5;
+
+  const hullMat = makeBoatMat(hullCol, {shininess:60});
+  const deckMat = makeBoatMat(0xf5e6c8, {shininess:20});
+  const accentMat = makeBoatMat(accCol, {shininess:40});
+  const mastMat = makeBoatMat(0x8a5a33, {shininess:10});
+  const whiteMat = makeBoatMat(0xffffff, {shininess:30});
+
+  // Skrov (huvuddel)
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(W, 0.85, L), hullMat);
+  hull.position.set(0, 0.55, 0.2); hull.castShadow = false;
+  g.add(hull);
+  // Rand längs skrovet
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(W+0.06, 0.22, L-0.4), accentMat);
+  stripe.position.set(0, 0.78, 0.2); g.add(stripe);
+  // Prow (spetsig för)
+  const bowGeo = new THREE.ConeGeometry(W*0.52, bowLen, 14);
+  bowGeo.rotateX(-Math.PI/2);
+  const bow = new THREE.Mesh(bowGeo, hullMat);
+  bow.scale.set(1, 0.62, 1);
+  bow.position.set(0, 0.55, -L/2 - bowLen/2 + 0.35);
+  g.add(bow);
+  // Däck
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(W-0.25, 0.14, L-0.3), deckMat);
+  deck.position.set(0, 1.02, 0.15); g.add(deck);
+  // Roder baktill
+  const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.8, 0.5), mastMat);
+  rudder.position.set(0, 0.35, L/2 + 0.45); g.add(rudder);
+
+  // Mast
+  const mastZ = -0.25;
+  const mastH = 2.4 + p.segel*0.9;
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, mastH, 10), mastMat);
+  mast.position.set(0, 1.1 + mastH/2, mastZ); g.add(mast);
+
+  // Storseglet (triangel bakom masten)
+  const sailLen = 1.5 + p.segel*0.55;
+  const sailTopY = 1.1 + mastH - 0.25;
+  const sailBaseY = 1.25;
+  const sailGeo = new THREE.BufferGeometry();
+  sailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+    0, sailTopY, mastZ,
+    0, sailBaseY, mastZ,
+    0, sailBaseY, mastZ + sailLen
+  ]), 3));
+  sailGeo.setIndex([0,1,2]); sailGeo.computeVertexNormals();
+  const sail = new THREE.Mesh(sailGeo, new THREE.MeshPhongMaterial({color:sailCol, side:THREE.DoubleSide, shininess:15}));
+  sail.position.x = 0.03; g.add(sail);
+  // Segelmärke (cirkel)
+  const embR = 0.26 + p.segel*0.07;
+  const embGeo = new THREE.CircleGeometry(embR, 20);
+  [-0.05, 0.11].forEach(x=>{
+    const emb = new THREE.Mesh(embGeo, new THREE.MeshBasicMaterial({color:accCol, side:THREE.DoubleSide}));
+    emb.rotation.y = Math.PI/2;
+    emb.position.set(x, sailBaseY + (sailTopY-sailBaseY)*0.3, mastZ + sailLen*0.28);
+    g.add(emb);
+  });
+
+  // Extra försegel
+  if(p.extra >= 1){
+    const jibGeo = new THREE.BufferGeometry();
+    const bowTipZ = -L/2 - bowLen + 0.55;
+    const jibLen = (mastZ - bowTipZ) * (0.55 + p.extra*0.18);
+    jibGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+      0, sailTopY - 0.5, mastZ,
+      0, sailBaseY, mastZ,
+      0, sailBaseY, mastZ - jibLen
+    ]), 3));
+    jibGeo.setIndex([0,1,2]); jibGeo.computeVertexNormals();
+    const jib = new THREE.Mesh(jibGeo, new THREE.MeshPhongMaterial({color:accCol, side:THREE.DoubleSide, shininess:15}));
+    jib.position.x = -0.03; g.add(jib);
+  }
+
+  // Flagga i masttoppen
+  const flagGeo = new THREE.BufferGeometry();
+  const flagTopY = 1.1 + mastH;
+  flagGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+    0, flagTopY, mastZ,
+    0, flagTopY - 0.38, mastZ,
+    0, flagTopY - 0.19, mastZ + 0.85
+  ]), 3));
+  flagGeo.setIndex([0,1,2]); flagGeo.computeVertexNormals();
+  const flag = new THREE.Mesh(flagGeo, new THREE.MeshBasicMaterial({color:accCol, side:THREE.DoubleSide}));
+  g.add(flag);
+
+  // Hytt om skrovet är stort
+  if(p.skrov >= 3){
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(W-0.7, 0.75, 1.5), whiteMat);
+    cabin.position.set(0, 1.45, sailLen*0.45 + 0.9); g.add(cabin);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(W-0.45, 0.16, 1.75), accentMat);
+    roof.position.set(0, 1.9, sailLen*0.45 + 0.9); g.add(roof);
+    const winMat = makeBoatMat(0x7fd4f2, {shininess:80});
+    const win = new THREE.Mesh(new THREE.BoxGeometry(W-1.0, 0.3, 0.06), winMat);
+    win.position.set(0, 1.55, sailLen*0.45 + 0.9 - 0.78); g.add(win);
+  }
+  // Livboj om skrovet är medelstort
+  if(p.skrov >= 2){
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 8, 18), new THREE.MeshPhongMaterial({color:0xffffff, shininess:30}));
+    ring.rotation.y = Math.PI/2;
+    ring.position.set(W/2 + 0.05, 1.25, 0.9); g.add(ring);
+    const ring2 = ring.clone();
+    ring2.position.x = -W/2 - 0.05; g.add(ring2);
+  }
+
+  // Svallvåg bakom båten
+  const wakeGeo = new THREE.PlaneGeometry(2.2, 6);
+  wakeGeo.rotateX(-Math.PI/2);
+  const wake = new THREE.Mesh(wakeGeo, new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.28, depthWrite:false}));
+  wake.position.set(0, 0.14, L/2 + 3.2);
+  g.add(wake);
+  g.userData.wake = wake;
+  g.userData.hullW = W; g.userData.hullL = L;
+  return g;
+}
+function disposeBoat(group){
+  group.traverse(obj=>{
+    if(obj.geometry) obj.geometry.dispose();
+    if(obj.material){ (Array.isArray(obj.material)?obj.material:[obj.material]).forEach(m=>m.dispose()); }
+  });
+}
+function rebuildPlayerBoat(){
+  if(playerBoat){ scene.remove(playerBoat); disposeBoat(playerBoat); }
+  playerBoat = buildBoat({
+    segel:state.segel, skrov:state.skrov, roder:state.roder, extra:state.extra,
+    hull:COLORS[hullColorIdx].three, sail:0xffffff, accent:0xff9f1c
+  });
+  playerBoat.position.set(playerX, 0, 0);
+  scene.add(playerBoat);
+}
+
+function initThree(){
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87ceeb);
+  scene.fog = new THREE.Fog(0x87ceeb, 42, 135);
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 500);
+  camera.position.set(8, 4.5, 10.5);
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if('outputColorSpace' in renderer && THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+  $('scene').appendChild(renderer.domElement);
+
+  const amb = new THREE.AmbientLight(0xffffff, 0.85); scene.add(amb);
+  const sunLight = new THREE.DirectionalLight(0xffffff, 0.9);
+  sunLight.position.set(-30, 50, -20); scene.add(sunLight);
+
+  // Sol
+  sunMesh = new THREE.Mesh(new THREE.SphereGeometry(4, 20, 16), new THREE.MeshBasicMaterial({color:0xffd23f, fog:false}));
+  sunMesh.position.set(-38, 30, -95); scene.add(sunMesh);
+  const sunGlow = new THREE.Mesh(new THREE.SphereGeometry(6, 20, 16), new THREE.MeshBasicMaterial({color:0xffe9a8, fog:false, transparent:true, opacity:0.5}));
+  sunGlow.position.copy(sunMesh.position); scene.add(sunGlow);
+
+  // Vatten
+  waterGeo = new THREE.PlaneGeometry(280, 280, 34, 34);
+  waterGeo.rotateX(-Math.PI/2);
+  const pos = waterGeo.attributes.position;
+  for(let i=0;i<pos.count;i++){ waterBaseX.push(pos.getX(i)); waterBaseZ.push(pos.getZ(i)); }
+  waterMesh = new THREE.Mesh(waterGeo, new THREE.MeshPhongMaterial({color:0x149bc2, shininess:90, specular:0x88ddff}));
+  waterMesh.position.y = -0.05;
+  scene.add(waterMesh);
+
+  // Moln
+  const cloudMat = new THREE.MeshPhongMaterial({color:0xffffff, emissive:0x666666, transparent:true, opacity:0.95});
+  for(let i=0;i<7;i++){
+    const cloud = new THREE.Group();
+    const n = 3 + Math.floor(Math.random()*3);
+    for(let j=0;j<n;j++){
+      const s = new THREE.Mesh(new THREE.SphereGeometry(rand(1.6,3.2), 12, 10), cloudMat);
+      s.position.set(j*rand(1.6,2.4)-n, rand(-0.3,0.5), rand(-0.8,0.8));
+      s.scale.y = 0.55;
+      cloud.add(s);
+    }
+    cloud.position.set(rand(-45,45), rand(13,22), rand(-110,-35));
+    scene.add(cloud); clouds.push(cloud);
+  }
+
+  worldGroup = new THREE.Group(); scene.add(worldGroup);
+  particleGeoHolder.geo = new THREE.SphereGeometry(0.13, 6, 5);
+  clock = new THREE.Clock();
+  window.addEventListener('resize', onResize);
+  onResize();
+}
+function onResize(){
+  if(!renderer) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w/h;
+  camera.fov = camera.aspect < 0.9 ? 76 : 60;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+}
+
+// ---------------- Partiklar ----------------
+function burst(x,y,z,color,count,speed,life,size){
+  count = count||14; speed = speed||4; life = life||0.7; size = size||1;
+  for(let i=0;i<count;i++){
+    const mat = new THREE.MeshBasicMaterial({color:color, transparent:true, opacity:1});
+    const m = new THREE.Mesh(particleGeoHolder.geo, mat);
+    m.position.set(x,y,z);
+    m.scale.setScalar(size*rand(0.7,1.5));
+    scene.add(m);
+    particles.push({
+      mesh:m, life:life*rand(0.6,1.2), maxLife:life,
+      vx:rand(-1,1)*speed, vy:rand(0.4,1.4)*speed, vz:rand(-1,1)*speed
+    });
+  }
+}
+function updateParticles(dt){
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i];
+    p.life -= dt;
+    if(p.life<=0){ scene.remove(p.mesh); p.mesh.material.dispose(); particles.splice(i,1); continue; }
+    p.vy -= 6*dt;
+    p.mesh.position.x += p.vx*dt;
+    p.mesh.position.y += p.vy*dt;
+    p.mesh.position.z += p.vz*dt;
+    if(p.mesh.position.y < 0.05){ p.mesh.position.y = 0.05; p.vy *= -0.3; }
+    p.mesh.material.opacity = Math.max(0, p.life/p.maxLife);
+  }
+}
+
+// ---------------- Race-objekt ----------------
+const GEO = {}, MAT = {};
+function initSharedGeo(){
+  GEO.coin = new THREE.CylinderGeometry(0.62, 0.62, 0.16, 20); GEO.coin.rotateX(Math.PI/2);
+  GEO.rock = new THREE.DodecahedronGeometry(1.15, 0);
+  GEO.ring = new THREE.TorusGeometry(1.9, 0.26, 10, 26);
+  GEO.buoy = new THREE.SphereGeometry(0.52, 14, 12);
+  GEO.cone = new THREE.ConeGeometry(4.2, 3.4, 10);
+  GEO.trunk = new THREE.CylinderGeometry(0.35, 0.45, 2.2, 8);
+  GEO.leaf = new THREE.SphereGeometry(1.7, 12, 10);
+  MAT.coin = new THREE.MeshPhongMaterial({color:0xffd23f, emissive:0x7a5500, shininess:100});
+  MAT.rock = new THREE.MeshPhongMaterial({color:0x8d99a8, flatShading:true, shininess:5});
+  MAT.ring = new THREE.MeshBasicMaterial({color:0x00e5ff, transparent:true, opacity:0.9});
+  MAT.buoyR = new THREE.MeshPhongMaterial({color:0xef476f, shininess:50});
+  MAT.buoyW = new THREE.MeshPhongMaterial({color:0xffffff, shininess:50});
+  MAT.island = new THREE.MeshPhongMaterial({color:0x7ec850, flatShading:true});
+  MAT.sand = new THREE.MeshPhongMaterial({color:0xf2dd9b, flatShading:true});
+  MAT.trunk = new THREE.MeshPhongMaterial({color:0x8a5a33});
+  MAT.leaf = new THREE.MeshPhongMaterial({color:0x2fa84f, flatShading:true});
+}
+function addEntity(mesh, type, dist, x){
+  worldGroup.add(mesh);
+  const e = {mesh, type, dist, x, hit:false, collected:false, phase:Math.random()*10};
+  entities.push(e);
+  return e;
+}
+function spawnCoin(dist, x){
+  const m = new THREE.Mesh(GEO.coin, MAT.coin);
+  addEntity(m, 'coin', dist, x);
+}
+function spawnRock(dist, x){
+  const m = new THREE.Mesh(GEO.rock, MAT.rock);
+  m.scale.set(rand(0.9,1.4), rand(0.55,0.85), rand(0.9,1.4));
+  m.rotation.set(rand(0,3), rand(0,3), rand(0,3));
+  addEntity(m, 'rock', dist, x);
+}
+function spawnRing(dist, x){
+  const m = new THREE.Mesh(GEO.ring, MAT.ring);
+  addEntity(m, 'ring', dist, x);
+}
+function spawnBuoy(dist, x, red){
+  const m = new THREE.Mesh(GEO.buoy, red?MAT.buoyR:MAT.buoyW);
+  addEntity(m, 'buoy', dist, x);
+}
+function spawnIsland(dist, side){
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(GEO.cone, MAT.sand); base.position.y = 0.6; base.scale.y = 0.5; g.add(base);
+  const hill = new THREE.Mesh(GEO.cone, MAT.island); hill.position.y = 2.0; hill.scale.setScalar(0.75); g.add(hill);
+  const trunk = new THREE.Mesh(GEO.trunk, MAT.trunk); trunk.position.set(0.8, 3.6, 0.3); g.add(trunk);
+  const leaf = new THREE.Mesh(GEO.leaf, MAT.leaf); leaf.position.set(0.8, 5.2, 0.3); g.add(leaf);
+  const leaf2 = new THREE.Mesh(GEO.leaf, MAT.leaf); leaf2.position.set(-1.1, 4.4, -0.5); leaf2.scale.setScalar(0.7); g.add(leaf2);
+  const x = side * rand(19,27);
+  addEntity(g, 'island', dist, x);
+}
+let nextSpawnDist = 40, nextBuoyDist = 10;
+function spawnAhead(){
+  while(nextBuoyDist < playerDist + 130){
+    spawnBuoy(nextBuoyDist, -11.5, true);
+    spawnBuoy(nextBuoyDist, 11.5, false);
+    nextBuoyDist += 18;
+  }
+  while(nextSpawnDist < playerDist + 125){
+    const d = nextSpawnDist;
+    const r = Math.random();
+    if(r < 0.34){
+      // Mynt-rad
+      const x = rand(-7,7);
+      for(let i=0;i<5;i++) spawnCoin(d + i*4, x);
+      nextSpawnDist += 26;
+    } else if(r < 0.62){
+      // Stenklunga (1-2 stenar, aldrig helt blockerat)
+      const n = Math.random() < 0.55 ? 1 : 2;
+      const usedX = [];
+      for(let i=0;i<n;i++){
+        let x = rand(-8,8);
+        if(usedX.length && Math.abs(x-usedX[0]) < 4) x = clamp(x + (x > usedX[0] ? 5 : -5), -8.5, 8.5);
+        usedX.push(x);
+        spawnRock(d + rand(0,8), x);
+      }
+      nextSpawnDist += rand(20,27);
+    } else if(r < 0.8){
+      // Vindring (turbo)
+      spawnRing(d, rand(-6,6));
+      spawnCoin(d+3, rand(-7,7));
+      nextSpawnDist += 22;
+    } else {
+      // Ö + mynt på andra sidan
+      spawnIsland(d, Math.random()<0.5?-1:1);
+      const x = rand(-7,7);
+      for(let i=0;i<4;i++) spawnCoin(d + i*4, x);
+      nextSpawnDist += 24;
+    }
+  }
+}
+function updateWorldPositions(t){
+  for(let i=entities.length-1;i>=0;i--){
+    const e = entities[i];
+    const rel = e.dist - playerDist;
+    if(rel < -16){
+      worldGroup.remove(e.mesh);
+      entities.splice(i,1);
+      continue;
+    }
+    const z = -rel;
+    if(e.type==='coin'){
+      e.mesh.position.set(e.x, 1.35 + Math.sin(t*3+e.phase)*0.18, z);
+      e.mesh.rotation.y = t*4 + e.phase;
+    } else if(e.type==='rock'){
+      e.mesh.position.set(e.x, 0.55, z);
+    } else if(e.type==='ring'){
+      e.mesh.position.set(e.x, 2.1 + Math.sin(t*2+e.phase)*0.2, z);
+      e.mesh.rotation.y = Math.sin(t*1.5+e.phase)*0.25;
+    } else if(e.type==='buoy'){
+      e.mesh.position.set(e.x, 0.25 + Math.sin(t*2+e.dist*0.3)*0.15, z);
+    } else if(e.type==='island'){
+      e.mesh.position.set(e.x, 0, z);
+    }
+  }
+}
+
+// ---------------- Race-variabler ----------------
+let playerX = 0, playerDist = 0, playerSpeed = 0, boatRoll = 0, boatYaw = 0;
+let raceTime = 0, raceTarget = 450, raceLevel = 1;
+let coinsEarned = 0, finishedCount = 0;
+let boostTime = 0, crashTimer = 0, shakeTime = 0, oppHitCd = 0;
+let nextGust = 14, sprayTimer = 0, hudTimer = 0;
+let countdownT = 0, lastCount = -1, resultTimer = 0;
+
+const OPP_NAMES = ['Kapten Krabba','Segel-Sara','Turbo-Tom','Blip Båten'];
+const OPP_COLORS = [0xef476f, 0x118ab2, 0x9b5de5, 0x06d6a0];
+const OPP_ACCENTS = [0xffd23f, 0xff8fab, 0xfb8500, 0x118ab2];
+
+function clearRaceWorld(){
+  if(worldGroup) worldGroup.clear();
+  entities = [];
+  opponents.forEach(o=>{ scene.remove(o.group); disposeBoat(o.group); });
+  opponents = [];
+  nextSpawnDist = 40; nextBuoyDist = 10;
+  $('markers').innerHTML = '';
+}
+function setupRace(){
+  initAudio();
+  clearRaceWorld();
+  raceLevel = raceNum;
+  raceTarget = targetForRace(raceLevel);
+  playerX = 0; playerDist = 0; playerSpeed = 0; boatRoll = 0; boatYaw = 0;
+  raceTime = 0; coinsEarned = 0; finishedCount = 0;
+  boostTime = 0; crashTimer = 0; shakeTime = 0; oppHitCd = 0;
+  nextGust = rand(11,17); sprayTimer = 0; hudTimer = 0;
+  countdownT = 0; lastCount = -1;
+
+  // Motståndare
+  const center = Math.max(9.5, topSpeed()*0.96 + (raceLevel-1)*0.6);
+  const offsets = [-2.2,-0.7,0.8,2.3].sort(()=>Math.random()-0.5);
+  const lanes = [-7.5,-4.2,4.2,7.5];
+  const markersEl = $('markers');
+  for(let i=0;i<4;i++){
+    const boat = buildBoat({
+      segel: 1 + Math.floor(Math.random()*3) + Math.min(1, Math.floor((raceLevel-1)/3)),
+      skrov: 1 + Math.floor(Math.random()*3),
+      roder: 2, extra: Math.random()<0.6 ? 1 : 0,
+      hull: OPP_COLORS[i], sail:0xffffff, accent:OPP_ACCENTS[i]
+    });
+    scene.add(boat);
+    const marker = document.createElement('div');
+    marker.className = 'pMark';
+    marker.style.background = '#'+OPP_COLORS[i].toString(16).padStart(6,'0');
+    marker.title = OPP_NAMES[i];
+    markersEl.appendChild(marker);
+    opponents.push({
+      group:boat, name:OPP_NAMES[i], laneX:lanes[i],
+      dist: rand(6,16),
+      baseSpeed: Math.max(8.5, center + offsets[i]),
+      phase: rand(0,10), boostTimer:0, nextBoost:rand(7,15),
+      finished:false, marker:marker
+    });
+  }
+  const pMark = document.createElement('div');
+  pMark.className = 'pMark player'; pMark.textContent = '⛵';
+  markersEl.appendChild(pMark);
+
+  if(playerBoat){ playerBoat.position.set(0,0,0); playerBoat.rotation.set(0,0,0); }
+  spawnAhead();
+  updateWorldPositions(0);
+  updateOpponentPositions(0);
+
+  $('workshop').classList.add('hidden');
+  $('resultScreen').classList.add('hidden');
+  $('confettiLayer').classList.add('hidden'); $('confettiLayer').innerHTML='';
+  $('pauseScreen').classList.add('hidden');
+  paused = false;
+  $('hud').classList.remove('hidden');
+  $('hud').classList.add('racing');
+  mode = 'countdown';
+  updateRaceHUD(true);
+}
+
+function updateOpponentPositions(t){
+  opponents.forEach(o=>{
+    const rel = o.dist - playerDist;
+    o.group.visible = rel > -30 && rel < 135;
+    const wx = o.laneX + Math.sin(o.dist*0.045 + o.phase)*0.55;
+    o.group.position.set(wx, Math.sin(t*2 + o.phase)*0.13, -rel);
+    o.group.rotation.set(Math.sin(t*1.7+o.phase)*0.045, Math.sin(o.dist*0.045+o.phase)*0.12, Math.sin(t*1.4+o.phase)*0.05);
+    if(o.group.userData.wake) o.group.userData.wake.material.opacity = 0.22;
+  });
+}
+
+function currentPlace(){
+  let p = 1;
+  opponents.forEach(o=>{ if(o.dist > playerDist) p++; });
+  return p;
+}
+function formatTime(s){
+  const m = Math.floor(s/60), sec = Math.floor(s%60);
+  return m + ':' + String(sec).padStart(2,'0');
+}
+function updateRaceHUD(force){
+  $('hudMoney').textContent = '💰 ' + money + ' kr';
+  $('hudDist').textContent = Math.min(raceTarget, Math.round(playerDist)) + ' / ' + raceTarget + ' m';
+  $('hudPlace').textContent = 'Plats ' + currentPlace() + '/5';
+  $('hudTime').textContent = '⏱ ' + formatTime(raceTime);
+  $('hudSpeed').textContent = Math.round(playerSpeed*1.4) + ' knop';
+  const pct = clamp(playerDist/raceTarget*100, 0, 100);
+  $('progressFill').style.width = pct + '%';
+  opponents.forEach(o=>{
+    if(o.marker) o.marker.style.left = clamp(o.dist/raceTarget*100,0,100) + '%';
+  });
+  const pm = document.querySelector('.pMark.player');
+  if(pm) pm.style.left = pct + '%';
+  $('boostBadge').classList.toggle('hidden', boostTime <= 0);
+  if(force || hudTimer <= 0){
+    const rows = opponents.map(o=>({name:o.name, dist:o.dist, me:false}))
+      .concat([{name:'Du ⛵', dist:playerDist, me:true}])
+      .sort((a,b)=>b.dist-a.dist);
+    $('standings').innerHTML = rows.map((r,i)=>
+      '<div class="'+(r.me?'me':'')+'">'+(i+1)+'. '+r.name+' — '+Math.round(Math.max(0,r.dist))+' m</div>'
+    ).join('');
+    hudTimer = 0.25;
+  }
+}
+
+let msgTimeout = null;
+function showRaceMsg(text, dur){
+  const el = $('raceMsg');
+  el.textContent = text;
+  el.classList.add('show');
+  if(msgTimeout) clearTimeout(msgTimeout);
+  msgTimeout = setTimeout(()=>el.classList.remove('show'), dur||1900);
+}
+function floatMoney(text){
+  const d = document.createElement('div');
+  d.className = 'floatMoney';
+  d.textContent = text;
+  d.style.marginLeft = rand(-70,70) + 'px';
+  $('floatLayer').appendChild(d);
+  setTimeout(()=>d.remove(), 980);
+}
+
+function doCrash(x, z, msg){
+  crashTimer = 1.0; shakeTime = 0.4;
+  burst(playerX, 1.2, -1.5, 0xffd23f, 16, 4.5, 0.8, 1.3);
+  burst(playerX, 1.0, -1.5, 0xffffff, 10, 3.5, 0.6, 1);
+  sfxCrash();
+  showRaceMsg(msg || '💥 Bonk! Du bromsade in i något!', 1500);
+  playerX += (playerX < x ? -0.9 : 0.9);
+  playerX = clamp(playerX, -9.2, 9.2);
+}
+
+function updateCountdown(dt, t){
+  countdownT += dt;
+  const remain = 3 - Math.floor(countdownT/0.85);
+  const el = $('countdown');
+  if(countdownT < 2.55){
+    el.classList.remove('hidden');
+    const txt = remain > 0 ? String(remain) : 'KÖR!';
+    if(txt !== String(lastCount)){
+      lastCount = remain;
+      el.textContent = txt;
+      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+      if(remain > 0) tone(440,0.15,'triangle',0.15); else { tone(880,0.35,'triangle',0.18); sfxBoost(); }
+    }
+    // Förbered styrningen lite
+    const ax = steerAxis();
+    playerX = clamp(playerX + ax*steerSpeed()*0.5*dt, -9.2, 9.2);
+    boatRoll += ((-ax*0.2) - boatRoll)*Math.min(1,dt*8);
+    boatYaw += ((-ax*0.16) - boatYaw)*Math.min(1,dt*8);
+  } else {
+    el.classList.add('hidden');
+    mode = 'race';
+    showRaceMsg('🏁 Segla! Samla mynt och undvik stenar!', 2000);
+  }
+  updateBoatVisual(t, dt, true);
+  updateOpponentPositions(t);
+  updateWorldPositions(t);
+}
+
+function updateRace(dt, t){
+  raceTime += dt;
+  hudTimer -= dt;
+
+  // Styrning
+  const ax = steerAxis();
+  playerX = clamp(playerX + ax*steerSpeed()*dt, -9.2, 9.2);
+  boatRoll += ((-ax*0.24) - boatRoll)*Math.min(1,dt*7);
+  boatYaw += ((-ax*0.2) - boatYaw)*Math.min(1,dt*7);
+
+  // Vindstöt
+  if(raceTime >= nextGust){
+    nextGust = raceTime + rand(13,22);
+    boostTime = Math.max(boostTime, 1.8);
+    showRaceMsg('💨 Vindstöt! Farten ökar!', 1600);
+    sfxBoost();
+  }
+  if(boostTime > 0) boostTime -= dt;
+  if(crashTimer > 0) crashTimer -= dt;
+  if(oppHitCd > 0) oppHitCd -= dt;
+
+  let targetSpeed = topSpeed();
+  if(boostTime > 0) targetSpeed *= 1.55;
+  if(crashTimer > 0) targetSpeed *= 0.3;
+  playerSpeed += (targetSpeed - playerSpeed)*Math.min(1, dt*1.6);
+  playerDist += playerSpeed*dt;
+
+  // Motståndare
+  opponents.forEach(o=>{
+    o.nextBoost -= dt;
+    if(o.nextBoost <= 0){ o.boostTimer = 2; o.nextBoost = rand(8,16); }
+    if(o.boostTimer > 0) o.boostTimer -= dt;
+    let sp = o.baseSpeed + Math.sin(raceTime*0.5 + o.phase)*1.1;
+    if(o.boostTimer > 0) sp *= 1.35;
+    o.dist += sp*dt;
+    if(!o.finished && o.dist >= raceTarget){
+      o.finished = true; finishedCount++;
+      showRaceMsg('🏁 ' + o.name + ' är i mål!', 1500);
+    }
+  });
+
+  spawnAhead();
+
+  // Kollisioner med objekt
+  for(const e of entities){
+    const dd = e.dist - playerDist;
+    if(dd < -3 || dd > 3.2) continue;
+    const dx = Math.abs(e.x - playerX);
+    if(e.type==='coin' && !e.collected && Math.abs(dd) < 2 && dx < 1.7){
+      e.collected = true; e.mesh.visible = false;
+      money += 15; coinsEarned += 15;
+      sfxCoin(); floatMoney('+15 kr 🪙');
+      burst(e.x, 1.4, e.mesh.position.z, 0xffd23f, 8, 2.5, 0.5, 1);
+    } else if(e.type==='ring' && !e.collected && Math.abs(dd) < 2.2 && dx < 2.1){
+      e.collected = true; e.mesh.visible = false;
+      boostTime = 2.8;
+      sfxBoost(); showRaceMsg('💨 Turbo-vind! Håll i hatten!', 1500);
+      burst(playerX, 2, -2, 0x00e5ff, 18, 5, 0.7, 1.3);
+    } else if(e.type==='rock' && !e.hit && crashTimer<=0 && Math.abs(dd) < 1.9 && dx < 1.8){
+      e.hit = true;
+      doCrash(e.x, e.mesh.position.z);
+    }
+  }
+  // Kollision med motståndare
+  if(oppHitCd <= 0){
+    for(const o of opponents){
+      const dd = Math.abs(o.dist - playerDist);
+      const wx = o.laneX + Math.sin(o.dist*0.045 + o.phase)*0.55;
+      if(dd < 2.6 && Math.abs(wx - playerX) < 2.1){
+        oppHitCd = 1.2;
+        doCrash(wx, o.group.position.z, '💥 Bonk! Du krockade med en rival!');
+        break;
+      }
+    }
+  }
+
+  // Stänk vid fören + fartpartiklar vid turbo
+  sprayTimer -= dt;
+  if(sprayTimer <= 0 && playerSpeed > 4){
+    sprayTimer = 0.09;
+    burst(playerX - 0.9, 0.4, -2.2, 0xffffff, 2, 1.8, 0.45, 1.2);
+    burst(playerX + 0.9, 0.4, -2.2, 0xffffff, 2, 1.8, 0.45, 1.2);
+    if(boostTime > 0) burst(playerX + rand(-1,1), 1, 2.6, 0x9beaff, 2, 2.5, 0.4, 1.1);
+  }
+
+  updateBoatVisual(t, dt, false);
+  updateOpponentPositions(t);
+  updateWorldPositions(t);
+  updateRaceHUD(false);
+
+  if(playerDist >= raceTarget) finishRace();
+}
+
+function updateBoatVisual(t, dt, idle){
+  if(!playerBoat) return;
+  const bobY = Math.sin(t*2)*0.11 + Math.sin(t*3.3)*0.04;
+  playerBoat.position.set(playerX, bobY, 0);
+  if(mode==='workshop' || mode==='start'){
+    playerBoat.rotation.y += dt*0.45;
+    playerBoat.rotation.z = Math.sin(t*1.6)*0.04;
+    playerBoat.rotation.x = Math.sin(t*2)*0.03;
+  } else {
+    playerBoat.rotation.y += ((boatYaw) - playerBoat.rotation.y)*Math.min(1,dt*6);
+    playerBoat.rotation.z = boatRoll + Math.sin(t*2.2)*0.03;
+    playerBoat.rotation.x = Math.sin(t*2.6)*0.035 + (boostTime>0 ? -0.05 : 0);
+  }
+  const wake = playerBoat.userData.wake;
+  if(wake){
+    if(mode==='race' || mode==='result'){
+      const s = clamp(playerSpeed/12, 0.15, 2.2);
+      wake.scale.set(0.7+s*0.35, 1, 0.6+s*0.5);
+      wake.material.opacity = 0.18 + s*0.1;
+      wake.visible = playerSpeed > 1;
+    } else {
+      wake.scale.set(0.8,1,0.8); wake.material.opacity = 0.16; wake.visible = true;
+    }
+  }
+}
+
+const BONUS = [250,170,110,70,40];
+function finishRace(){
+  mode = 'result';
+  const place = finishedCount + 1;
+  const bonus = BONUS[place-1] + (raceLevel-1)*20;
+  money += bonus;
+  raceNum++; // nästa lopp är lite längre
+  resultTimer = 0;
+
+  const titles = ['Du vann loppet!','Fantastiskt seglat!','Bra seglat!','Du klarade det!','Målgång! Bra kämpat!'];
+  const emojis = ['🏆','🥈','🥉','⛵','🎉'];
+  $('resultEmoji').textContent = emojis[place-1];
+  $('resultTitle').textContent = titles[place-1];
+  $('resultPlace').textContent = 'Plats ' + place + ' av 5 i lopp ' + raceLevel;
+  $('resCoins').textContent = coinsEarned + ' kr';
+  $('resBonus').textContent = bonus + ' kr';
+  $('resTotal').textContent = (coinsEarned+bonus) + ' kr';
+  $('resultMoneyNow').textContent = '💰 Du har nu ' + money + ' kr — dags att bygga ut båten!';
+
+  $('hud').classList.remove('racing');
+  $('resultScreen').classList.remove('hidden');
+  launchConfetti();
+  if(place <= 2) sfxWin(); else sfxTone2();
+  burst(playerX, 3, -2, 0xffd23f, 30, 6, 1.1, 1.4);
+  burst(playerX, 3, -2, 0xef476f, 24, 5, 1.1, 1.3);
+  refreshShop();
+}
+function launchConfetti(){
+  const layer = $('confettiLayer');
+  layer.innerHTML = '';
+  layer.classList.remove('hidden');
+  const cols = ['#ef476f','#ffd23f','#06d6a0','#118ab2','#9b5de5','#fb8500'];
+  for(let i=0;i<40;i++){
+    const s = document.createElement('div');
+    s.className = 'confettiPiece';
+    s.style.left = Math.random()*100 + 'vw';
+    s.style.background = cols[i % cols.length];
+    s.style.animationDuration = rand(2.4,4.2) + 's';
+    s.style.animationDelay = rand(0,0.9) + 's';
+    layer.appendChild(s);
+  }
+}
+
+function updateResult(dt, t){
+  resultTimer += dt;
+  playerSpeed += (0 - playerSpeed)*Math.min(1,dt*1.2);
+  boatRoll += (0-boatRoll)*Math.min(1,dt*3);
+  boatYaw += (0-boatYaw)*Math.min(1,dt*3);
+  // Rivalerna seglar vidare i bakgrunden
+  opponents.forEach(o=>{ o.dist += (o.baseSpeed*0.8)*dt; });
+  updateBoatVisual(t, dt, false);
+  updateOpponentPositions(t);
+  updateWorldPositions(t);
+  if(resultTimer > 1.4 && Math.random() < dt*1.2){
+    burst(playerX + rand(-3,3), rand(2,4), -2, [0xffd23f,0xef476f,0x06d6a0,0x118ab2][Math.floor(Math.random()*4)], 16, 4.5, 0.9, 1.2);
+  }
+}
+
+// ---------------- Varvets butik ----------------
+const upgradeUI = {};
+function buildShopUI(){
+  const row = $('upgradeRow');
+  UPGRADES.forEach(cfg=>{
+    const card = document.createElement('div');
+    card.className = 'uCard';
+    card.innerHTML =
+      '<div class="icon">'+cfg.icon+'</div>' +
+      '<div class="name">'+cfg.name+'</div>' +
+      '<div class="desc">'+cfg.desc+'</div>' +
+      '<div class="dots"></div>' +
+      '<button type="button" class="buyBtn"></button>';
+    row.appendChild(card);
+    const btn = card.querySelector('.buyBtn');
+    btn.addEventListener('click', ()=>buyUpgrade(cfg.id, card));
+    upgradeUI[cfg.id] = {card:card, btn:btn, dots:card.querySelector('.dots')};
+  });
+
+  const crow = $('colorRow');
+  COLORS.forEach((c,i)=>{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch' + (i===hullColorIdx?' sel':'');
+    b.style.background = c.hex;
+    b.title = c.name;
+    b.setAttribute('aria-label', 'Färg ' + c.name);
+    b.addEventListener('click', ()=>{
+      initAudio(); sfxClick();
+      hullColorIdx = i;
+      document.querySelectorAll('.swatch').forEach((s,j)=>s.classList.toggle('sel', j===i));
+      if(hasThree) rebuildPlayerBoat();
+      toast('🎨 Skrovet är nu ' + c.name.toLowerCase() + '!', 1400);
+    });
+    crow.appendChild(b);
+  });
+}
+let toastTimeout = null;
+function toast(text, dur){
+  const el = $('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  if(toastTimeout) clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(()=>el.classList.remove('show'), dur||2200);
+}
+function buyUpgrade(id, card){
+  initAudio();
+  const cfg = UPGRADES.find(u=>u.id===id);
+  if(state[id] >= cfg.max){ sfxClick(); return; }
+  const price = priceOf(cfg);
+  if(money < price){
+    sfxError();
+    card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+    toast('💸 Du har inte råd än! Segla ett lopp för att tjäna mer pengar.', 2400);
+    return;
+  }
+  money -= price;
+  state[id]++;
+  boughtCount++;
+  if(hasThree){
+    rebuildPlayerBoat();
+    burst(0, 3.2, 0, 0xffd23f, 22, 4.5, 0.9, 1.3);
+    burst(0, 3.2, 0, 0x06d6a0, 16, 4, 0.9, 1.2);
+  }
+  sfxBuy();
+  refreshShop();
+  toast('🎉 Du köpte ' + cfg.name + ' nivå ' + state[id] + '! Båten blev bättre!', 2400);
+}
+function refreshShop(){
+  $('workMoney').textContent = '💰 ' + money + ' kr';
+  const tgt = targetForRace(raceNum);
+  $('nextRaceInfo').textContent = '🏁 Lopp ' + raceNum + ': ' + tgt + ' m';
+  $('raceBtn').textContent = '🏁 Segla loppet! (' + tgt + ' m)';
+
+  UPGRADES.forEach(cfg=>{
+    const ui = upgradeUI[cfg.id];
+    if(!ui) return;
+    const lvl = state[cfg.id];
+    ui.dots.textContent = '●'.repeat(lvl) + '○'.repeat(cfg.max-lvl);
+    const price = priceOf(cfg);
+    if(lvl >= cfg.max){
+      ui.btn.textContent = 'MAX ✓';
+      ui.btn.className = 'buyBtn maxed';
+    } else {
+      ui.btn.textContent = 'Köp för ' + price + ' kr';
+      ui.btn.className = 'buyBtn' + (money < price ? ' cant' : '');
+    }
+  });
+
+  // Statistik
+  const ts = topSpeed();
+  $('statSpeedFill').style.width = clamp(ts/32*100,5,100) + '%';
+  $('statSpeedVal').textContent = Math.round(ts*1.4) + ' knop';
+  $('statSteerFill').style.width = (state.roder/4*100) + '%';
+  $('statSteerVal').textContent = ['','Lugn','Bra','Snabb','Super'][state.roder];
+  $('statHullFill').style.width = (state.skrov/4*100) + '%';
+  $('statHullVal').textContent = ['','Liten','Mellan','Stor','Jätte'][state.skrov];
+
+  // Tipsrad
+  let hint;
+  const allMaxed = UPGRADES.every(c=>state[c.id]>=c.max);
+  if(allMaxed) hint = '🏆 Din båt är maxbyggd! Segla så fort du kan!';
+  else if(raceNum===1 && boughtCount===0) hint = '👉 Köp ett större segel först — det ger mer fart!';
+  else if(raceNum===1) hint = '🏁 Tryck på Segla loppet när du är redo!';
+  else hint = '💡 Snabbare båt = bättre plats = mer pengar!';
+  $('workHint').textContent = hint;
+}
+
+// ---------------- Skärmflöden ----------------
+function startGame(){
+  if(!hasThree){ $('loadErr').classList.remove('hidden'); return; }
+  initAudio(); sfxClick(); sfxBuy();
+  $('startScreen').classList.add('hidden');
+  $('workshop').classList.remove('hidden');
+  mode = 'workshop';
+  refreshShop();
+  toast('🔨 Välkommen till varvet! Köp uppgraderingar och segla sedan!', 3000);
+}
+function toWorkshop(){
+  initAudio(); sfxClick();
+  clearRaceWorld();
+  $('resultScreen').classList.add('hidden');
+  $('confettiLayer').classList.add('hidden'); $('confettiLayer').innerHTML='';
+  $('pauseScreen').classList.add('hidden');
+  $('hud').classList.add('hidden'); $('hud').classList.remove('racing');
+  $('countdown').classList.add('hidden');
+  paused = false;
+  playerX = 0; playerSpeed = 0; boatRoll = 0; boatYaw = 0;
+  playerDist = 0;
+  if(playerBoat){ playerBoat.position.set(0,0,0); playerBoat.rotation.set(0,0.5,0); }
+  mode = 'workshop';
+  $('workshop').classList.remove('hidden');
+  refreshShop();
+}
+function setPaused(v){
+  paused = v;
+  $('pauseScreen').classList.toggle('hidden', !v);
+  if(v) sfxClick();
+}
+
+$('startBtn').addEventListener('click', startGame);
+$('raceBtn').addEventListener('click', ()=>{ initAudio(); sfxClick(); setupRace(); });
+$('againBtn').addEventListener('click', ()=>{ initAudio(); sfxClick(); setupRace(); });
+$('workshopBtn').addEventListener('click', toWorkshop);
+$('pauseBtn').addEventListener('click', ()=>{ if(mode==='race'||mode==='countdown') setPaused(true); });
+$('resumeBtn').addEventListener('click', ()=>setPaused(false));
+$('quitBtn').addEventListener('click', toWorkshop);
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden && (mode==='race'||mode==='countdown') && !paused) setPaused(true);
+});
+
+// ---------------- Vatten & moln ----------------
+let elapsed = 0;
+function updateWater(){
+  const pos = waterGeo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x = waterBaseX[i], z = waterBaseZ[i];
+    const wz = z + playerDist;
+    pos.setY(i, Math.sin(wz*0.32 + elapsed*1.6)*0.09 + Math.cos(x*0.22 + elapsed*1.2)*0.06);
+  }
+  pos.needsUpdate = true;
+}
+function updateClouds(dt){
+  const drift = (mode==='race' ? playerSpeed*0.16 : 1.2);
+  clouds.forEach((c,i)=>{
+    c.position.z += drift*dt;
+    c.position.x += Math.sin(elapsed*0.1 + i)*dt*0.4;
+    if(c.position.z > 25){ c.position.z = rand(-120,-80); c.position.x = rand(-45,45); }
+  });
+}
+
+// ---------------- Kamera ----------------
+const camTarget = hasThree ? new THREE.Vector3() : null;
+function updateCamera(dt){
+  if(mode==='workshop' || mode==='start'){
+    camTarget.set(8, 4.6, 10.5);
+    camera.position.lerp(camTarget, Math.min(1, dt*2.5));
+    camera.lookAt(0, 1.3, 0);
+  } else {
+    const k = 1 - Math.exp(-dt*3.5);
+    camTarget.set(playerX*0.62, 5.1, 9.2);
+    camera.position.lerp(camTarget, k);
+    let sx = 0, sy = 0;
+    if(shakeTime > 0){
+      shakeTime -= dt;
+      sx = rand(-1,1)*0.22; sy = rand(-1,1)*0.18;
+    }
+    camera.lookAt(playerX*0.92 + sx, 1.35 + sy, -12);
+  }
+}
+
+// ---------------- Huvudloop ----------------
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt;
+  if(!paused){
+    if(shakeTime > 0 && mode!=='race') shakeTime -= dt;
+    if(mode==='countdown') updateCountdown(dt, elapsed);
+    else if(mode==='race') updateRace(dt, elapsed);
+    else if(mode==='result') updateResult(dt, elapsed);
+    else updateBoatVisual(elapsed, dt, true);
+    updateParticles(dt);
+    updateWater();
+    updateClouds(dt);
+  }
+  if(mode==='start' || mode==='workshop' || mode==='race' || mode==='countdown' || mode==='result') updateCamera(dt);
+  renderer.render(scene, camera);
+}
+
+// ---------------- Start ----------------
+if(hasThree){
+  initSharedGeo();
+  initThree();
+  rebuildPlayerBoat();
+  if(playerBoat) playerBoat.rotation.y = 0.5;
+  buildShopUI();
+  refreshShop();
+  animate();
+} else {
+  $('loadErr').classList.remove('hidden');
+  buildShopUI();
+  refreshShop();
+}
+})();
+</script>
+</body>
+</html>

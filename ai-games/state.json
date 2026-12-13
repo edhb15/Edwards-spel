@@ -15,7 +15,8 @@
   "l0pwfp": "built",
   "2bcbye": "dropped",
   "o7q79a": "dropped",
-  "lhynkn": "built"
+  "lhynkn": "built",
+  "wwiplr": "built"
  },
  "tries": {},
  "usedTokens": [
@@ -41,23 +42,15 @@
   "DO-a6AhkGPt0y0B3GsLBWy1OcLye9Uor",
   "YPZhR5TOXo_dp0cJB4CgdjDId4ryWjb_",
   "hc5C2k98QZ8dIbD31Y37LgyEoE4uIWHu",
-  "GVA6QWK4-JTtz8zXRasbQpoXwTHrb4Qd"
+  "GVA6QWK4-JTtz8zXRasbQpoXwTHrb4Qd",
+  "Z3D6E9_paWcvBWPXEPYHriQYnlDCTaib",
+  "qQcx_20W-6U2FDGjtWKGGduUyqVaaecK"
  ],
  "rebuilds": [],
  "daily": {
-  "date": "2026-12-12",
-  "count": 5,
-  "names": {
-   "philip gais": 1,
-   "agge thalin": 1,
-   "kattunge": 1,
-   "valter": 1
-  },
-  "games": [
-   "s5dcst",
-   "nu42yz",
-   "5dwwc8",
-   "l0pwfp"
-  ]
+  "date": "2026-12-13",
+  "count": 1,
+  "names": {},
+  "games": []
  }
 }

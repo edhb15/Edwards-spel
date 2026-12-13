@@ -1,6 +1,23 @@
 {
  "games": [
   {
+   "id": "wwiplr",
+   "by": "Valter",
+   "requested": "2026-12-13T09:29:57.641128+00:00",
+   "idea": {
+    "title": "build a boat",
+    "text": "det går ut på att du i 3d bygger en segelbåt och tävlar för att få pengar så du kan bygga ut och vidare på din båt."
+   },
+   "title": "build a boat",
+   "status": "review",
+   "emoji": "⛵",
+   "color": "#00a6d6",
+   "tag": "3D • Bygg & segla",
+   "desc": "Bygg din egen segelbåt, köp större segel och snabbare skrov och segla mot fyra rivaler för att samla mynt och vinna pengar!",
+   "how": "Köp uppgraderingar i varvet och segla med ← → eller A/D. Undvik stenar och samla mynt!",
+   "built": "2026-12-13T09:54:26.229Z"
+  },
+  {
    "id": "2bcbye",
    "by": "Philip Gais",
    "requested": "2026-12-12T09:47:58.001029+00:00",
@@ -27,13 +44,14 @@
     "text": "Det går ut på att man ska ta sönder en bil med olika föremål till exempel ett basebollträ"
    },
    "title": "Smash the car",
-   "status": "review",
+   "status": "rejected",
    "emoji": "🚗",
    "color": "#ff4757",
    "tag": "2D • Action",
    "desc": "Smasha bilar med basebollträ, hammare, bowlingklot och färgkanon! Krossa fem bilar, bygg kombo och bli smashmästare.",
    "how": "Tryck på bilen för att smasha. Välj verktyg längst ner eller med tangenterna 1-4.",
-   "built": "2026-12-12T16:20:38.613Z"
+   "built": "2026-12-12T16:20:38.613Z",
+   "decided": "2026-12-13T09:50:56.045Z"
   },
   {
    "id": "l0pwfp",
@@ -274,8 +292,8 @@
  ],
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
-  "date": "2026-12-12",
-  "built": 5,
+  "date": "2026-12-13",
+  "built": 1,
   "limit": 10
  }
 }
