@@ -9,7 +9,7 @@ import { Player, CameraRig } from './player.js';
 import { Input } from './input.js';
 import { UI } from './ui.js';
 import { Sound } from './audio.js';
-import { initHumans, skeletonFor } from './human.js';
+import * as Human from './human.js';
 import { loadBodyTemplate } from './body.js';
 import { setAniso } from './textures.js';
 import { clamp, lerp, store, nextFrame } from './util.js';
@@ -117,13 +117,14 @@ async function boot() {
   }
   // everyone's body is shaped from one sculpted base mesh (more detail on faster devices)
   ui.progress('Meeting the locals', 0.03);
-  if (!params.has('simple'))
+  // (if the browser still had an older human.js, skeletonFor is missing: then the simple people are used)
+  if (!params.has('simple') && Human.skeletonFor)
     try {
-      await loadBodyTemplate({ skeletonFor, levels: q.low ? 0 : 1 });
+      await loadBodyTemplate({ skeletonFor: Human.skeletonFor, levels: q.low ? 0 : 1 });
     } catch (e) {
       console.warn('Could not load the body model, using the simple people instead.', e);
     }
-  initHumans();
+  Human.initHumans();
   env.setHour(params.get('hour') ? parseFloat(params.get('hour')) : settings.hour);
   await city.build((m, f) => ui.progress(m, f * 0.6));
   ui.progress('Fueling the cars', 0.6);

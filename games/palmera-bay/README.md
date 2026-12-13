@@ -41,6 +41,10 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 
 Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/index.html`. Lägg till `?fps` i adressen för att se bilder per sekund, eller `?simple` för de enkla människorna utan kroppsmodellen.
 
+## Uppdateringar
+
+Alla spelets filer laddas med ett versionsnummer (`?v=2`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+
 ## Tack
 
 Människornas kroppar bygger på 3D-modellen ["TOPOLOGY PRACTICE"](https://sketchfab.com/3d-models/topology-practice-0adf49f7cad14f8080d236d90a293b90) av [nguyenducthanhst16](https://sketchfab.com/nguyenducthanhst16), licens [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modellen är ändrad för spelet.
