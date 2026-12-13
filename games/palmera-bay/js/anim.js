@@ -1,10 +1,10 @@
 // Hand-made (procedural) animation for the people: walking and running with planted feet (leg IK),
-// idle weight shifts and breathing, sitting, lying in the sun, swimming, dancing, phone, waving, talking …
+// idle weight shifts and breathing, sitting, lying in the sun, swimming, dancing, phone, talking, falling over …
 import { B } from './human.js';
 import { clamp, lerp, smoothstep, damp } from './util.js';
 
 const N = 19;
-const FULL = ['sit', 'lie', 'lieFront', 'swim', 'tread', 'dance', 'cower', 'stumble', 'jump', 'ground', 'drive'];
+const FULL = ['sit', 'lie', 'lieFront', 'swim', 'tread', 'dance', 'cower', 'stumble', 'jump', 'ground', 'drive', 'ko'];
 const ARMS = ['phone', 'call', 'talk', 'wave', 'clap', 'film', 'angry', 'point', 'drink', 'read', 'shrug'];
 const frac = (x) => x - Math.floor(x);
 const set = (a, b, x, y, z) => {
@@ -45,7 +45,7 @@ export class Animator {
     this.t += dt;
     this._dt = dt;
     const w = this.w;
-    for (const m of FULL) w[m] = damp(w[m], st.mode === m ? 1 : 0, m === 'stumble' || m === 'jump' ? 10 : 5, dt);
+    for (const m of FULL) w[m] = damp(w[m], st.mode === m ? 1 : 0, m === 'stumble' || m === 'jump' ? 10 : m === 'ko' ? 4.5 : 5, dt);
     for (const m of ARMS) w[m] = damp(w[m], st.arms === m ? 1 : 0, 6, dt);
     if (st.seatH !== undefined) this.seatH = st.seatH;
     const o = this.out;
@@ -73,7 +73,7 @@ export class Animator {
     const ly = st.look ? clamp(st.look.yaw, -1.25, 1.25) : 0, lp = st.look ? clamp(st.look.pitch, -0.6, 0.5) : 0;
     this.lookYaw = damp(this.lookYaw, ly, 5, dt);
     this.lookPitch = damp(this.lookPitch, lp, 5, dt);
-    const busy = Math.min(1, w.lie + w.lieFront + w.swim);
+    const busy = Math.min(1, w.lie + w.lieFront + w.swim + w.ko);
     add(o, B.neck, this.lookPitch * 0.3, this.lookYaw * 0.38 * (1 - busy), 0);
     add(o, B.head, this.lookPitch * 0.6, this.lookYaw * 0.52 * (1 - busy), 0);
     add(o, B.chest, 0, this.lookYaw * 0.12 * (1 - busy), 0);
@@ -86,8 +86,10 @@ export class Animator {
     const pose = this.h.pose;
     const lean = clamp(-(st.turn || 0) * Math.abs(st.speed || 0) * 0.035, -0.22, 0.22);
     this.lean = damp(this.lean, lean, 6, dt);
-    pose.rotation.set(-Math.PI / 2 * w.lie + (Math.PI / 2) * w.lieFront + 1.38 * w.swim, 0, this.lean * (1 - busy));
-    pose.position.set(0, 0.11 * (w.lie + w.lieFront) + 0.28 * w.swim, 0);
+    // knocked out: falls backwards (a little faster at the end, like a real fall)
+    const ko = w.ko * w.ko * (3 - 2 * w.ko);
+    pose.rotation.set(-Math.PI / 2 * (w.lie + ko) + (Math.PI / 2) * w.lieFront + 1.38 * w.swim, 0, this.lean * (1 - busy));
+    pose.position.set(0, 0.11 * (w.lie + w.lieFront + ko) + 0.28 * w.swim, 0);
   }
 
   // ------------------------------------------------------------ walking / running / standing
@@ -238,6 +240,20 @@ export class Animator {
     set(o, B.footR, 0.5, 0, -0.1);
     set(o, B.head, -0.15, Math.sin(this.t * 0.1) * 0.3, 0);
     set(o, B.chest, Math.sin(this.t * 1.4) * 0.015, 0, 0);
+    return [0, 0, 0];
+  }
+  ko(o) {
+    // flat on the back, arms flung out, head to one side
+    set(o, B.uarmL, 0.25, 0, 1.05);
+    set(o, B.uarmR, 0.1, 0, -0.8);
+    set(o, B.farmL, -0.55, 0, 0);
+    set(o, B.farmR, -0.25, 0, 0);
+    set(o, B.thighL, 0.04, 0, 0.2);
+    set(o, B.thighR, -0.12, 0, -0.08);
+    set(o, B.shinR, 0.35, 0, 0);
+    set(o, B.footL, 0.65, 0, 0.25);
+    set(o, B.footR, 0.5, 0, -0.1);
+    set(o, B.head, -0.1, 0.75, 0);
     return [0, 0, 0];
   }
   lieFront(o) {

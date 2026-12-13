@@ -10,11 +10,14 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 | Shift | » | springa |
 | Mellanslag | ⤒ | hoppa (handbroms i bil) |
 | Mus (klicka först) | höger tumme | titta runt |
+| Höger musknapp (håll) | – | sikta över axeln |
+| Vänster musknapp | 💥 | skjuta (slå med knytnävarna) |
+| 1–5 / Q | vapenknappen | byta vapen |
+| R | – | ladda om (sker också av sig självt) |
 | E | 💬 | prata med någon / öppna en dörr / sätta dig (bänk, stol, soffa, säng) |
-| F | 🚗 | köra en parkerad bil / gå ur |
-| Q | 👋 | vinka (folk vinkar tillbaka) |
-| B | 💃 | dansa (folk klappar) |
-| H | 📯 | tuta |
+| F | 🚗 | köra en parkerad bil, sno en bil från någon som kör / gå ur |
+| G | ✋ | sno något i en affär |
+| H | 📯 | tuta (sirenen på och av i en polisbil) |
 | Esc | ❚❚ | meny: tid på dygnet, volym, grafik |
 
 ## Vad finns i staden?
@@ -22,11 +25,32 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 - Sex stadsdelar: Mango Heights (villor), Coral Quarter, Downtown (skyskrapor), Palm Grove Park, Sunset Plaza (foodtrucks) och Neon Mile (art deco-hotell med neon).
 - Strand med parasoller, solstolar, livräddartorn, strandbaren Sandbar och en lång pir.
 - Dygnscykel: soluppgång över havet, solnedgång bakom hotellen, stjärnor och neon på natten.
-- Människor med skelett och procedurell animation: de håller till höger på trottoaren, väntar på grönt, pratar med varandra, tittar i mobilen, sitter på bänkar och kaféer, solar, badar, joggar, dansar på natten och säljer tacos. De tittar på dig, svarar när du pratar med dem, blir sura om du springer in i dem och hoppar undan om du kör för nära (ingen blir skadad).
+- Människor med skelett och procedurell animation: de håller till höger på trottoaren, väntar på grönt, pratar med varandra, tittar i mobilen, sitter på bänkar och kaféer, solar, badar, joggar, dansar på natten och säljer tacos. De tittar på dig, svarar när du pratar med dem, blir sura om du springer in i dem och hoppar undan om du kör för nära (bilar skadar ingen).
 - Trafik som håller sig i filen, stannar vid rödljus, köar och bromsar för fotgängare.
 - Många sorters hus: villor med veranda, staket och tegeltak, tegelhus med brandtrappor och vattentorn, betonghus med balkonger, butiksgator, hotell och kontorstorn.
 - Du kan gå in i husen. Villornas ytterdörrar öppnar du med E, affärernas glasdörrar glider upp av sig själva. Inne finns vardagsrum, kök, sovrum, barnrum och badrum, och ett 15-tal sorters affärer: kafé, bageri, pizzeria, diner, glassbar, juicebar, livsmedelsbutik, apotek, klädbutik, bokhandel, blomsteraffär, spelhall, surfbutik, leksaksaffär, elektronikbutik och frisör. Hotell och kontor har reception, trappor och hissar.
 - I affärerna står det personal bakom disken som pratar med dig, gäster sitter vid borden och ibland är någon hemma i villorna.
+
+## Brott, stjärnor och polisen
+
+Allt är tecknat och utan blod. Den som blir träffad för många gånger ramlar ihop och blir liggande en stund ("knockad"), och försvinner sedan.
+
+- **Sno bilar:** gå fram till en bil som står still eller kör sakta i trafiken och tryck F. Föraren hoppar ur och skriker efter dig. Parkerade bilar kan få larmet att tjuta, och en polisbil är det allra värsta att sno.
+- **Andra brott:** att skjuta (även i luften när folk hör det), slå folk, knocka någon, spränga bilar, köra omkull folk, knuffa folk när du springer, krocka med polisbilar, köra för fort förbi en polisbil, sno saker i affärer (G) och att stanna kvar i någons hus när de ber dig gå. Att ge sig på en polis är värst av allt.
+- **Stjärnor (1–5):** varje brott gör polisen mer intresserad. Stjärnorna syns uppe till höger (under kartan på mobilen). En lång jakt ger också fler stjärnor.
+- **Polisen:** två polisbilar patrullerar staden. När du är efterlyst kommer polisbilar med blåljus och sirener, lika många som stjärnorna. De kör efter dig genom gatunätet. Om du är till fots stannar de, och poliser hoppar ur och springer efter dig. Från tre stjärnor (tidigare om du har skjutit eller gett dig på någon) drar poliserna sina pistoler, håller avstånd och skjuter tillbaka. Då försöker de inte längre gripa dig. Från fyra stjärnor kommer en helikopter med strålkastare. Skjuter du tillräckligt på den flyger den rykande därifrån en stund. Polisbilarna och helikoptern syns som blinkande prickar på kartan.
+- **Komma undan:** när ingen polis ser dig blinkar stjärnorna. Håll dig undan tillräckligt länge (längre ju fler stjärnor du har), så ger polisen upp. Det är bra att gömma sig inne i ett hus, för där ser inte helikoptern dig.
+- **BUSTED!** Om en polis får tag i dig, eller om polisbilarna stänger in dig när du står still i en bil, åker du fast. Du kommer ut från polisstationen (🚓 på kartan) utan stjärnor, och du har kvar alla dina vapen.
+
+## Vapen, hälsa och sjukhuset
+
+- **Vapen:** knytnävar, pistol, kulsprutepistol, hagelgevär och gevär. Du börjar med en pistol. Fler vapen, ammunition, hälsa (❤️) och skyddsväst (🛡️) snurrar på marken på stranden, piren och gatorna. De syns som små prickar på kartan och kommer tillbaka efter en stund.
+- **Sikta och skjuta:** håll höger musknapp för att sikta över axeln och klicka för att skjuta. Klickar du utan att sikta skjuter du från höften, mindre träffsäkert. På iPhone och iPad trycker du på 💥: spelet hjälper dig att sikta på den som är närmast mitt i bilden. Med de långa vapnen står du lite på snedden, med kolven mot axeln.
+- **Folk reagerar:** när det smäller springer folk därifrån, och de som är inne i ett hus hukar sig. Den som träffas vacklar till, och efter några träffar blir hen knockad.
+- **Bilar:** en bil som blir beskjuten eller krockar hårt börjar ryka, sedan brinner den och till slut exploderar den. Explosionen är stor: ett eldklot, en tryckvåg som river upp damm, glödande gnistor, delar av bilen som flyger iväg (en del brinner), en hög pelare av svart rök som driver iväg med vinden, eld som brinner kvar på marken och ett svart brännmärke. Bilen kastas upp i luften och landar som ett utbränt vrak, som bärgas bort efter en stund. På natten lyser elden upp gatan. Den som står nära blir knuffad bakåt. Den som kör en bil som börjar brinna hoppar ur och springer.
+- **Skott:** mynningsflammor som lyser upp omgivningen på natten, krutrök, lysspår, damm och stenflisor där kulorna slår ner, gnistor från metall och stänk i vattnet.
+- **Hälsa:** den gröna stapeln är din hälsa, och den blå (när du har en) är skyddsvästen, som tar en stor del av skadan. Hälsan fylls på av sig själv om du klarar dig en stund utan att bli träffad.
+- **WIPED OUT!** När hälsan tar slut vaknar du utanför Palmera General Hospital (🏥 på kartan), utan stjärnor och med alla dina vapen och all ammunition kvar. Vapnen sparas i webbläsaren, så de finns kvar nästa gång du spelar.
 
 ## Filer
 
@@ -37,10 +61,13 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 - `js/human.js`, `js/anim.js` – människorna (ansikten, hår, kläder, skor) och deras rörelser
 - `models/body/` – kroppsmodellen (se `models/body/CREDITS.md`)
 - `js/npc.js` – vad människorna gör och hur de reagerar
-- `js/cars.js` – bilmodeller, trafik och körning
+- `js/cars.js` – bilmodeller, polisbilar, billarm, trafik och körning
+- `js/police.js` – stjärnor, brott, polisjakter, poliser till fots (som kan skjuta), helikoptern och polisstationen
+- `js/weapons.js` – vapnen: modeller, att sikta och skjuta, träffar, saker att plocka upp och sjukhuset
+- `js/fx.js` – effekter: mynningsflammor, kulor, gnistor, damm, stänk, rök, eld och explosioner (mjuka partiklar som alltid är vända mot kameran, med texturer som ritas när spelet startar)
 - `js/env.js` – himmel, sol, måne, dimma och hav
-- `js/player.js` – du och kameran
-- `js/audio.js` – allt ljud (stadsbrus, vågor, fåglar, motor, radio)
+- `js/player.js` – du (hälsa, att sikta) och kameran
+- `js/audio.js` – allt ljud (stadsbrus, vågor, fåglar, motor, radio, sirener, helikopter, billarm, skott och explosioner)
 - `js/main.js` – startar allt och kör spelet
 - `lib/three.min.js` – three.js r186 (MIT, se `lib/three-LICENSE.txt`)
 
@@ -48,7 +75,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=3`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=6`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

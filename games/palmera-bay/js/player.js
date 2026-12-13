@@ -1,5 +1,6 @@
-// You: walking, sprinting, jumping, swimming, sitting on benches, waving and dancing – plus the
-// third-person camera that orbits behind you and never goes through walls.
+// You: walking, sprinting, jumping, swimming, sitting on benches, aiming (the arms and the gun are
+// placed by weapons.js), health and armor, falling over when you lose – plus the third-person
+// camera that orbits behind you, comes in over the shoulder to aim and never goes through walls.
 import * as THREE from '../lib/three.min.js';
 import { createHuman, randomLook } from './human.js';
 import { Animator } from './anim.js';
@@ -19,13 +20,14 @@ export class Player {
     this.grounded = true;
     this.mode = 'foot'; // foot | car
     this.st = { speed: 0, turn: 0, mode: null, arms: null, look: { yaw: 0, pitch: 0 }, seatH: 0.46 };
-    this.emote = null;
-    this.emoteT = 0;
     this.seat = null;
     this.swimming = false;
     this.air = 0;
     this.stumbleT = 0;
     this.onStep = null;
+    this.hp = 100;
+    this.armor = 0;
+    this.dead = false;
   }
 
   setLook(seed) {
@@ -64,6 +66,19 @@ export class Player {
     const st = this.st;
     st.mode = null;
     st.arms = null;
+    if (this.dead) {
+      // knocked out: lying on the ground until you wake up in hospital
+      this.vx = this.vz = this.vy = 0;
+      if (this.seat) this.standUp(ctx);
+      this.y = this.swimming ? damp(this.y, WATER_Y - 0.2, 4, dt) : damp(this.y, groundHeight(this.x, this.z), 10, dt);
+      st.mode = 'ko';
+      st.speed = st.turn = 0;
+      st.look = null;
+      this.anim.update(dt, st);
+      this.sync();
+      return;
+    }
+    const aim = ctx.aim;
     const ax = input.axis();
     const mag = Math.min(1, Math.hypot(ax.x, ax.y));
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
@@ -83,10 +98,10 @@ export class Player {
     else if (ax.analog) vmax = sprint ? 5.6 : mag < 0.85 ? lerp(0.9, 2.0, mag / 0.85) : 3.1;
     else vmax = sprint ? 5.6 : 1.95;
     if (wading) vmax *= 0.55;
+    if (aim) vmax = Math.min(vmax, 2.6); // walking while aiming
 
-    // getting up from a bench, ending emotes
+    // getting up from a bench
     if (this.seat && (mag > 0.2 || input.hit('Space', 'btn:jump'))) this.standUp(ctx); // E is handled in main.js (it would undo the sit in the same frame)
-    if (this.emote === 'dance' && mag > 0.2) this.emote = null;
 
     if (this.seat) {
       const s = this.seat;
@@ -168,38 +183,30 @@ export class Player {
       }
       this.air = this.grounded ? 0 : this.air + dt;
       const sp = Math.hypot(this.vx, this.vz);
-      if (sp > 0.25) {
+      if (aim && !this.swimming) {
+        // aiming: face where you aim, walk any way (backwards when you back off)
         const prev = this.dir;
-        this.dir = dampAngle(this.dir, Math.atan2(this.vx, this.vz), sp > 3 ? 9 : 11, dt);
-        st.turn = wrapAngle(this.dir - prev) / Math.max(dt, 1e-3);
-      } else st.turn = 0;
-      st.speed = this.grounded || this.swimming ? sp : st.speed;
+        this.dir = dampAngle(this.dir, aim.yaw - (aim.blade || 0), 16, dt);
+        st.turn = wrapAngle(this.dir - prev) / Math.max(dt, 1e-3) * 0.3;
+        const along = this.vx * Math.sin(this.dir) + this.vz * Math.cos(this.dir);
+        st.speed = this.grounded ? (along < -0.3 * sp ? -sp : sp) : st.speed;
+      } else {
+        if (sp > 0.25) {
+          const prev = this.dir;
+          this.dir = dampAngle(this.dir, Math.atan2(this.vx, this.vz), sp > 3 ? 9 : 11, dt);
+          st.turn = wrapAngle(this.dir - prev) / Math.max(dt, 1e-3);
+        } else st.turn = 0;
+        st.speed = this.grounded || this.swimming ? sp : st.speed;
+      }
       if (this.swimming) st.mode = sp > 0.3 ? 'swim' : 'tread';
       else if (!this.grounded && this.air > 0.12) st.mode = 'jump';
     }
 
-    // emotes
-    if (input.hit('KeyQ', 'btn:wave') && !this.swimming) {
-      this.emote = 'wave';
-      this.emoteT = 2.2;
-      if (this.onWave) this.onWave(this);
-    }
-    if (input.hit('KeyB', 'btn:dance') && !this.swimming && !this.seat) {
-      this.emote = this.emote === 'dance' ? null : 'dance';
-      if (this.emote === 'dance' && this.onDance) this.onDance(this);
-    }
-    if (this.emote === 'wave') {
-      this.emoteT -= dt;
-      st.arms = 'wave';
-      if (this.emoteT <= 0) this.emote = null;
-    }
-    if (this.emote === 'dance' && !st.mode) {
-      st.mode = 'dance';
-      st.beat = ctx.beat;
-    } else st.beat = undefined;
-    // the head follows the camera a little when standing
+    st.beat = undefined;
+    // the head follows the camera a little when standing (and looks along the gun when aiming)
     const ly = wrapAngle(camYaw - this.dir);
     st.look = Math.abs(ly) < 1.7 && !this.seat?.lie ? { yaw: ly * 0.8, pitch: 0 } : null;
+    if (aim) st.look = { yaw: wrapAngle(aim.yaw - this.dir), pitch: -aim.pitch * 0.8 };
     if (ctx.lookAt) {
       const dx = ctx.lookAt.x - this.x, dz = ctx.lookAt.z - this.z;
       st.look = { yaw: wrapAngle(Math.atan2(dx, dz) - this.dir), pitch: 0.05 };
@@ -250,7 +257,6 @@ export class Player {
     if (!best) return false;
     this.seat = best;
     people.taken.add(best);
-    this.emote = null;
     return true;
   }
   standUp(ctx) {
@@ -295,6 +301,7 @@ export class CameraRig {
     this.shake = 0;
     this.fov = 62;
     this.lastManual = -10;
+    this.aimW = 0;
   }
 
   update(dt, input, target, settings, time) {
@@ -324,14 +331,17 @@ export class CameraRig {
     } else {
       const p = target.player;
       const sitting = !!p.seat;
-      _t.set(p.x, p.y + (sitting ? 1.0 : p.swimming ? 0.35 : p.eye + 0.05), p.z);
+      // aiming: in close over the right shoulder
+      this.aimW = damp(this.aimW, target.aim ? 1 : 0, 10, dt);
+      const aw = this.aimW;
+      _t.set(p.x, p.y + (sitting ? 1.0 : p.swimming ? 0.35 : p.dead ? 0.6 : p.eye + 0.05 - 0.05 * aw), p.z);
       // look over the right shoulder a little
       const rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
-      _t.x += rx * 0.35;
-      _t.z += rz * 0.35;
+      _t.x += rx * lerp(0.35, 0.62, aw);
+      _t.z += rz * lerp(0.35, 0.62, aw);
       // closer in small rooms
-      dist = p.unit ? Math.min(this.dist, 2.7) : this.dist;
-      fov = 60 + Math.min(Math.hypot(p.vx, p.vz) * 0.9, 6);
+      dist = lerp(p.unit ? Math.min(this.dist, 2.7) : this.dist, 1.9, aw);
+      fov = lerp(60 + Math.min(Math.hypot(p.vx, p.vz) * 0.9, 6), 50, aw);
       this.pivot.lerp(_t, 1 - Math.exp(-(p.grounded ? 18 : 10) * dt));
       if (this.pivotJump) {
         this.pivot.copy(_t);

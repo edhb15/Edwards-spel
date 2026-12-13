@@ -1,4 +1,5 @@
-// Keyboard, mouse (pointer lock or drag) and touch (virtual joystick, look area, buttons).
+// Keyboard, mouse (pointer lock or drag; buttons count as keys 'Mouse0' and 'Mouse2') and touch
+// (virtual joystick, look area, buttons).
 export class Input {
   constructor(canvas, touchRoot) {
     this.canvas = canvas;
@@ -31,18 +32,27 @@ export class Input {
     // mouse
     canvas.addEventListener('mousedown', (e) => {
       if (!this.enabled || this.touch) return;
+      // mouse buttons shoot and aim (not the click that grabs the mouse)
+      if (this.locked || this.noLock) {
+        const k = 'Mouse' + e.button;
+        if (!this.keys.has(k)) this.pressed.add(k);
+        this.keys.add(k);
+      }
       if (!this.locked && canvas.requestPointerLock) {
         try {
           const p = canvas.requestPointerLock();
-          if (p && p.catch) p.catch(() => {});
+          if (p && p.catch) p.catch(() => (this.noLock = true));
         } catch (err) {
-          /* not allowed here: fall back to dragging */
+          this.noLock = true; // not allowed here: fall back to dragging
         }
-      }
+      } else if (!canvas.requestPointerLock) this.noLock = true;
       this.dragging = true;
       e.preventDefault();
     });
-    addEventListener('mouseup', () => (this.dragging = false));
+    addEventListener('mouseup', (e) => {
+      this.dragging = false;
+      this.keys.delete('Mouse' + e.button);
+    });
     addEventListener('mousemove', (e) => {
       if (!this.enabled) return;
       if (this.locked || this.dragging) {
@@ -53,6 +63,7 @@ export class Input {
     });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
+      if (!this.locked) for (const k of ['Mouse0', 'Mouse1', 'Mouse2']) this.keys.delete(k);
       if (!this.locked && this.onUnlock) this.onUnlock();
     });
     canvas.addEventListener('wheel', (e) => {

@@ -1,6 +1,7 @@
 // All sound is made on the fly with Web Audio: city hum, traffic, waves, gulls and birds by day,
 // crickets at night, footsteps on stone, sand and wood, the car engine and horn, little voice
-// murmurs when people talk – and a synthwave radio station (also playing at the beach bar at night).
+// murmurs when people talk, police sirens, the helicopter and car alarms, gunshots, reloads,
+// punches and explosions – and a synthwave radio station (also playing at the beach bar at night).
 import { clamp, lerp } from './util.js';
 
 const CHORDS = [
@@ -58,6 +59,7 @@ export class Sound {
       p[i] = (b0 + b1 + b2 + x * 0.05) * 0.6;
     }
     this.white = white;
+    this.brownNoise = brown;
     const loop = (buf, type, freq, q) => {
       const s = c.createBufferSource();
       s.buffer = buf;
@@ -114,6 +116,35 @@ export class Sound {
       o.start();
     }
     hf.connect(this.hornG).connect(this.master);
+
+    // police siren (the pitch is swept in update)
+    this.sirenG = c.createGain();
+    this.sirenG.gain.value = 0;
+    const sf = c.createBiquadFilter();
+    sf.type = 'lowpass';
+    sf.frequency.value = 2600;
+    this.sirenO = [c.createOscillator(), c.createOscillator()];
+    this.sirenO[0].type = 'square';
+    this.sirenO[1].type = 'sine';
+    for (const o of this.sirenO) {
+      o.frequency.value = 700;
+      o.connect(sf);
+      o.start();
+    }
+    sf.connect(this.sirenG).connect(this.master);
+    this.sirenPh = 0;
+    // helicopter: rumbling noise chopped by the rotor
+    this.heli = loop(brown, 'lowpass', 420);
+    const chop = c.createGain();
+    chop.gain.value = 0.55;
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 11;
+    const lg = c.createGain();
+    lg.gain.value = 0.45;
+    lfo.connect(lg).connect(chop.gain);
+    lfo.start();
+    this.heli.g.disconnect();
+    this.heli.g.connect(chop).connect(this.master);
 
     // music bus: radio in the car, or the beach bar's speakers
     this.music = c.createGain();
@@ -257,10 +288,139 @@ export class Sound {
     const v = clamp(1 - dist / 60, 0, 1) * 0.12;
     for (const f of [392, 494]) this.tone(t, 'square', f, f, v, 0.35, this.sfx, 0.01);
   }
-  cheer() {
+
+  // police and crime
+  alarm(dist) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    for (let i = 0; i < 10; i++) this.noiseHit(t + i * 0.07 + Math.random() * 0.05, 'bandpass', 1800, 2, 0.12, 0.05);
+    const v = clamp(1 - dist / 70, 0, 1) * 0.07;
+    for (let i = 0; i < 18; i++) this.tone(t + i * 0.25, 'square', i % 2 ? 1250 : 880, i % 2 ? 1250 : 880, v, 0.2, this.sfx, 0.01);
+  }
+  star() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'triangle', 880, 880, 0.16, 0.12);
+    this.tone(t + 0.1, 'triangle', 1320, 1320, 0.16, 0.25);
+  }
+  busted() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [523, 466, 415, 311].forEach((f, i) => this.tone(t + i * 0.24, 'triangle', f, f * (i === 3 ? 0.8 : 1), 0.2, i === 3 ? 0.7 : 0.2));
+  }
+  lost() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [523, 659, 784, 1046].forEach((f, i) => this.tone(t + i * 0.11, 'triangle', f, f, 0.14, 0.18));
+  }
+  grab() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'sine', 500, 1400, 0.22, 0.09);
+    this.noiseHit(t, 'highpass', 3000, 0.7, 0.08, 0.06);
+  }
+
+  // weapons
+  gun(kind, dist) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const v = Math.pow(clamp(1 - dist / 260, 0.04, 1), 1.4);
+    const far = dist > 40;
+    if (kind === 'shotgun') {
+      this.noiseHit(t, 'lowpass', far ? 700 : 1600, 0.5, 0.95 * v, 0.42);
+      this.tone(t, 'sine', 95, 34, 0.9 * v, 0.32, this.sfx, 0.002);
+      if (!far) this.noiseHit(t, 'highpass', 3500, 0.5, 0.25 * v, 0.08);
+    } else if (kind === 'rifle') {
+      if (!far) this.noiseHit(t, 'highpass', 2800, 0.7, 0.45 * v, 0.06);
+      this.noiseHit(t, 'bandpass', far ? 600 : 1300, 0.6, 0.6 * v, 0.2);
+      this.tone(t, 'sine', 120, 45, 0.55 * v, 0.16, this.sfx, 0.002);
+    } else if (kind === 'smg') {
+      this.noiseHit(t, 'bandpass', far ? 700 : 1700, 0.7, 0.42 * v, 0.08);
+      this.tone(t, 'sine', 150, 60, 0.35 * v, 0.07, this.sfx, 0.002);
+    } else {
+      this.noiseHit(t, 'bandpass', far ? 650 : 1900, 0.6, 0.55 * v, 0.13);
+      this.noiseHit(t, 'lowpass', 700, 0.6, 0.45 * v, 0.2);
+      this.tone(t, 'sine', 140, 50, 0.5 * v, 0.12, this.sfx, 0.002);
+    }
+  }
+  click(v = 1) {
+    if (!this.ctx) return;
+    this.noiseHit(this.ctx.currentTime, 'highpass', 3500, 1, 0.12 * v, 0.03);
+  }
+  reload() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.noiseHit(t + 0.05, 'bandpass', 2600, 2, 0.16, 0.04);
+    this.tone(t + 0.05, 'square', 900, 700, 0.03, 0.03);
+    this.noiseHit(t + 0.55, 'bandpass', 2000, 2, 0.2, 0.05);
+    this.tone(t + 0.56, 'square', 700, 1100, 0.035, 0.04);
+  }
+  ricochet(dist) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const v = clamp(1 - dist / 80, 0.1, 1) * 0.08;
+    this.tone(t, 'sine', 2600 + Math.random() * 1200, 900, v, 0.18);
+  }
+  whoosh() {
+    if (!this.ctx) return;
+    const f = this.noiseHit(this.ctx.currentTime, 'bandpass', 600, 1.2, 0.12, 0.14);
+    f.frequency.exponentialRampToValueAtTime(1800, this.ctx.currentTime + 0.12);
+  }
+  punch() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'sine', 160, 55, 0.6, 0.12);
+    this.noiseHit(t, 'lowpass', 1200, 0.7, 0.35, 0.08);
+  }
+  // an explosion: a sharp crack, a deep blast that rolls on, a thump you feel, bits clattering down
+  // and the fire crackling (far away it comes later, softer and duller)
+  boom(dist) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    const t = c.currentTime + Math.min(dist / 340, 1.2);
+    const v = Math.pow(clamp(1 - dist / 450, 0.05, 1), 1.2), dull = clamp(1 - dist / 300, 0.25, 1);
+    const long = (buf, type, f0, f1, q, peak, a, dur) => {
+      const s = c.createBufferSource();
+      s.buffer = buf;
+      s.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = type;
+      f.Q.value = q;
+      f.frequency.setValueAtTime(f0, t);
+      f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      const g = c.createGain();
+      s.connect(f).connect(g).connect(this.sfx);
+      this.env(g, t, a, peak, dur);
+      s.start(t, Math.random() * 2);
+      s.stop(t + a + dur + 0.1);
+    };
+    this.noiseHit(t, 'lowpass', 7000 * dull, 0.5, 0.9 * v, 0.18);
+    long(this.white, 'lowpass', 3200 * dull, 110, 0.5, 1.25 * v, 0.004, 3.4);
+    long(this.brownNoise, 'lowpass', 420, 60, 0.7, 0.9 * v, 0.12, 4.5);
+    this.tone(t, 'sine', 68, 20, 1.4 * v, 1.8, this.sfx, 0.004);
+    this.tone(t + 0.02, 'triangle', 110, 35, 0.35 * v, 0.6, this.sfx, 0.003);
+    for (let i = 0; i < 10; i++) this.noiseHit(t + 0.35 + Math.random() * 2.2, 'bandpass', 1200 + Math.random() * 2500, 2, 0.1 * v * dull, 0.04 + Math.random() * 0.05);
+    for (let i = 0; i < 14; i++) this.noiseHit(t + 0.8 + Math.random() * 3, 'highpass', 2500 + Math.random() * 2000, 1, 0.05 * v * dull, 0.015);
+  }
+  hurt() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'sine', 210, 120, 0.35, 0.12);
+    this.noiseHit(t, 'lowpass', 900, 0.8, 0.25, 0.09);
+  }
+  die() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [392, 330, 262, 196].forEach((f, i) => this.tone(t + i * 0.28, 'triangle', f, f * (i === 3 ? 0.7 : 0.97), 0.2, i === 3 ? 1.0 : 0.26));
+  }
+  pickup() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [659, 880, 1319].forEach((f, i) => this.tone(t + i * 0.07, 'triangle', f, f, 0.14, 0.14));
+  }
+  respawn() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [392, 523, 659, 784].forEach((f, i) => this.tone(t + i * 0.1, 'triangle', f, f, 0.13, 0.2));
   }
 
   // ------------------------------------------------------------------ continuous sounds
@@ -318,6 +478,19 @@ export class Sound {
       set(this.squeal.g.gain, 0, 0.05);
     }
     set(this.hornG.gain, s.horn ? 0.14 : 0, 0.02);
+    // sirens: a slow wail, a fast yelp when they are right behind you
+    const sd = s.siren === undefined ? 999 : s.siren;
+    if (sd < 160) {
+      const close = sd < 25 ? 1 : 0;
+      this.sirenPh += dt / (close ? 0.32 : 2.6);
+      const k = 0.5 - 0.5 * Math.cos(this.sirenPh * Math.PI * 2);
+      const f = close ? 900 + 600 * k : 640 + 560 * k;
+      this.sirenO[0].frequency.setTargetAtTime(f, t, 0.01);
+      this.sirenO[1].frequency.setTargetAtTime(f, t, 0.01);
+      set(this.sirenG.gain, Math.pow(clamp(1 - sd / 160, 0, 1), 1.6) * 0.055 * (s.inCar && sd > 1 ? 0.7 : 1), 0.1);
+    } else set(this.sirenG.gain, 0, 0.2);
+    const hd = s.heli === undefined ? 999 : s.heli;
+    set(this.heli.g.gain, hd < 250 ? Math.pow(clamp(1 - hd / 250, 0, 1), 1.3) * 0.5 : 0, 0.3);
 
     // music: the car radio, or the beach bar at night
     const bar = s.barDist !== undefined ? clamp(1 - s.barDist / 70, 0, 1) * s.party : 0;

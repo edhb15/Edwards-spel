@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&family=Inter:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
   <canvas id="c"></canvas>
@@ -31,6 +31,15 @@
     <div id="prompt" hidden></div>
     <div id="toast" hidden></div>
     <div id="bubbles"></div>
+    <div id="wanted" hidden aria-label="Wanted level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+    <div id="crime" hidden></div>
+    <div id="bustbar" hidden><span>Get away!</span><div class="track"><i></i></div></div>
+    <div id="busted" hidden><div class="stamp">BUSTED!</div><p>The police caught you.</p></div>
+    <div id="crosshair" hidden><i></i><i></i><i></i><i></i><b></b></div>
+    <div id="hpbox"><div class="bar hp"><i></i></div><div class="bar ar" hidden><i></i></div></div>
+    <div id="weapon"><img alt=""><span class="ammo"></span></div>
+    <div id="hurt"></div>
+    <div id="dead" hidden><div class="stamp">WIPED OUT!</div><p>You'll wake up at the hospital…</p></div>
     <button id="pauseBtn" aria-label="Pause">❚❚</button>
     <div id="fps" hidden></div>
   </div>
@@ -43,9 +52,10 @@
       <button data-btn="sprint" class="b-sprint foot" aria-label="Run">»</button>
       <button data-btn="act" class="b-act foot" aria-label="Talk or sit">💬</button>
       <button data-btn="car" class="b-car" aria-label="Drive or get out">🚗</button>
-      <button data-btn="wave" class="b-wave foot" aria-label="Wave">👋</button>
-      <button data-btn="dance" class="b-dance foot" aria-label="Dance">💃</button>
+      <button data-btn="weap" id="weapBtn" class="b-weap foot" aria-label="Switch weapon"><img alt=""></button>
+      <button data-btn="fire" id="fireBtn" class="b-fire foot" aria-label="Shoot or punch">💥</button>
       <button data-btn="horn" class="b-horn drive" aria-label="Horn">📯</button>
+      <button data-btn="grab" class="b-grab foot" aria-label="Grab something">✋</button>
     </div>
   </div>
 
@@ -78,11 +88,12 @@
       </div>
       <div class="help keys">
         <span><b>WASD</b> walk</span><span><b>Shift</b> run</span><span><b>Space</b> jump</span><span><b>Mouse</b> look</span>
-        <span><b>E</b> talk / sit</span><span><b>F</b> drive a parked car</span><span><b>Q</b> wave</span><span><b>B</b> dance</span>
-        <span><b>H</b> horn</span><span><b>Esc</b> menu</span>
+        <span><b>E</b> talk / sit / doors</span><span><b>F</b> drive or steal a car</span><span><b>G</b> grab (in shops)</span>
+        <span><b>Right mouse</b> aim</span><span><b>Left mouse</b> shoot / punch</span><span><b>R</b> reload</span>
+        <span><b>1–5</b> / <b>Q</b> weapons</span><span><b>H</b> horn / siren</span><span><b>Esc</b> menu</span>
       </div>
       <div class="help touchhelp">
-        <span>Left thumb: walk / drive</span><span>Right thumb: look</span><span>💬 talk / sit</span><span>🚗 drive a parked car</span>
+        <span>Left thumb: walk / drive</span><span>Right thumb: look</span><span>💬 talk / sit</span><span>🚗 drive or steal a car</span><span>✋ grab in shops</span><span>💥 shoot / 👊 punch</span><span>Weapon button: switch</span>
       </div>
       <a class="back" href="../../">← Edwards och Johns spel</a>
     </div>
@@ -131,29 +142,32 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/anim.js": "./js/anim.js?v=3",
-      "./js/audio.js": "./js/audio.js?v=3",
-      "./js/body.js": "./js/body.js?v=3",
-      "./js/cars.js": "./js/cars.js?v=3",
-      "./js/city.js": "./js/city.js?v=3",
-      "./js/env.js": "./js/env.js?v=3",
-      "./js/geo.js": "./js/geo.js?v=3",
-      "./js/houses.js": "./js/houses.js?v=3",
-      "./js/human.js": "./js/human.js?v=3",
-      "./js/input.js": "./js/input.js?v=3",
-      "./js/interiors.js": "./js/interiors.js?v=3",
-      "./js/main.js": "./js/main.js?v=3",
-      "./js/npc.js": "./js/npc.js?v=3",
-      "./js/player.js": "./js/player.js?v=3",
-      "./js/playtime.js": "./js/playtime.js?v=3",
-      "./js/props.js": "./js/props.js?v=3",
-      "./js/textures.js": "./js/textures.js?v=3",
-      "./js/ui.js": "./js/ui.js?v=3",
-      "./js/util.js": "./js/util.js?v=3"
+      "./js/anim.js": "./js/anim.js?v=6",
+      "./js/audio.js": "./js/audio.js?v=6",
+      "./js/body.js": "./js/body.js?v=6",
+      "./js/cars.js": "./js/cars.js?v=6",
+      "./js/city.js": "./js/city.js?v=6",
+      "./js/env.js": "./js/env.js?v=6",
+      "./js/fx.js": "./js/fx.js?v=6",
+      "./js/geo.js": "./js/geo.js?v=6",
+      "./js/houses.js": "./js/houses.js?v=6",
+      "./js/human.js": "./js/human.js?v=6",
+      "./js/input.js": "./js/input.js?v=6",
+      "./js/interiors.js": "./js/interiors.js?v=6",
+      "./js/main.js": "./js/main.js?v=6",
+      "./js/npc.js": "./js/npc.js?v=6",
+      "./js/player.js": "./js/player.js?v=6",
+      "./js/playtime.js": "./js/playtime.js?v=6",
+      "./js/police.js": "./js/police.js?v=6",
+      "./js/props.js": "./js/props.js?v=6",
+      "./js/textures.js": "./js/textures.js?v=6",
+      "./js/ui.js": "./js/ui.js?v=6",
+      "./js/util.js": "./js/util.js?v=6",
+      "./js/weapons.js": "./js/weapons.js?v=6"
     }
   }
   </script>
-  <script src="js/config.js?v=3"></script>
-  <script type="module" src="js/main.js?v=3"></script>
+  <script src="js/config.js?v=6"></script>
+  <script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>

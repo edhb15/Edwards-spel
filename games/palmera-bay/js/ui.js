@@ -1,5 +1,6 @@
 // Screens and the heads-up display: loading, title, clock and place name, the round radar,
-// button prompts, speech bubbles over people's heads, toasts and the pause menu.
+// button prompts, speech bubbles over people's heads, toasts, wanted stars, BUSTED!, health and
+// armor, the weapon and its ammo, the crosshair, WIPED OUT! and the pause menu.
 import * as THREE from '../lib/three.min.js';
 import { clamp } from './util.js';
 
@@ -11,8 +12,18 @@ export class UI {
     this.el = {
       loading: $('loading'), bar: $('loadBar'), msg: $('loadMsg'), title: $('title'), hud: $('hud'), clock: $('clock'), place: $('place'),
       radar: $('radar'), prompt: $('prompt'), toast: $('toast'), bubbles: $('bubbles'), speed: $('speed'), pause: $('pause'), touch: $('touch'),
-      joy: $('joy'), knob: $('knob'), fps: $('fps'),
+      joy: $('joy'), knob: $('knob'), fps: $('fps'), wanted: $('wanted'), crime: $('crime'), bustbar: $('bustbar'), busted: $('busted'),
+      cross: $('crosshair'), hp: $('hpbox'), weapon: $('weapon'), hurt: $('hurt'), dead: $('dead'), weapBtn: $('weapBtn'), fireBtn: $('fireBtn'),
     };
+    this.hpBar = this.el.hp.querySelector('.hp i');
+    this.arBar = this.el.hp.querySelector('.ar i');
+    this.arWrap = this.el.hp.querySelector('.ar');
+    this.wImg = this.el.weapon.querySelector('img');
+    this.wAmmo = this.el.weapon.querySelector('.ammo');
+    this.hurtA = 0;
+    this._hud = {};
+    this.stars = 0;
+    this.crimeT = 0;
     this.rctx = this.el.radar.getContext('2d');
     this.bubblePool = [];
     this.lastPlace = '';
@@ -74,10 +85,117 @@ export class UI {
   }
 
   update(dt) {
+    if (this.hurtA > 0 || this._hurtShown) {
+      this.hurtA = Math.max(0, this.hurtA - dt * 1.6);
+      this.el.hurt.style.opacity = this.hurtA.toFixed(2);
+      this._hurtShown = this.hurtA > 0;
+    }
     if (this.toastT > 0) {
       this.toastT -= dt;
       if (this.toastT <= 0) this.el.toast.hidden = true;
     }
+    if (this.crimeT > 0) {
+      this.crimeT -= dt;
+      if (this.crimeT <= 0) this.el.crime.hidden = true;
+    }
+  }
+
+  // wanted stars: they blink while the police cannot see you
+  wanted(n, blink) {
+    const el = this.el.wanted;
+    if (n !== this.stars) {
+      const up = n > this.stars;
+      this.stars = n;
+      el.hidden = n === 0;
+      [...el.children].forEach((s, i) => s.classList.toggle('on', i < n));
+      if (up) {
+        el.classList.remove('pop');
+        void el.offsetWidth;
+        el.classList.add('pop');
+      }
+    }
+    if (blink !== this._blink) {
+      this._blink = blink;
+      el.classList.toggle('blink', blink);
+    }
+  }
+  crime(text) {
+    if (!text) return;
+    const el = this.el.crime;
+    el.textContent = text;
+    el.hidden = false;
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+    this.crimeT = 2.6;
+  }
+  clearCrime() {
+    this.el.crime.hidden = true;
+    this.crimeT = 0;
+  }
+  // how close the police are to catching you in your car
+  bust(f) {
+    const show = f > 0.04;
+    if (this.el.bustbar.hidden === show) this.el.bustbar.hidden = !show;
+    if (show) this.el.bustbar.querySelector('i').style.width = Math.round(clamp(f, 0, 1) * 100) + '%';
+  }
+  busted(on) {
+    this.el.busted.hidden = !on;
+  }
+
+  // health and armor bars (they pulse when health is low)
+  health(hp, armor) {
+    const h = this._hud;
+    const hi = Math.round(clamp(hp, 0, 100)), ai = Math.round(clamp(armor, 0, 100));
+    if (h.hp !== hi) {
+      h.hp = hi;
+      this.hpBar.style.width = hi + '%';
+      this.el.hp.classList.toggle('low', hi < 30);
+    }
+    if (h.ar !== ai) {
+      h.ar = ai;
+      this.arBar.style.width = ai + '%';
+      this.arWrap.hidden = ai <= 0;
+    }
+  }
+  // the weapon in your hand and its ammo
+  weapon(kind, icon, mag, ammo, reloading) {
+    const key = kind + '|' + mag + '|' + ammo + '|' + reloading;
+    if (this._hud.w === key) return;
+    this._hud.w = key;
+    if (this.wImg._src !== icon) {
+      this.wImg._src = icon;
+      this.wImg.src = icon;
+      if (this.el.weapBtn) this.el.weapBtn.querySelector('img').src = icon;
+    }
+    this.wAmmo.textContent = kind === 'fists' ? '' : reloading ? 'Reloading…' : `${mag} / ${ammo}`;
+    this.el.weapon.classList.toggle('empty', kind !== 'fists' && mag === 0 && ammo === 0);
+    if (this.el.fireBtn) this.el.fireBtn.textContent = kind === 'fists' ? '👊' : '💥';
+  }
+  // crosshair: opens up with spread, flashes when you hit something; only a dot while the gun is down
+  crosshair(show, spreadPx, hit, aiming) {
+    const el = this.el.cross;
+    if (el.hidden === show) el.hidden = !show;
+    if (!show) return;
+    if (this._hud.ca !== aiming) {
+      this._hud.ca = aiming;
+      el.classList.toggle('idle', !aiming);
+    }
+    const g = Math.round(clamp(spreadPx, 3, 40));
+    if (this._hud.cg !== g) {
+      this._hud.cg = g;
+      el.style.setProperty('--gap', g + 'px');
+    }
+    if (this._hud.ch !== hit) {
+      this._hud.ch = hit;
+      el.classList.toggle('hit', hit);
+    }
+  }
+  hurt(amount) {
+    this.hurtA = Math.min(1, this.hurtA + 0.25 + amount * 0.03);
+  }
+  dead(on) {
+    this.el.dead.hidden = !on;
   }
 
   // round radar that turns with the camera
@@ -108,9 +226,31 @@ export class UI {
     for (const m of marks) {
       let [mx, mz] = rot((m.x - px) * k * s, (m.z - pz) * k * s);
       const d = Math.hypot(mx, mz);
+      if (m.small) {
+        // pickups: little dots, only when they are on the map
+        if (d > R - 8) continue;
+        g.beginPath();
+        g.arc(mx, mz, 3.6, 0, Math.PI * 2);
+        g.fillStyle = m.dot;
+        g.fill();
+        g.lineWidth = 1.2;
+        g.strokeStyle = 'rgba(0,0,0,.6)';
+        g.stroke();
+        continue;
+      }
       if (d > R - 12) {
         mx *= (R - 12) / d;
         mz *= (R - 12) / d;
+      }
+      if (m.dot) {
+        g.beginPath();
+        g.arc(mx, mz, m.big ? 7 : 5.5, 0, Math.PI * 2);
+        g.fillStyle = m.dot;
+        g.fill();
+        g.lineWidth = 2;
+        g.strokeStyle = '#fff';
+        g.stroke();
+        continue;
       }
       g.font = '15px system-ui, sans-serif';
       g.textAlign = 'center';
