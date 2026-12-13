@@ -1,6 +1,6 @@
 # Palmera Bay
 
-En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av människor. Allt (staden, människorna, bilarna, ljudet och musiken) skapas i webbläsaren med kod – inga nedladdade modeller eller ljudfiler.
+En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av människor. Nästan allt (staden, bilarna, ljudet och musiken) skapas i webbläsaren med kod. Människorna formas av en skulpterad 3D-modell av en kropp (se Tack nedan) som spelet gör om till varje person: kvinnor, män, barn och äldre, smala och kraftiga, med egna ansikten, frisyrer, kläder och skor.
 
 ## Styrning
 
@@ -28,7 +28,9 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 ## Filer
 
 - `js/city.js` – staden (kvarter, hus, gator, strand, pir, gångvägar för folk)
-- `js/human.js`, `js/anim.js` – människorna och deras rörelser
+- `js/body.js` – laddar kroppsmodellen, ger den ett skelett och formar om den till varje person
+- `js/human.js`, `js/anim.js` – människorna (ansikten, hår, kläder, skor) och deras rörelser
+- `models/body/` – kroppsmodellen (se `models/body/CREDITS.md`)
 - `js/npc.js` – vad människorna gör och hur de reagerar
 - `js/cars.js` – bilmodeller, trafik och körning
 - `js/env.js` – himmel, sol, måne, dimma och hav
@@ -37,4 +39,8 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 - `js/main.js` – startar allt och kör spelet
 - `lib/three.min.js` – three.js r186 (MIT, se `lib/three-LICENSE.txt`)
 
-Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/index.html`. Lägg till `?fps` i adressen för att se bilder per sekund.
+Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/index.html`. Lägg till `?fps` i adressen för att se bilder per sekund, eller `?simple` för de enkla människorna utan kroppsmodellen.
+
+## Tack
+
+Människornas kroppar bygger på 3D-modellen ["TOPOLOGY PRACTICE"](https://sketchfab.com/3d-models/topology-practice-0adf49f7cad14f8080d236d90a293b90) av [nguyenducthanhst16](https://sketchfab.com/nguyenducthanhst16), licens [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modellen är ändrad för spelet.
