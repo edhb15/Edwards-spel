@@ -47,7 +47,8 @@ Allt är tecknat och utan blod. Den som blir träffad för många gånger ramlar
 - **Vapen:** knytnävar, pistol, kulsprutepistol, hagelgevär och gevär. Du börjar med en pistol. Fler vapen, ammunition, hälsa (❤️) och skyddsväst (🛡️) snurrar på marken på stranden, piren och gatorna. De syns som små prickar på kartan och kommer tillbaka efter en stund.
 - **Sikta och skjuta:** håll höger musknapp för att sikta över axeln och klicka för att skjuta. Klickar du utan att sikta skjuter du från höften, mindre träffsäkert. På iPhone och iPad trycker du på 💥: spelet hjälper dig att sikta på den som är närmast mitt i bilden. Med de långa vapnen står du lite på snedden, med kolven mot axeln.
 - **Folk reagerar:** när det smäller springer folk därifrån, och de som är inne i ett hus hukar sig. Den som träffas vacklar till, och efter några träffar blir hen knockad.
-- **Bilar:** en bil som blir beskjuten eller krockar hårt börjar ryka, sedan brinner den och till slut exploderar den. Kvar blir ett utbränt vrak som bärgas bort efter en stund. Den som kör en bil som börjar brinna hoppar ur och springer.
+- **Bilar:** en bil som blir beskjuten eller krockar hårt börjar ryka, sedan brinner den och till slut exploderar den. Explosionen är stor: ett eldklot, en tryckvåg som river upp damm, glödande gnistor, delar av bilen som flyger iväg (en del brinner), en hög pelare av svart rök som driver iväg med vinden, eld som brinner kvar på marken och ett svart brännmärke. Bilen kastas upp i luften och landar som ett utbränt vrak, som bärgas bort efter en stund. På natten lyser elden upp gatan. Den som står nära blir knuffad bakåt. Den som kör en bil som börjar brinna hoppar ur och springer.
+- **Skott:** mynningsflammor som lyser upp omgivningen på natten, krutrök, lysspår, damm och stenflisor där kulorna slår ner, gnistor från metall och stänk i vattnet.
 - **Hälsa:** den gröna stapeln är din hälsa, och den blå (när du har en) är skyddsvästen, som tar en stor del av skadan. Hälsan fylls på av sig själv om du klarar dig en stund utan att bli träffad.
 - **WIPED OUT!** När hälsan tar slut vaknar du utanför Palmera General Hospital (🏥 på kartan), utan stjärnor och med alla dina vapen och all ammunition kvar. Vapnen sparas i webbläsaren, så de finns kvar nästa gång du spelar.
 
@@ -63,7 +64,7 @@ Allt är tecknat och utan blod. Den som blir träffad för många gånger ramlar
 - `js/cars.js` – bilmodeller, polisbilar, billarm, trafik och körning
 - `js/police.js` – stjärnor, brott, polisjakter, poliser till fots (som kan skjuta), helikoptern och polisstationen
 - `js/weapons.js` – vapnen: modeller, att sikta och skjuta, träffar, saker att plocka upp och sjukhuset
-- `js/fx.js` – effekter: mynningsflammor, kulor, gnistor, rök, eld och explosioner
+- `js/fx.js` – effekter: mynningsflammor, kulor, gnistor, damm, stänk, rök, eld och explosioner (mjuka partiklar som alltid är vända mot kameran, med texturer som ritas när spelet startar)
 - `js/env.js` – himmel, sol, måne, dimma och hav
 - `js/player.js` – du (hälsa, att sikta) och kameran
 - `js/audio.js` – allt ljud (stadsbrus, vågor, fåglar, motor, radio, sirener, helikopter, billarm, skott och explosioner)
@@ -74,7 +75,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=5`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=6`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

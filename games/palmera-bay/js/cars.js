@@ -438,9 +438,35 @@ export class Cars {
     this.meshes[car.model].body.setColorAt(car.slot, WRECK);
     this.meshes[car.model].body.instanceColor.needsUpdate = true;
   }
+  // the blast throws the car up in the air; it comes down tilted, sagging on burnt tyres
+  blast(car) {
+    Object.assign(car, { blastT: 0, blastP: (Math.random() - 0.5) * 0.5, blastR: (Math.random() - 0.5) * 0.6, blastH: (Math.random() - 0.5) * 0.5, lift: 0 });
+  }
+  jump(car, dt) {
+    const t = (car.blastT += dt), T0 = 0.92, T1 = 0.29;
+    let lift = 0, k = 0;
+    if (t < T0) {
+      lift = 4.5 * t - 4.9 * t * t;
+      k = Math.sin((t / T0) * Math.PI);
+      car.h += car.blastH * dt;
+    } else if (t < T0 + T1) {
+      const u = t - T0;
+      lift = 1.4 * u - 4.9 * u * u;
+      k = -0.25 * Math.sin((u / T1) * Math.PI);
+    }
+    const sag = Math.min(1, t / T0);
+    car.lift = Math.max(0, lift) - 0.09 * sag;
+    car.pitch = car.blastP * k + 0.02 * sag;
+    car.roll = car.blastR * k + 0.035 * sag;
+    car.dirty = true;
+    if (t > T0 + T1) car.blastT = undefined;
+  }
   repair(car) {
     car.hp = 100;
     car.fuse = 0;
+    car.lift = 0;
+    car.pitch = car.roll = 0;
+    car.blastT = undefined;
     if (car.state === 'wreck') car.state = 'parked';
     this.meshes[car.model].body.setColorAt(car.slot, new THREE.Color(car.color));
     this.meshes[car.model].body.instanceColor.needsUpdate = true;
@@ -611,9 +637,11 @@ export class Cars {
         car.fuse -= dt;
         if (car.fuse <= 0) {
           this.wreck(car);
+          this.blast(car);
           if (this.onExplode) this.onExplode(car);
         }
       }
+      if (car.blastT !== undefined) this.jump(car, dt);
       // burnt-out wrecks are towed away once nobody is looking (police cars: police.js)
       if (car.state === 'wreck' && !car.police) {
         car.wreckT += dt;
@@ -807,7 +835,7 @@ export class Cars {
       const dead = car.state === 'wreck';
       if (car.dirty) {
         car.dirty = car.state !== 'parked' && car.state !== 'wreck';
-        _p.set(car.x, car.y, car.z);
+        _p.set(car.x, car.y + (car.lift || 0), car.z);
         _q.setFromEuler(_e.set(car.pitch, car.h, car.roll));
         _m.compose(_p, _q, _s);
         set.body.setMatrixAt(car.slot, _m);

@@ -59,6 +59,7 @@ export class Sound {
       p[i] = (b0 + b1 + b2 + x * 0.05) * 0.6;
     }
     this.white = white;
+    this.brownNoise = brown;
     const loop = (buf, type, freq, q) => {
       const s = c.createBufferSource();
       s.buffer = buf;
@@ -370,14 +371,35 @@ export class Sound {
     this.tone(t, 'sine', 160, 55, 0.6, 0.12);
     this.noiseHit(t, 'lowpass', 1200, 0.7, 0.35, 0.08);
   }
+  // an explosion: a sharp crack, a deep blast that rolls on, a thump you feel, bits clattering down
+  // and the fire crackling (far away it comes later, softer and duller)
   boom(dist) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    const v = Math.pow(clamp(1 - dist / 400, 0.05, 1), 1.2);
-    const f = this.noiseHit(t, 'lowpass', 2200, 0.4, 1.0 * v, 2.2);
-    f.frequency.exponentialRampToValueAtTime(160, t + 2);
-    this.tone(t, 'sine', 75, 24, 1.1 * v, 1.3, this.sfx, 0.004);
-    for (let i = 0; i < 6; i++) this.noiseHit(t + 0.2 + Math.random() * 1.2, 'bandpass', 900 + Math.random() * 1500, 1, 0.12 * v, 0.05);
+    const c = this.ctx;
+    const t = c.currentTime + Math.min(dist / 340, 1.2);
+    const v = Math.pow(clamp(1 - dist / 450, 0.05, 1), 1.2), dull = clamp(1 - dist / 300, 0.25, 1);
+    const long = (buf, type, f0, f1, q, peak, a, dur) => {
+      const s = c.createBufferSource();
+      s.buffer = buf;
+      s.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = type;
+      f.Q.value = q;
+      f.frequency.setValueAtTime(f0, t);
+      f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      const g = c.createGain();
+      s.connect(f).connect(g).connect(this.sfx);
+      this.env(g, t, a, peak, dur);
+      s.start(t, Math.random() * 2);
+      s.stop(t + a + dur + 0.1);
+    };
+    this.noiseHit(t, 'lowpass', 7000 * dull, 0.5, 0.9 * v, 0.18);
+    long(this.white, 'lowpass', 3200 * dull, 110, 0.5, 1.25 * v, 0.004, 3.4);
+    long(this.brownNoise, 'lowpass', 420, 60, 0.7, 0.9 * v, 0.12, 4.5);
+    this.tone(t, 'sine', 68, 20, 1.4 * v, 1.8, this.sfx, 0.004);
+    this.tone(t + 0.02, 'triangle', 110, 35, 0.35 * v, 0.6, this.sfx, 0.003);
+    for (let i = 0; i < 10; i++) this.noiseHit(t + 0.35 + Math.random() * 2.2, 'bandpass', 1200 + Math.random() * 2500, 2, 0.1 * v * dull, 0.04 + Math.random() * 0.05);
+    for (let i = 0; i < 14; i++) this.noiseHit(t + 0.8 + Math.random() * 3, 'highpass', 2500 + Math.random() * 2000, 1, 0.05 * v * dull, 0.015);
   }
   hurt() {
     if (!this.ctx) return;

@@ -164,7 +164,7 @@ async function boot() {
   police = new Police(scene, city, cars, people, q);
   police.init(player);
   MARKS.push({ x: police.station.x, z: police.station.z, icon: '🚓' });
-  fx = new FX(scene);
+  fx = new FX(scene, { env, camera, q });
   arsenal = new Arsenal(scene, city, fx, q);
   arsenal.init({ cars, people, police, player, sound });
   police.arsenal = arsenal;
@@ -394,8 +394,15 @@ function hookWeapons() {
     if (car === c) {
       exitCar(true);
       hurtPlayer(500);
-    } else if (!car && d < 7.5) hurtPlayer(130 * (1 - d / 7.5) + 10);
-    else if (car && d < 6) cars.damage(car, 40 * (1 - d / 6));
+    } else if (!car && d < 14 && !player.seat) {
+      // the blast throws you back
+      const k = 1 - d / 14, dx = (player.x - c.x) / (d || 1), dz = (player.z - c.z) / (d || 1);
+      player.stumbleT = Math.max(player.stumbleT, 0.5 + k * 0.6);
+      player.vx += dx * k * 12;
+      player.vz += dz * k * 12;
+      player.vy = Math.max(player.vy || 0, k * 4);
+      if (d < 8.5) hurtPlayer(130 * (1 - d / 8.5) + 10);
+    } else if (car && d < 7) cars.damage(car, 40 * (1 - d / 7));
   };
   cars.onDamage = (c, before) => {
     // whoever drives a burning car jumps out and runs

@@ -611,7 +611,7 @@ export class Arsenal {
       H.smokeT = (H.smokeT || 0) - dt;
       if (H.smokeT <= 0) {
         H.smokeT = 0.1;
-        this.fx.puff(H.x, H.y + 0.6, H.z, -H.vx * 0.3, -0.5, -H.vz * 0.3, 2.2, 0.5, 0.12, 2.5, 0, 0.6);
+        this.fx.trail(H.x, H.y + 0.6, H.z, -H.vx * 0.3, -0.5, -H.vz * 0.3, H.hp < 20 ? 0.08 : 0.25);
       }
     }
     this.saveT -= dt;
@@ -854,14 +854,14 @@ export class Arsenal {
   // ------------------------------------------------------------------ boom
   explode(car, ctx) {
     const x = car.x, y = car.y, z = car.z;
-    this.fx.explosion(x, y, z);
+    this.fx.explosion(x, y, z, car.m.L > 5 ? 1.15 : 1);
     const dl = Math.hypot(x - ctx.camera.position.x, z - ctx.camera.position.z);
     if (this.sound) this.sound.boom(dl);
-    if (ctx.rig) ctx.rig.shake = Math.max(ctx.rig.shake, clamp(1.2 - dl / 60, 0, 1));
-    for (const n of this.people.near(x, z, 10)) {
+    if (ctx.rig) ctx.rig.shake = Math.max(ctx.rig.shake, clamp(1.7 - dl / 45, 0, 1.5));
+    for (const n of this.people.near(x, z, 12)) {
       if (n.state === 'off' || n.state === 'ko') continue;
       const d = Math.hypot(n.x - x, n.z - z) || 0.1;
-      if (d < 4.5) {
+      if (d < 5.5) {
         this.people.hurt(n, 200, (n.x - x) / d, (n.z - z) / d);
         if (this.onKO) this.onKO(n);
       } else this.people.knockDown(n, (n.x - x) / d, (n.z - z) / d);
@@ -870,7 +870,7 @@ export class Arsenal {
     for (const o of this.cars.cars) {
       if (o === car || o.hidden || o.state === 'wreck') continue;
       const d = Math.hypot(o.x - x, o.z - z);
-      if (d < 8) this.cars.damage(o, 75 * (1 - d / 8) + 10);
+      if (d < 9) this.cars.damage(o, 75 * (1 - d / 9) + 10);
     }
     if (this.onExplode) this.onExplode(car, x, z);
   }
