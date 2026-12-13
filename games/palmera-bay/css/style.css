@@ -165,7 +165,9 @@ body.touch .touchhelp { display: flex; }
 .b-sprint { right: 88px; bottom: 4px; }
 .b-act { right: 6px; bottom: 88px; }
 .b-car { right: 82px; bottom: 76px; }
-.b-wave { right: 160px; bottom: 26px; font-size: 22px !important; }
+.b-weap { right: 160px; bottom: 22px; padding: 0; }
+.b-weap img { width: 46px; height: auto; display: block; margin: 0 auto; pointer-events: none; }
+.b-fire { right: 152px; bottom: 98px; width: 76px !important; height: 76px !important; font-size: 30px !important; border-color: rgba(255,120,120,.75) !important; }
 .b-horn { right: 88px; bottom: 4px; }
 .b-grab { right: 6px; bottom: 164px; }
 body:not(.cangrab) #btns .b-grab { display: none; }
@@ -175,8 +177,11 @@ body.touch #radar { width: 120px; height: 120px; left: max(12px, env(safe-area-i
 body.touch #speed { bottom: auto; top: max(64px, calc(env(safe-area-inset-top) + 56px)); font-size: 34px; }
 body.touch #prompt { bottom: auto; top: max(84px, calc(env(safe-area-inset-top) + 76px)); }
 body.touch #toast { top: auto; bottom: max(30px, env(safe-area-inset-bottom)); }
-body.touch #wanted { right: auto; left: max(14px, env(safe-area-inset-left)); top: max(140px, calc(env(safe-area-inset-top) + 136px)); font-size: 22px; }
-body.touch #crime { right: auto; left: max(12px, env(safe-area-inset-left)); top: max(170px, calc(env(safe-area-inset-top) + 164px)); font-size: 13px; }
+body.touch #wanted { right: auto; left: max(14px, env(safe-area-inset-left)); top: max(176px, calc(env(safe-area-inset-top) + 172px)); font-size: 22px; }
+body.touch #crime { right: auto; left: max(12px, env(safe-area-inset-left)); top: max(206px, calc(env(safe-area-inset-top) + 200px)); font-size: 13px; }
+body.touch #hpbox { left: max(12px, env(safe-area-inset-left)); top: max(138px, calc(env(safe-area-inset-top) + 134px)); bottom: auto; width: 120px; }
+body.touch #weapon { right: max(12px, env(safe-area-inset-right)); top: max(64px, calc(env(safe-area-inset-top) + 58px)); bottom: auto; }
+body.touch #weapon img { width: 74px; }
 
 /* ---------------------------------------------------------------- wanted stars and the police */
 #wanted { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(68px, calc(env(safe-area-inset-right) + 56px)); display: flex; gap: 1px; font-size: 32px; line-height: 1; }
@@ -215,3 +220,39 @@ body.touch #crime { right: auto; left: max(12px, env(safe-area-inset-left)); top
   .panel { gap: 8px; }
   #place { font-size: 22px; }
 }
+
+/* ---------------------------------------------------------------- weapons, health and getting hurt */
+#hpbox { position: absolute; left: max(198px, calc(env(safe-area-inset-left) + 182px)); bottom: max(22px, env(safe-area-inset-bottom)); width: 170px; display: flex; flex-direction: column; gap: 5px; }
+#hpbox .bar { height: 10px; border-radius: 6px; border: 2px solid rgba(255,255,255,.85); background: rgba(10,6,25,.55); overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+#hpbox .bar i { display: block; height: 100%; width: 100%; transition: width .25s; }
+#hpbox .hp i { background: linear-gradient(90deg, #2fd46b, #8bf05a); }
+#hpbox .ar i { background: linear-gradient(90deg, #2d7dff, #6fc3ff); }
+#hpbox.low .hp i { background: linear-gradient(90deg, #ff2d55, #ff7a45); animation: lowPulse .8s ease-in-out infinite; }
+@keyframes lowPulse { 50% { opacity: .45; } }
+#weapon { position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+#weapon img { width: 104px; height: auto; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
+#weapon .ammo { font-weight: 800; font-size: 20px; text-shadow: 0 2px 6px rgba(0,0,0,.7); font-variant-numeric: tabular-nums; }
+#weapon.empty .ammo { color: #ff5a6e; }
+body.driving #weapon, body.driving #crosshair { display: none; }
+#crosshair { --gap: 6px; position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#crosshair i { position: absolute; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.9); transition: transform .06s; }
+#crosshair i:nth-child(1) { width: 2px; height: 8px; left: -1px; top: calc(-8px - var(--gap)); }
+#crosshair i:nth-child(2) { width: 2px; height: 8px; left: -1px; top: var(--gap); }
+#crosshair i:nth-child(3) { width: 8px; height: 2px; top: -1px; left: calc(-8px - var(--gap)); }
+#crosshair i:nth-child(4) { width: 8px; height: 2px; top: -1px; left: var(--gap); }
+#crosshair b { position: absolute; width: 3px; height: 3px; left: -1.5px; top: -1.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px #000; }
+#crosshair.hit i { background: #ff3d5a; }
+#crosshair.idle i { display: none; }
+#crosshair.idle b { opacity: .7; }
+#hurt { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(circle, rgba(255,0,40,0) 45%, rgba(220,0,40,.75) 100%); }
+#dead {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle, rgba(60,0,30,.2), rgba(20,0,10,.78)); animation: bustIn 1.2s ease;
+}
+#dead .stamp {
+  font-weight: 800; font-size: clamp(40px, 9vw, 96px); letter-spacing: .06em; color: #fff; padding: 4px 30px;
+  border: 6px solid #fff; border-radius: 16px; transform: rotate(-5deg);
+  text-shadow: 0 0 16px #ff2d6f, 0 0 34px #ffb02d; box-shadow: 0 0 26px #ff2d6f, inset 0 0 26px #ffb02d;
+  animation: stamp .55s cubic-bezier(.2, 1.7, .4, 1) .5s backwards;
+}
+#dead p { font-weight: 600; font-size: 18px; margin-top: 26px; text-shadow: 0 2px 6px #000; }

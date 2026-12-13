@@ -7,6 +7,8 @@ import { People, TALK_R } from './npc.js';
 import { Interiors } from './interiors.js';
 import { Cars } from './cars.js';
 import { Police } from './police.js';
+import { FX } from './fx.js';
+import { Arsenal, ORDER } from './weapons.js';
 import { Player, CameraRig } from './player.js';
 import { Input } from './input.js';
 import { UI } from './ui.js';
@@ -95,7 +97,7 @@ const env = new Env(renderer, scene, q);
 env.speed = settings.timeSpeed;
 const city = new City(scene, q);
 const people = new People(scene, city, q);
-let cars, player, rig, interiors, police;
+let cars, player, rig, interiors, police, fx, arsenal;
 let state = 'loading';
 let time = 0;
 let car = null; // the car you are driving
@@ -162,8 +164,14 @@ async function boot() {
   police = new Police(scene, city, cars, people, q);
   police.init(player);
   MARKS.push({ x: police.station.x, z: police.station.z, icon: '🚓' });
+  fx = new FX(scene);
+  arsenal = new Arsenal(scene, city, fx, q);
+  arsenal.init({ cars, people, police, player, sound });
+  police.arsenal = arsenal;
+  MARKS.push({ x: arsenal.hospital.x, z: arsenal.hospital.z, icon: '🏥' });
   hookEvents();
   hookPolice();
+  hookWeapons();
   ui.progress('Opening the beach bar', 0.95);
   // a first frame so that the people spawn around you
   env.update(0, focusVec());
@@ -233,6 +241,10 @@ function play() {
     ui.toast(touch ? 'Left thumb: walk · Right thumb: look around' : 'WASD to walk · Shift to run · Mouse to look', 5);
     store('palmera:seenHelp', 1);
   }
+  if (!store('palmera:seenGunHelp')) {
+    setTimeout(() => ui.toast(touch ? '💥 shoot · tap your weapon to switch' : 'Right mouse: aim · Left mouse: shoot · 1–5 or Q: weapons · R: reload', 5), store('palmera:seenHelp') ? 5600 : 300);
+    store('palmera:seenGunHelp', 1);
+  }
 }
 function pause() {
   if (state !== 'play') return;
@@ -258,10 +270,11 @@ function hookEvents() {
   };
   player.onSplash = () => sound.splash();
   player.onLand = () => sound.footstep(onPier(player.x, player.z) ? 'wood' : player.x >= BEACH_X ? 'sand' : 'stone', 4);
-  player.onWave = (p) => people.greet(p);
-  player.onNudge = () => {
+  player.onNudge = (c) => {
     sound.bump();
     rig.shake = 0.2;
+    // a fast car really hurts
+    if (Math.abs(c.v) > 5) hurtPlayer((Math.abs(c.v) - 4) * 5);
   };
 
   document.getElementById('play').onclick = () => play();
@@ -362,6 +375,79 @@ function hookPolice() {
     ui.busted(false);
     ui.toast('You\'re free to go. Stay out of trouble! 😇', 4);
   };
+}
+
+// ------------------------------------------------------------------ weapons, getting hurt and waking up in hospital
+let hurtT = 99, deadT = 0;
+function hookWeapons() {
+  arsenal.onCrime = (kind) => {
+    // shots only count when somebody hears them
+    if (kind === 'gunfire' && !people.active.some((n) => n.state !== 'off' && n.state !== 'ko' && Math.abs(n.x - player.x) + Math.abs(n.z - player.z) < 60) && police.sirenDist(player.x, player.z) > 70) return;
+    police.crime(kind, player.x, player.z);
+  };
+  arsenal.onPlayerHit = (dmg) => hurtPlayer(dmg);
+  arsenal.onPickup = (msg) => ui.toast(msg, 2.4);
+  cars.onExplode = (c) => {
+    arsenal.explode(c, { camera, rig });
+    const d = Math.hypot(c.x - player.x, c.z - player.z);
+    if (d < 120) police.crime('explosion', c.x, c.z);
+    if (car === c) {
+      exitCar(true);
+      hurtPlayer(500);
+    } else if (!car && d < 7.5) hurtPlayer(130 * (1 - d / 7.5) + 10);
+    else if (car && d < 6) cars.damage(car, 40 * (1 - d / 6));
+  };
+  cars.onDamage = (c, before) => {
+    // whoever drives a burning car jumps out and runs
+    if (c.hp < 30 && before >= 30) {
+      if (c.police && (c.state === 'police' || c.state === 'traffic')) police.bail(c);
+      else if (c.state === 'traffic') {
+        cars.takeFromTraffic(c);
+        Object.assign(c, { state: 'parked', v: 0, brake: 0, dirty: true, fromTraffic: true });
+        people.bail(c);
+      }
+    }
+    if (c === car && c.hp < 25 && before >= 25) ui.toast('Your car is on fire! Get out! 🔥', 3);
+  };
+}
+function hurtPlayer(dmg) {
+  if (player.dead || state === 'loading') return;
+  const a = Math.min(player.armor, dmg * 0.66);
+  player.armor -= a;
+  player.hp -= dmg - a;
+  hurtT = 0;
+  ui.hurt(dmg);
+  sound.hurt();
+  rig.shake = Math.max(rig.shake, 0.18);
+  if (player.hp <= 0) die();
+}
+function die() {
+  player.hp = 0;
+  player.dead = true;
+  deadT = 4.5;
+  if (car) exitCar(true);
+  if (player.seat) {
+    people.taken.delete(player.seat);
+    player.seat = null;
+  }
+  ui.dead(true);
+  ui.busted(false);
+  sound.die();
+}
+// you wake up outside the hospital – with everything you had
+function respawn() {
+  const h = arsenal.hospital;
+  Object.assign(player, { dead: false, hp: 100, x: h.x, z: h.z, dir: h.dir, swimming: false, vx: 0, vz: 0, vy: 0, stumbleT: 0 });
+  player.y = groundHeight(h.x, h.z);
+  player.sync();
+  rig.yaw = h.dir + Math.PI; // looking back at the hospital
+  rig.pitch = 0.1;
+  rig.pivotJump = true;
+  police.clearAll();
+  ui.dead(false);
+  ui.clearCrime();
+  ui.toast('You woke up at the hospital. You kept all your stuff! 🎒', 4.5);
+  sound.respawn();
 }
 
 // get into a parked car (it is not yours: sometimes the alarm goes off)
@@ -470,14 +556,13 @@ function enterCar(c) {
   car.state = 'player';
   car.v = 0;
   player.hide(true);
-  player.emote = null;
   rig.yaw = car.h;
   rig.pitch = 0.2;
   sound.bump();
   ui.toast(touch ? 'Joystick to drive · ⤒ handbrake' + (c.police ? ' · 📯 siren' : '') : 'W/S drive · A/D steer · Space handbrake · H ' + (c.police ? 'siren' : 'horn'), 3.5);
 }
-function exitCar() {
-  if (Math.abs(car.v) > 2.5) {
+function exitCar(force = false) {
+  if (!force && Math.abs(car.v) > 2.5) {
     ui.toast('Slow down first!', 1.5);
     return;
   }
@@ -504,7 +589,7 @@ function exitCar() {
   player.dir = c.h;
   player.hide(false);
   player.sync();
-  c.state = 'parked';
+  if (c.state !== 'wreck') c.state = 'parked';
   c.v = 0;
   c.brake = 0;
   c.siren = false;
@@ -545,9 +630,10 @@ function frame(now) {
   let prompt = null;
   if (playing) tickPlayTime(dt);
   const caught = police.busting > 0;
+  const live = playing && !caught && !player.dead;
   grabT -= wdt;
   if (!car) {
-    if (playing && !caught) {
+    if (live) {
       // talk, sit, drive
       const here = player.unit || null;
       const talkTo = nearest(people.active, player.x, player.z, TALK_R, (n) => n.state !== 'off' && (n.unit || null) === here);
@@ -579,8 +665,15 @@ function frame(now) {
         else ui.toast('Too fast! Wait until it slows down.', 1.6);
       }
       trespass(wdt);
+      // weapons: switch, reload
+      if (input.hit('KeyQ', 'btn:weap')) arsenal.next(1);
+      for (let i = 0; i < ORDER.length; i++) if (input.hit('Digit' + (i + 1), 'Numpad' + (i + 1))) arsenal.select(ORDER[i]);
+      if (input.hit('KeyR')) arsenal.reload();
     }
-    player.update(wdt, playing && !caught ? input : NO_INPUT, rig.yaw, { cars, people, wave, beat: sound.beat, lookAt: talkingTo() });
+    const aim = arsenal.aim(wdt, {
+      camera, player, touch, car, wantAim: live && input.down('Mouse2'), fireHit: live && input.hit('Mouse0', 'btn:fire'), fireHeld: live && input.down('Mouse0', 'btn:fire'),
+    });
+    player.update(wdt, live ? input : NO_INPUT, rig.yaw, { cars, people, wave, beat: sound.beat, lookAt: aim ? null : talkingTo(), aim });
   } else if (playing && caught) {
     Object.assign(carInput, { throttle: 0, brake: 1, steer: 0, handbrake: false });
     cars.playerDrive(car, wdt, carInput, {});
@@ -628,19 +721,28 @@ function frame(now) {
   env.update(wdt, focusVec());
   city.update(wdt, env.night, time);
   const night = env.night;
-  if (state !== 'loading') police.update(wdt, { player, car, inView, night });
+  if (state !== 'loading') police.update(wdt, { player, car, inView, night, camera });
   cars.update(wdt, {
     focus: focusVec(), player: car ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night,
     onHonk: (c) => sound.honk(Math.hypot(c.x - player.x, c.z - player.z)),
   });
   people.update(wdt, peopleCtx(false));
   interiors.update(wdt, player, !!car);
+  arsenal.update(wdt, { player, car, camera, rig, inView, live, touch, wantAim: live && input.down('Mouse2'), fireHeld: live && !car && input.down('Mouse0', 'btn:fire') });
+  fx.update(wdt);
+  // health comes back slowly when nothing has hit you for a while; knocked out: off to hospital
+  hurtT += wdt;
+  if (!player.dead && player.hp < 100 && hurtT > 7) player.hp = Math.min(100, player.hp + wdt * 5);
+  if (player.dead) {
+    deadT -= wdt;
+    if (deadT <= 0) respawn();
+  }
   if (car) {
     player.x = car.x;
     player.z = car.z;
     player.y = car.y;
   }
-  rig.update(dt, playing ? input : { lookX: 0, lookY: 0, wheel: 0 }, car ? { car } : { player }, settings, time);
+  rig.update(dt, playing ? input : { lookX: 0, lookY: 0, wheel: 0 }, car ? { car } : { player, aim: arsenal.aiming && !player.dead }, settings, time);
   camera.updateMatrixWorld();
   projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(projM);
@@ -652,7 +754,13 @@ function frame(now) {
     ui.setPlace(!car && interiors.inside ? interiors.inside.name : placeName(f.x, f.z));
     ui.radar(city, f.x, f.z, car ? car.h : player.dir, rig.yaw, MARKS.concat(police.blips()));
     ui.speed(car ? car.v : null);
-    ui.prompt(playing && !caught ? prompt : null);
+    ui.prompt(live ? prompt : null);
+    ui.health(player.hp, player.armor);
+    const G = arsenal.gun, gs = arsenal.state;
+    ui.weapon(arsenal.cur, arsenal.icons[arsenal.cur], gs.mag ?? 0, gs.ammo ?? 0, arsenal.reloadT > 0);
+    const focal = innerHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    const spread = (input.down('Mouse2') || touch ? G.spread : G.hip) || 0;
+    ui.crosshair(live && !car && !G.melee && !player.swimming && !player.seat, (spread + arsenal.spreadNow) * focal * (1 + Math.hypot(player.vx, player.vz) * 0.12), arsenal.hitT > 0, arsenal.aimW > 0.5);
     ui.wanted(police.stars, police.stars > 0 && !police.seen && police.unseenT > 0.6);
     ui.bust(police.stars > 0 ? police.bustT / 2.4 : 0);
     if (car) document.body.classList.remove('cangrab');
@@ -736,10 +844,12 @@ function sim(n, dt = 0.05) {
     time += dt;
     env.update(dt, focusVec());
     city.update(dt, env.night, time);
-    police.update(dt, { player, car, inView, night: env.night });
+    police.update(dt, { player, car, inView, night: env.night, camera });
     cars.update(dt, { focus: focusVec(), player: car ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night: env.night });
     people.update(dt, peopleCtx(false));
     interiors.update(dt, player, !!car);
+    arsenal.update(dt, { player, car, camera, rig, inView, live: false, touch });
+    fx.update(dt);
   }
 }
-window.palmera = { sim, renderer, scene, camera, get interiors() { return interiors; }, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, env, city, people, get cars() { return cars; }, settings, play, enterCar, exitCar };
+window.palmera = { sim, renderer, scene, camera, input, hurtPlayer, respawn, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, env, city, people, get cars() { return cars; }, settings, play, enterCar, exitCar };

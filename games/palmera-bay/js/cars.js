@@ -1,6 +1,6 @@
 // Cars: five body types built from side profiles, traffic that keeps its lane, stops at red lights,
 // queues and brakes for people, parked cars along the curbs, police cruisers with flashing light
-// bars, car alarms, and the car the player drives.
+// bars, car alarms, the car the player drives – and damage: smoke, fire, explosions and burnt wrecks.
 import * as THREE from '../lib/three.min.js';
 import { GB } from './geo.js';
 import { rng, clamp, lerp, damp, wrapAngle, R as RAND } from './util.js';
@@ -8,6 +8,7 @@ import { roadPos, NB, groundHeight, WATERLINE } from './city.js';
 import * as T from './textures.js';
 
 // ------------------------------------------------------------------ models
+const WRECK = new THREE.Color(0, 0, 2); // see the paint material
 const MODELS = [
   {
     name: 'sedan', L: 4.7, W: 1.84, wheelR: 0.34, ra: 0.41, yb: 0.3, zA: 1.42, zB: -1.38,
@@ -282,6 +283,14 @@ export class Cars {
     this.cap = q.low ? 42 : 72; // room per body type (only the cars that exist are drawn)
     this.time = 0;
     this.paint = new THREE.MeshPhysicalMaterial({ roughness: 0.32, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });
+    // a burnt-out wreck (instance colour WRECK, blue above 1) is matt black and sooty, without the shine
+    this.paint.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\n\tfloat burnt = step( 1.5, vColor.b );\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.022, 0.019, 0.017 ), burnt );')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, 0.9, burnt );')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = mix( metalnessFactor, 0.1, burnt );')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.clearcoat *= 1.0 - burnt;');
+    };
     this.glassMat = new THREE.MeshPhysicalMaterial({ color: 0x0b1116, roughness: 0.04, metalness: 0.6, envMapIntensity: 1.3 });
     this.trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 });
     this.lampMat = new THREE.MeshBasicMaterial({ toneMapped: false });
@@ -366,7 +375,7 @@ export class Cars {
     const car = {
       model: modelIndex, m, slot, x: 0, z: 0, y: 0, h: 0, v: 0, steer: 0, wheelRot: 0, pitch: 0, roll: 0, brake: 0, state: 'parked',
       path: null, s: 0, next: null, vmax: RAND.range(10.5, 14), wait: 0, honk: 0, color: colorHex, taxi, dirty: true,
-      radius: m.W * 0.5, len: m.L,
+      radius: m.W * 0.5, len: m.L, hp: 100, fuse: 0,
     };
     this.meshes[modelIndex].body.setColorAt(slot, new THREE.Color(colorHex));
     this.meshes[modelIndex].body.instanceColor.needsUpdate = true;
@@ -407,6 +416,34 @@ export class Cars {
   }
   show(car) {
     car.hidden = false;
+    car.dirty = true;
+    if (car.hp < 100 || car.state === 'wreck') this.repair(car);
+  }
+
+  // ------------------------------------------------------------------ damage, fire and wrecks
+  // bullets and crashes: a car smokes below half, burns below a quarter and then blows up
+  damage(car, dmg) {
+    if (car.hidden || car.state === 'wreck' || dmg <= 0) return;
+    const before = car.hp;
+    car.hp = Math.max(0, car.hp - dmg);
+    if (car.hp <= 0 && !car.fuse) car.fuse = 2.6 + Math.random();
+    if (this.onDamage) this.onDamage(car, before);
+  }
+  wreck(car) {
+    if (car.state === 'traffic') {
+      this.setPath(car, null);
+      car.wasTraffic = true;
+    }
+    Object.assign(car, { state: 'wreck', v: 0, brake: 0, siren: false, alarmT: 0, fuse: 0, hp: 0, wreckT: 0, dirty: true });
+    this.meshes[car.model].body.setColorAt(car.slot, WRECK);
+    this.meshes[car.model].body.instanceColor.needsUpdate = true;
+  }
+  repair(car) {
+    car.hp = 100;
+    car.fuse = 0;
+    if (car.state === 'wreck') car.state = 'parked';
+    this.meshes[car.model].body.setColorAt(car.slot, new THREE.Color(car.color));
+    this.meshes[car.model].body.instanceColor.needsUpdate = true;
     car.dirty = true;
   }
 
@@ -564,6 +601,31 @@ export class Cars {
       if (car.state === 'traffic') this.drive(car, dt, ctx);
       if (car.state === 'player' || car.state === 'police') car.dirty = true;
       if (car.alarmT > 0) car.alarmT -= dt;
+      if (car.hidden) continue;
+      // on fire: it gets worse by itself, then it blows up
+      if (car.state !== 'wreck' && car.hp < 25) {
+        car.hp = Math.max(0, car.hp - dt * 4);
+        if (car.hp <= 0 && !car.fuse) car.fuse = 1.5;
+      }
+      if (car.fuse > 0) {
+        car.fuse -= dt;
+        if (car.fuse <= 0) {
+          this.wreck(car);
+          if (this.onExplode) this.onExplode(car);
+        }
+      }
+      // burnt-out wrecks are towed away once nobody is looking (police cars: police.js)
+      if (car.state === 'wreck' && !car.police) {
+        car.wreckT += dt;
+        const d = Math.hypot(car.x - ctx.focus.x, car.z - ctx.focus.z);
+        if (car.wreckT > 25 && d > 60 && !ctx.inView(car.x, car.z)) {
+          this.repair(car);
+          if (car.fromTraffic || car.wasTraffic) {
+            car.fromTraffic = true; // drives off again once you are far away (below)
+            car.wasTraffic = false;
+          }
+        }
+      }
     }
     // keep traffic around the player
     this._respawnT = (this._respawnT || 0) - dt;
@@ -702,6 +764,8 @@ export class Cars {
     }
     if (hit > 0.02) {
       if (Math.abs(car.v) > 4 && ctx.onCrash) ctx.onCrash(Math.abs(car.v));
+      // a big crash dents the car (two or three very fast ones and it catches fire)
+      if (Math.abs(car.v) > 15 && hit > 0.1) this.damage(car, (Math.abs(car.v) - 15) * 3.5);
       car.v *= hit > 0.15 ? 0.35 : 0.8;
     }
     const gy = groundHeight(car.x, car.z);
@@ -721,7 +785,7 @@ export class Cars {
   nearestCar(x, z, maxD) {
     let best = null, bd = maxD;
     for (const c of this.cars) {
-      if (c.state === 'player' || c.hidden) continue;
+      if (c.state === 'player' || c.state === 'wreck' || c.hidden) continue;
       const d = Math.hypot(c.x - x, c.z - z) - c.m.W * 0.5;
       if (d < bd) {
         bd = d;
@@ -739,9 +803,10 @@ export class Cars {
     for (const car of this.cars) {
       if (car.hidden) continue;
       const set = this.meshes[car.model];
-      const moving = car.state !== 'parked';
+      const moving = car.state !== 'parked' && car.state !== 'wreck';
+      const dead = car.state === 'wreck';
       if (car.dirty) {
-        car.dirty = car.state !== 'parked';
+        car.dirty = car.state !== 'parked' && car.state !== 'wreck';
         _p.set(car.x, car.y, car.z);
         _q.setFromEuler(_e.set(car.pitch, car.h, car.roll));
         _m.compose(_p, _q, _s);
@@ -777,9 +842,9 @@ export class Cars {
       }
       // lights (a car alarm blinks them all)
       const blink = car.alarmT > 0 ? ((car.alarmT * 2.5) % 1 < 0.5 ? 3 : 0.15) : 0;
-      const lit = blink || (moving ? 0.6 + night * 3.2 : 0.35);
+      const lit = dead ? 0.02 : blink || (moving ? 0.6 + night * 3.2 : 0.35);
       set.lf.setColorAt(car.slot, cl.setRGB(lit, lit * 0.95, lit * 0.85));
-      const br = blink || (car.brake && moving ? 3.2 : moving ? 0.6 + night * 1.2 : 0.25);
+      const br = dead ? 0.02 : blink || (car.brake && moving ? 3.2 : moving ? 0.6 + night * 1.2 : 0.25);
       set.lr.setColorAt(car.slot, cl.setRGB(br, br * 0.04, br * 0.03));
       if (car.kitSlot !== undefined) {
         // red and blue, flashing in turns while the siren is on

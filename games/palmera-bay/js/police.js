@@ -1,8 +1,9 @@
-// Wanted stars and the police of Palmera Bay. Take somebody's car, knock people over or grab things
-// in a shop and the stars go up: police cruisers with flashing lights and sirens come after you,
-// officers jump out and run after you, and from four stars a helicopter joins in. Stay out of
-// sight long enough (hiding inside a building works well) and they give up. If they catch you:
-// BUSTED – and you walk out of the police station with no stars. Nobody ever gets hurt.
+// Wanted stars and the police of Palmera Bay. Take somebody's car, knock people over, grab things
+// in a shop or start shooting and the stars go up: police cruisers with flashing lights and sirens
+// come after you, officers jump out and run after you, and from four stars a helicopter joins in.
+// From three stars (or as soon as you attack them) officers draw their pistols and shoot back.
+// Stay out of sight long enough (hiding inside a building works well) and they give up. If they
+// catch you: BUSTED – and you walk out of the police station with no stars.
 import * as THREE from '../lib/three.min.js';
 import { GB, col } from './geo.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle } from './util.js';
@@ -21,7 +22,15 @@ export const CRIMES = {
   trespass: { heat: 1, cool: 5, text: 'Breaking into a house!' },
   shove: { heat: 0.35, cool: 1.2, text: 'Pushing people around!' },
   speeding: { heat: 1, cool: 8, text: 'Speeding past the police!' },
+  gunfire: { heat: 1, cool: 6, text: 'Shots fired!' },
+  shoot: { heat: 1.2, cool: 1.5, text: 'Attacking people!' },
+  punch: { heat: 0.7, cool: 1.5, text: 'Fighting!' },
+  ko: { heat: 1.5, cool: 0.6, text: 'Person down!' },
+  shootcop: { heat: 3, cool: 1.5, text: 'Attacking the police!' },
+  copko: { heat: 4, cool: 0.6, text: 'Officer down!' },
+  explosion: { heat: 2.5, cool: 2, text: 'Explosion!' },
 };
+const ANGRY = new Set(['shootcop', 'copko', 'hitcop']), ARMED = new Set(['gunfire', 'shoot', 'ko', 'explosion']);
 const FLEET = 6, PATROLS = 2;
 const gi = (v) => (v + EDGE) / PITCH;
 const ci = (i) => clamp(i, 0, NB);
@@ -45,6 +54,10 @@ export class Police {
     this.time = 0;
     this.manageT = 0;
     this.input = { throttle: 0, brake: 0, steer: 0, handbrake: false, maxV: 34 };
+    this.angryT = 0; // you attacked the police
+    this.armedT = 0; // you have been shooting
+    this.heliT = 0;
+    this.arsenal = null;
     this.onCrime = this.onBusted = this.onLost = null;
   }
 
@@ -170,7 +183,7 @@ export class Police {
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: T.radial('rgba(255,244,214,1)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4 }));
     pool.visible = false;
     this.scene.add(pool);
-    this.heli = { root, rotor, tail, lamp, beam, pool, state: 'off', x: 0, z: 0, y: 60, h: 0, a: 0, vx: 0, vz: 0, spotX: 0, spotZ: 0 };
+    this.heli = { root, rotor, tail, lamp, beam, pool, state: 'off', hp: 100, x: 0, z: 0, y: 60, h: 0, a: 0, vx: 0, vz: 0, spotX: 0, spotZ: 0 };
   }
 
   // ------------------------------------------------------------------ crimes and stars
@@ -178,6 +191,8 @@ export class Police {
     const c = CRIMES[kind];
     if (!c || this.cool[kind] > 0 || this.busting > 0) return false;
     this.cool[kind] = c.cool;
+    if (ANGRY.has(kind)) this.angryT = 120;
+    if (ARMED.has(kind)) this.armedT = 90;
     const before = this.stars;
     this.addHeat(c.heat);
     if (x !== undefined) {
@@ -198,6 +213,10 @@ export class Police {
   }
   loseTime() {
     return 8 + this.stars * 4;
+  }
+  // officers stop being polite: they draw their pistols
+  lethal() {
+    return this.stars >= 3 || (this.stars >= 1 && this.angryT > 0) || (this.stars >= 2 && this.armedT > 0);
   }
   lose() {
     this.stars = 0;
@@ -294,6 +313,18 @@ export class Police {
       }
     }
     for (const c of fleet) {
+      // a cruiser that was blown up: its crew is on foot, the wreck is towed away later
+      if (c.state === 'wreck' && c.cop.mode !== 'wreck') {
+        for (const o of c.cop.crew) if (o.active && o.copCar === c) {
+          o.copCar = null;
+          this.loose.push(o);
+        }
+        c.cop = { mode: 'wreck', crew: [] };
+      }
+      if (c.cop.mode === 'wreck') {
+        if ((c.wreckT || 0) > 12 && ((dist(c) > 60 && !ctx.inView(c.x, c.z)) || dist(c) > 200)) this.hideCar(c);
+        continue;
+      }
       const d = dist(c), m = c.cop.mode;
       // patrols far away come back somewhere near you
       if (m === 'patrol' && d > 240) this.cars.placeOnLane(c, P, Math.random, false, ctx.inView);
@@ -306,7 +337,7 @@ export class Police {
     }
     // officers whose car was taken walk off once you are gone
     this.loose = this.loose.filter((o) => {
-      if (!o.active || o.copCar) return false;
+      if (!o.active || o.copCar || o.state === 'ko') return false;
       if (this.stars === 0 && Math.hypot(o.x - P.x, o.z - P.z) > 30 && !ctx.inView(o.x, o.z)) {
         this.people.despawn(o);
         return false;
@@ -343,16 +374,31 @@ export class Police {
   }
   officers() {
     const out = [];
-    for (const c of this.fleet) for (const o of c.cop.crew) if (o.active && o.copCar === c) out.push(o);
-    for (const o of this.loose) if (o.active) out.push(o);
+    for (const c of this.fleet) for (const o of c.cop.crew) if (o.active && o.copCar === c && o.state !== 'ko') out.push(o);
+    for (const o of this.loose) if (o.active && o.state !== 'ko') out.push(o);
     return out;
   }
 
   // ------------------------------------------------------------------ every frame
   update(dt, ctx) {
     this.time += dt;
+    this.ctx = ctx;
     for (const k in this.cool) this.cool[k] -= dt;
+    this.angryT -= dt;
+    this.armedT -= dt;
+    this.heliT -= dt;
+    for (const c of this.fleet) if (c.state === 'wreck') c.wreckT = (c.wreckT || 0) + dt;
     const P = ctx.car || ctx.player;
+    if (ctx.player.dead) {
+      // you are down: everybody holds still until you wake up in hospital
+      for (const o of this.officers()) {
+        o.goal = null;
+        o.aimAt = null;
+      }
+      for (const c of this.fleet) if (c.state === 'police') this.drive(c, dt, ctx, P, true);
+      this.updateHeli(dt, ctx, P);
+      return;
+    }
     if (this.busting > 0) {
       this.busting -= dt;
       for (const c of this.fleet) if (c.state === 'police') this.drive(c, dt, ctx, P, true);
@@ -396,8 +442,8 @@ export class Police {
     for (const c of this.fleet) if (c.state === 'police') this.drive(c, dt, ctx, P, false);
     this.updateCrews(dt, ctx, P);
     this.updateHeli(dt, ctx, P);
-    // caught?
-    if (this.stars > 0) {
+    // caught? (not once they are shooting)
+    if (this.stars > 0 && !this.lethal()) {
       let close = false;
       if (!ctx.car) {
         for (const o of this.officers())
@@ -574,6 +620,14 @@ export class Police {
     if (stopNear && Math.abs(c.v) < 2.5 && cop.mode === 'chase') this.crewOut(c);
   }
 
+  // a cruiser on fire: everybody out
+  bail(c) {
+    const m = c.cop && c.cop.mode;
+    if (!m || m === 'wait' || m === 'stolen' || m === 'station' || m === 'wreck' || m === 'off') return;
+    this.startChase(c);
+    c.v = 0;
+    this.crewOut(c);
+  }
   crewOut(c) {
     const n = this.stars >= 2 ? 2 : 1;
     const lx = Math.cos(c.h), lz = -Math.sin(c.h);
@@ -599,9 +653,14 @@ export class Police {
         if (cop.mode === 'wait') cop.mode = this.stars > 0 ? 'chase' : 'leave';
         continue;
       }
-      const recall = this.stars === 0 || cop.mode === 'leave' || c.state !== 'police' || (ctx.car && Math.hypot(ctx.car.x - c.x, ctx.car.z - c.z) > 7) || this.unseenT > 7;
+      const lethal = this.lethal();
+      const recall = this.stars === 0 || cop.mode === 'leave' || c.state !== 'police' || (ctx.car && Math.hypot(ctx.car.x - c.x, ctx.car.z - c.z) > (lethal ? 35 : 7)) || this.unseenT > 7;
       cop.crew = cop.crew.filter((o) => {
         if (!o.active || o.copCar !== c) return false;
+        if (o.state === 'ko') {
+          o.copCar = null;
+          return false;
+        }
         if (c.state !== 'police') {
           // somebody took the car: on foot from now on
           o.copCar = null;
@@ -613,22 +672,60 @@ export class Police {
         if (recall) {
           const dx = c.x + lx * side * (c.m.W / 2 + 0.5), dz = c.z + lz * side * (c.m.W / 2 + 0.5);
           o.goal = { x: dx, z: dz, speed: 4.4 };
+          o.gunOut = false;
+          o.aimAt = null;
           if (Math.hypot(o.x - dx, o.z - dz) < 1.2 || (Math.hypot(o.x - P.x, o.z - P.z) > 40 && !ctx.inView(o.x, o.z))) {
             this.people.despawn(o);
             return false;
           }
-        } else this.chaseOnFoot(o, dt, P);
+        } else this.chaseOnFoot(o, dt, P, ctx);
         return true;
       });
       if (!cop.crew.length && cop.mode === 'wait') cop.mode = this.stars > 0 ? 'chase' : 'leave';
     }
+    const lethal = this.lethal();
     for (const o of this.loose) if (o.active && o.state === 'chase') {
-      if (this.stars > 0 && !ctx.car) this.chaseOnFoot(o, dt, P);
-      else o.goal = null;
+      if (this.stars > 0 && (!ctx.car || lethal)) this.chaseOnFoot(o, dt, P, ctx);
+      else {
+        o.goal = null;
+        o.gunOut = false;
+        o.aimAt = null;
+      }
     }
   }
-  chaseOnFoot(o, dt, P) {
+  chaseOnFoot(o, dt, P, ctx) {
     const t = this.seen ? P : this.lastSeen;
+    const d = Math.hypot(o.x - P.x, o.z - P.z);
+    if (this.lethal() && this.arsenal) {
+      // gun out: keep some distance and shoot when there is a clear line
+      o.gunOut = true;
+      o.losT = (o.losT || 0) - dt;
+      if (o.losT <= 0) {
+        o.losT = 0.35;
+        o.los = d < 34 && this.clear(o.x, o.y + 1.5, o.z, P.x, (P.y || 0) + 1.1, P.z);
+      }
+      if (o.los && this.seen) {
+        o.aimAt = { x: P.x, y: (P.y || 0) + (ctx.car ? 0.9 : 1.2), z: P.z };
+        if (d > 16) o.goal = { x: P.x, z: P.z, speed: 4.4 };
+        else if (d < 5) o.goal = { x: o.x + ((o.x - P.x) / (d || 1)) * 3, z: o.z + ((o.z - P.z) / (d || 1)) * 3, speed: 3 };
+        else o.goal = null;
+        o.fireT = (o.fireT ?? 0.5 + Math.random()) - dt;
+        if (o.fireT <= 0 && o.state === 'chase') {
+          o.fireT = 0.8 + Math.random() * 1.1;
+          this.arsenal.copShoot(o, ctx);
+        }
+        o.shoutT = (o.shoutT || 0) - dt;
+        if (o.shoutT <= 0) {
+          o.shoutT = 5 + Math.random() * 5;
+          this.people.shout(o, 'copGun', 2);
+        }
+        return;
+      }
+      o.aimAt = null;
+    } else {
+      o.gunOut = false;
+      o.aimAt = null;
+    }
     o.goal = { x: t.x, z: t.z, speed: 4.9 };
     o.shoutT = (o.shoutT || 0) - dt;
     if (o.shoutT <= 0 && this.seen && Math.hypot(o.x - P.x, o.z - P.z) < 20) {
@@ -644,27 +741,44 @@ export class Police {
     for (const o of this.officers()) if (o.state === 'chase' && Math.hypot(o.x - ctx.player.x, o.z - ctx.player.z) < 6) o.state = 'cuff';
     if (this.onBusted) this.onBusted('start');
   }
-  finishBust(ctx) {
+  finishBust() {
+    this.clearAll();
+    if (this.onBusted) this.onBusted('end');
+  }
+  // a fresh start: no stars, everybody goes home (after BUSTED and after you wake up in hospital)
+  clearAll() {
     this.stars = 0;
     this.heat = 0;
     this.unseenT = 0;
     this.trackT = 0;
+    this.bustT = 0;
+    this.busting = 0;
+    this.angryT = this.armedT = 0;
     for (const c of this.fleet) if (c.cop.mode !== 'patrol' && c.cop.mode !== 'stolen' && c.state !== 'player') this.hideCar(c);
-    for (const o of this.loose) if (o.active) this.people.despawn(o);
+    for (const o of this.loose) if (o.active && o.state !== 'ko') this.people.despawn(o);
     this.loose = [];
     const H = this.heli;
     H.state = 'off';
     H.root.visible = H.beam.visible = H.pool.visible = false;
-    if (this.onBusted) this.onBusted('end');
+  }
+  // shooting at the helicopter: enough hits and it turns away (and stays away for a while)
+  hitHeli(dmg) {
+    const H = this.heli;
+    if (H.state !== 'in') return;
+    H.hp -= dmg;
+    if (H.hp <= 0) {
+      H.state = 'out';
+      this.heliT = 60;
+    }
   }
 
   // ------------------------------------------------------------------ the helicopter
   updateHeli(dt, ctx, P) {
     const H = this.heli;
     if (H.state === 'off') {
-      if (this.stars >= 4 && this.busting <= 0) {
+      if (this.stars >= 4 && this.busting <= 0 && this.heliT <= 0) {
         const a = Math.random() * Math.PI * 2;
-        Object.assign(H, { state: 'in', x: P.x + Math.cos(a) * 170, z: P.z + Math.sin(a) * 170, y: 70, a: a + Math.PI, vx: 0, vz: 0, spotX: P.x, spotZ: P.z });
+        Object.assign(H, { state: 'in', hp: 100, x: P.x + Math.cos(a) * 170, z: P.z + Math.sin(a) * 170, y: 70, a: a + Math.PI, vx: 0, vz: 0, spotX: P.x, spotZ: P.z });
         H.root.visible = true;
       } else return;
     }
