@@ -232,7 +232,6 @@ body.touch #weapon img { width: 74px; }
 #weapon { position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 #weapon img { width: 104px; height: auto; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
 #weapon .ammo { font-weight: 800; font-size: 20px; text-shadow: 0 2px 6px rgba(0,0,0,.7); font-variant-numeric: tabular-nums; }
-#weapon.empty .ammo { color: #ff5a6e; }
 body.driving #weapon, body.driving #crosshair { display: none; }
 #crosshair { --gap: 6px; position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 #crosshair i { position: absolute; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.9); transition: transform .06s; }
