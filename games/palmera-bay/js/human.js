@@ -538,7 +538,7 @@ const SHOES = ['#f4f4f4', '#1a1a1a', '#6b4a32', '#b3002d', '#2f5aa8', '#c9c2b5',
 
 export function randomLook(r, kind = 'city') {
   const S = {};
-  const age = r() < 0.07 ? 'kid' : r() < 0.18 ? 'old' : 'adult';
+  const age = kind === 'police' ? 'adult' : r() < 0.07 ? 'kid' : r() < 0.18 ? 'old' : 'adult';
   S.age = age;
   S.male = r() < 0.5;
   S.tone = r.pick([0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5]);
@@ -657,6 +657,17 @@ export function randomLook(r, kind = 'city') {
       }
       if (r() < 0.35) S.shoes = { color: SKIN[S.tone], sole: r.pick(['#d8c9a8', '#1a1a1a', '#c94f6d']), flip: true };
     }
+  }
+  if (kind === 'police') {
+    // a police officer: navy uniform shirt and trousers, black shoes and a cap
+    Object.assign(top, { kind: 'tee', color: '#24365e', cell: CELL.knit, sleeve: 0.32, hem: 0.62, loose: false, skirt: undefined });
+    Object.assign(bot, { kind: 'pants', color: '#1a2238', cell: CELL.knit, leg: 1.0, waist: 0.7 });
+    S.shoes = { color: '#111111', sole: '#111111' };
+    S.cap = '#1a2238';
+    S.capBack = false;
+    S.sunhat = S.bag = S.backpack = S.sarong = null;
+    S.sunglasses = r() < 0.35;
+    if (!S.male) S.hair = r.pick(['bun', 'ponytail', 'bob']);
   }
   if (age === 'kid') {
     S.bag = null;

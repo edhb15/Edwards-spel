@@ -166,14 +166,48 @@ body.touch .touchhelp { display: flex; }
 .b-act { right: 6px; bottom: 88px; }
 .b-car { right: 82px; bottom: 76px; }
 .b-wave { right: 160px; bottom: 26px; font-size: 22px !important; }
-.b-dance { right: 26px; bottom: 160px; font-size: 22px !important; }
 .b-horn { right: 88px; bottom: 4px; }
+.b-grab { right: 6px; bottom: 164px; }
+body:not(.cangrab) #btns .b-grab { display: none; }
 body:not(.driving) #btns .drive { display: none; }
 body.driving #btns .foot { display: none; }
 body.touch #radar { width: 120px; height: 120px; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); bottom: auto; }
 body.touch #speed { bottom: auto; top: max(64px, calc(env(safe-area-inset-top) + 56px)); font-size: 34px; }
 body.touch #prompt { bottom: auto; top: max(84px, calc(env(safe-area-inset-top) + 76px)); }
 body.touch #toast { top: auto; bottom: max(30px, env(safe-area-inset-bottom)); }
+body.touch #wanted { right: auto; left: max(14px, env(safe-area-inset-left)); top: max(140px, calc(env(safe-area-inset-top) + 136px)); font-size: 22px; }
+body.touch #crime { right: auto; left: max(12px, env(safe-area-inset-left)); top: max(170px, calc(env(safe-area-inset-top) + 164px)); font-size: 13px; }
+
+/* ---------------------------------------------------------------- wanted stars and the police */
+#wanted { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(68px, calc(env(safe-area-inset-right) + 56px)); display: flex; gap: 1px; font-size: 32px; line-height: 1; }
+#wanted span { color: rgba(255,255,255,.25); text-shadow: 0 2px 6px rgba(0,0,0,.55); }
+#wanted span.on { color: #ffd23d; text-shadow: 0 0 10px rgba(255,190,40,.85), 0 2px 5px rgba(0,0,0,.7); }
+#wanted.blink span.on { animation: starBlink .9s steps(1) infinite; }
+@keyframes starBlink { 50% { color: rgba(255,255,255,.4); text-shadow: 0 2px 6px rgba(0,0,0,.55); } }
+#wanted.pop { animation: wantedPop .55s ease; transform-origin: 100% 50%; }
+@keyframes wantedPop { 30% { transform: scale(1.4); } }
+#crime {
+  position: absolute; top: max(58px, calc(env(safe-area-inset-top) + 50px)); right: max(16px, env(safe-area-inset-right));
+  padding: 6px 14px; border-radius: 10px; background: rgba(200, 24, 60, .85); font-weight: 800; font-size: 15px; box-shadow: 0 3px 12px rgba(0,0,0,.35);
+}
+#crime.pop { animation: toastPop .35s ease; }
+#bustbar { position: absolute; left: 50%; top: 26%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#bustbar span { font-weight: 800; font-size: 20px; text-shadow: 0 0 10px #3d7bff, 0 2px 6px rgba(0,0,0,.7); }
+#bustbar .track { width: 220px; height: 10px; border-radius: 6px; border: 2px solid rgba(255,255,255,.8); background: rgba(0,0,0,.45); overflow: hidden; }
+#bustbar i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #3d7bff, #ff3d5a); }
+#busted {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle, rgba(15,20,60,.25), rgba(0,0,0,.8)); animation: bustIn .5s ease;
+}
+#busted .stamp {
+  font-weight: 800; font-size: clamp(40px, 9vw, 96px); letter-spacing: .06em; color: #fff; padding: 4px 30px;
+  border: 6px solid #fff; border-radius: 16px; transform: rotate(-7deg);
+  text-shadow: 0 0 16px #3d7bff, 0 0 34px #ff3d5a; box-shadow: 0 0 26px #3d7bff, inset 0 0 26px #ff3d5a;
+  animation: stamp .55s cubic-bezier(.2, 1.7, .4, 1);
+}
+#busted p { font-weight: 600; font-size: 18px; margin-top: 26px; text-shadow: 0 2px 6px #000; }
+@keyframes bustIn { from { opacity: 0; } }
+@keyframes stamp { from { transform: rotate(-7deg) scale(2.4); opacity: 0; } }
 
 @media (max-height: 500px) {
   .logo { font-size: 52px; }

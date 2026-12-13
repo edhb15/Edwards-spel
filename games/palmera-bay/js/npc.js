@@ -1,7 +1,8 @@
 // The people of Palmera Bay: they walk the sidewalks keeping to the right, wait for the green man,
 // chat with friends, check their phones, sit on benches and at cafés, sunbathe, swim, jog, dance at
 // the beach bar at night, sell tacos – and react to you: they look at you, talk back, get annoyed
-// when you bump into them and jump out of the way of your car.
+// when you bump into them and jump out of the way of your car. Police officers run after you when
+// you are wanted (police.js tells them where to go).
 import * as THREE from '../lib/three.min.js';
 import { createHuman, randomLook } from './human.js';
 import { Animator } from './anim.js';
@@ -33,6 +34,9 @@ const L = {
   down: ['Ouch! My dignity!', 'I\'m okay! I\'m okay!', 'Was that really necessary?!'],
   honk: ['Alright, alright!', 'Jeez!', 'I\'m moving!', 'Honk all you want!'],
   annoyed: ['Stop following me!', 'Can I help you?', 'You again?!', 'Personal space, please.'],
+  cop: ['Stop! Police!', 'Freeze! ...please?', 'Hold it right there!', 'You\'re not getting away!', 'Come back here!', 'Halt!', 'In the name of the law, STOP!'],
+  copTalk: ['Move along, citizen.', 'Keep it nice and legal.', 'Have a good one!', 'Stay safe out there.'],
+  carjacked: ['Hey! That\'s my car!', 'My car! Come back!', 'I just washed it!', 'Somebody call the police!', 'Not again!', 'My groceries are in there!'],
 };
 const CHATS = [
   ['...and then a seagull took my sandwich!', 'No way!', 'Right out of my hand!', 'Classic Palmera Bay.'],
@@ -66,7 +70,7 @@ export class People {
 
   async build(progress) {
     const low = this.q.low;
-    const counts = low ? { city: 18, business: 4, beach: 11, jog: 3 } : { city: 34, business: 8, beach: 22, jog: 6 };
+    const counts = low ? { city: 18, business: 4, beach: 11, jog: 3, police: 4 } : { city: 34, business: 8, beach: 22, jog: 6, police: 8 };
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
     const r = rng(777);
     let k = 0;
@@ -329,6 +333,43 @@ export class People {
     U.people = null;
   }
 
+  // put somebody down outside: a driver who lost their car, or a police officer getting out
+  placeOut(n, x, z, dir, state) {
+    Object.assign(n, { active: true, unit: null, role: 'out', bubble: null, mood: 0, cool: 1, annoy: 0, vx: 0, vz: 0, jog: false, partner: null, wander: null, seat: null, from: null, to: null, cross: null });
+    n.x = x;
+    n.z = z;
+    n.dir = dir;
+    n.y = groundHeight(x, z);
+    n.state = state;
+    n.t = 3;
+    n.h.root.visible = true;
+    const w = n.anim.w;
+    for (const key in w) w[key] = 0;
+    n.animAcc = 1;
+    if (!this.active.includes(n)) this.active.push(n);
+    return n;
+  }
+  // the driver of a car you take jumps out and shouts after you
+  carjacked(car) {
+    const n = this.grab('city');
+    if (!n) return null;
+    const lx = Math.cos(car.h), lz = -Math.sin(car.h), side = car.m.W / 2 + 0.9;
+    this.placeOut(n, car.x + lx * side, car.z + lz * side, car.h + Math.PI / 2, 'angry');
+    this.city.collide(n, 0.3, n.y);
+    n.t = 3.2;
+    n.annoy = 3;
+    this.say(n, pick(L.carjacked), 3.2);
+    return n;
+  }
+  // a police officer for police.js
+  officer(x, z, dir) {
+    for (const n of this.all) if (n.kind === 'police' && !n.active) return this.placeOut(n, x, z, dir, 'chase');
+    return null;
+  }
+  shout(n, kind, t = 2.6) {
+    this.say(n, pick(L[kind]), t);
+  }
+
   despawn(n) {
     if (n.seat) this.taken.delete(n.seat);
     if (n.partner) n.partner.partner = null;
@@ -488,7 +529,7 @@ export class People {
   }
 
   // walk towards (tx, tz), sidestepping other people and the player; returns the distance left
-  steer(n, tx, tz, speed, dt, ctx, avoid = true) {
+  steer(n, tx, tz, speed, dt, ctx, avoid = true, shun = true) {
     let dx = tx - n.x, dz = tz - n.z;
     const d = Math.hypot(dx, dz);
     if (d > 1e-4) {
@@ -515,7 +556,7 @@ export class People {
         }
       }
       const p = ctx.player;
-      if (p && !ctx.playerCar) {
+      if (p && !ctx.playerCar && shun) {
         const ox = n.x - p.x, oz = n.z - p.z;
         const dd = Math.hypot(ox, oz);
         if (dd < 2.6 && dd > 1e-3) {
@@ -557,6 +598,7 @@ export class People {
 
   contextLine(n, ctx) {
     const h = ctx.hour;
+    if (n.kind === 'police') return pick(n.state === 'chase' ? L.cop : L.copTalk);
     if (n.seat && n.seat.lines && Math.random() < 0.85) return pick(n.seat.lines);
     if (n.kid && Math.random() < 0.6) return pick(L.kid);
     if (n.state === 'lie' || n.state === 'ground') return pick(L.lying);
@@ -632,19 +674,6 @@ export class People {
       if (k++ < 2) this.say(n, pick(n.kid ? L.kid : L.hello), 2.6);
     }
   }
-  // the player dances: people clap and cheer
-  cheer(p) {
-    let k = 0;
-    for (const n of this.active) {
-      const d = Math.hypot(n.x - p.x, n.z - p.z);
-      if (d > 14 || CALM.indexOf(n.state) < 0 || Math.random() > 0.7) continue;
-      n.waveDelay = 0.5 + Math.random();
-      n.clapT = 4 + Math.random() * 3;
-      n.lookT = 7;
-      n.lookAt = p;
-      if (k++ < 2) this.say(n, pick(['Nice moves!', 'Woo! Go go go!', 'Look at you!', 'Ha! Dance party!', 'Yeah!']), 2.6);
-    }
-  }
 
   flee(n, fx, fz, t = 1.6) {
     if (n.state === 'flee' || n.state === 'cower') return;
@@ -679,7 +708,7 @@ export class People {
           if (n.unit) continue;
           const d = Math.hypot(n.x - focus.x, n.z - focus.z);
           if (d > 125 || (d > 70 && !ctx.inView(n.x, n.z) && Math.random() < 0.01)) this.despawn(n);
-        } else if (spawned < (ctx.initial ? 999 : 2)) {
+        } else if (n.kind !== 'police' && spawned < (ctx.initial ? 999 : 2)) {
           if (this.trySpawn(n, ctx, ctx.initial)) spawned++;
         }
       }
@@ -1018,12 +1047,37 @@ export class People {
         }
         break;
       }
+      case 'chase': {
+        // police: run where police.js says (you, or back to the car)
+        const g = n.goal;
+        if (!g) {
+          n.vx = n.vz = n.speed = 0;
+          gy();
+          break;
+        }
+        this.steer(n, g.x, g.z, g.speed, dt, ctx, true, false);
+        gy();
+        break;
+      }
+      case 'cuff': {
+        // police: got you – stand next to you and talk
+        n.vx = n.vz = n.speed = 0;
+        const p = ctx.player;
+        if (p) this.face(n, Math.atan2(p.x - n.x, p.z - n.z), dt, 6);
+        st.arms = 'talk';
+        gy();
+        break;
+      }
       case 'angry': {
         n.vx = n.vz = n.speed = 0;
         const p = ctx.playerCar || ctx.player;
         if (p) this.face(n, Math.atan2(p.x - n.x, p.z - n.z), dt, 5);
         st.arms = 'angry';
         gy();
+        if (n.t <= 0 && n.kind === 'police') {
+          n.state = 'chase';
+          break;
+        }
         if (n.t <= 0) {
           // carry on, a little faster than before
           n.walkSpeed = Math.min(n.walkSpeed + 0.1, 1.7);
@@ -1205,7 +1259,7 @@ export class People {
         }
         p.x -= (dx / d) * push * 0.4;
         p.z -= (dz / d) * push * 0.4;
-        if (ps > 3.6 && n.state !== 'stumble' && n.state !== 'down' && (!n.seat || n.state === 'toSeat') && n.state !== 'vendor') {
+        if (ps > 3.6 && n.state !== 'stumble' && n.state !== 'down' && (!n.seat || n.state === 'toSeat') && n.state !== 'vendor' && n.kind !== 'police') {
           n.state = 'stumble';
           n.t = 0.75;
           n.vx = (p.vx || 0) * 0.5 + (dx / d) * 1.2;

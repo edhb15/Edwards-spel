@@ -1,6 +1,7 @@
 // All sound is made on the fly with Web Audio: city hum, traffic, waves, gulls and birds by day,
 // crickets at night, footsteps on stone, sand and wood, the car engine and horn, little voice
-// murmurs when people talk – and a synthwave radio station (also playing at the beach bar at night).
+// murmurs when people talk, police sirens, the helicopter and car alarms – and a synthwave radio
+// station (also playing at the beach bar at night).
 import { clamp, lerp } from './util.js';
 
 const CHORDS = [
@@ -114,6 +115,35 @@ export class Sound {
       o.start();
     }
     hf.connect(this.hornG).connect(this.master);
+
+    // police siren (the pitch is swept in update)
+    this.sirenG = c.createGain();
+    this.sirenG.gain.value = 0;
+    const sf = c.createBiquadFilter();
+    sf.type = 'lowpass';
+    sf.frequency.value = 2600;
+    this.sirenO = [c.createOscillator(), c.createOscillator()];
+    this.sirenO[0].type = 'square';
+    this.sirenO[1].type = 'sine';
+    for (const o of this.sirenO) {
+      o.frequency.value = 700;
+      o.connect(sf);
+      o.start();
+    }
+    sf.connect(this.sirenG).connect(this.master);
+    this.sirenPh = 0;
+    // helicopter: rumbling noise chopped by the rotor
+    this.heli = loop(brown, 'lowpass', 420);
+    const chop = c.createGain();
+    chop.gain.value = 0.55;
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 11;
+    const lg = c.createGain();
+    lg.gain.value = 0.45;
+    lfo.connect(lg).connect(chop.gain);
+    lfo.start();
+    this.heli.g.disconnect();
+    this.heli.g.connect(chop).connect(this.master);
 
     // music bus: radio in the car, or the beach bar's speakers
     this.music = c.createGain();
@@ -257,10 +287,35 @@ export class Sound {
     const v = clamp(1 - dist / 60, 0, 1) * 0.12;
     for (const f of [392, 494]) this.tone(t, 'square', f, f, v, 0.35, this.sfx, 0.01);
   }
-  cheer() {
+
+  // police and crime
+  alarm(dist) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    for (let i = 0; i < 10; i++) this.noiseHit(t + i * 0.07 + Math.random() * 0.05, 'bandpass', 1800, 2, 0.12, 0.05);
+    const v = clamp(1 - dist / 70, 0, 1) * 0.07;
+    for (let i = 0; i < 18; i++) this.tone(t + i * 0.25, 'square', i % 2 ? 1250 : 880, i % 2 ? 1250 : 880, v, 0.2, this.sfx, 0.01);
+  }
+  star() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'triangle', 880, 880, 0.16, 0.12);
+    this.tone(t + 0.1, 'triangle', 1320, 1320, 0.16, 0.25);
+  }
+  busted() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [523, 466, 415, 311].forEach((f, i) => this.tone(t + i * 0.24, 'triangle', f, f * (i === 3 ? 0.8 : 1), 0.2, i === 3 ? 0.7 : 0.2));
+  }
+  lost() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [523, 659, 784, 1046].forEach((f, i) => this.tone(t + i * 0.11, 'triangle', f, f, 0.14, 0.18));
+  }
+  grab() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'sine', 500, 1400, 0.22, 0.09);
+    this.noiseHit(t, 'highpass', 3000, 0.7, 0.08, 0.06);
   }
 
   // ------------------------------------------------------------------ continuous sounds
@@ -318,6 +373,19 @@ export class Sound {
       set(this.squeal.g.gain, 0, 0.05);
     }
     set(this.hornG.gain, s.horn ? 0.14 : 0, 0.02);
+    // sirens: a slow wail, a fast yelp when they are right behind you
+    const sd = s.siren === undefined ? 999 : s.siren;
+    if (sd < 160) {
+      const close = sd < 25 ? 1 : 0;
+      this.sirenPh += dt / (close ? 0.32 : 2.6);
+      const k = 0.5 - 0.5 * Math.cos(this.sirenPh * Math.PI * 2);
+      const f = close ? 900 + 600 * k : 640 + 560 * k;
+      this.sirenO[0].frequency.setTargetAtTime(f, t, 0.01);
+      this.sirenO[1].frequency.setTargetAtTime(f, t, 0.01);
+      set(this.sirenG.gain, Math.pow(clamp(1 - sd / 160, 0, 1), 1.6) * 0.055 * (s.inCar && sd > 1 ? 0.7 : 1), 0.1);
+    } else set(this.sirenG.gain, 0, 0.2);
+    const hd = s.heli === undefined ? 999 : s.heli;
+    set(this.heli.g.gain, hd < 250 ? Math.pow(clamp(1 - hd / 250, 0, 1), 1.3) * 0.5 : 0, 0.3);
 
     // music: the car radio, or the beach bar at night
     const bar = s.barDist !== undefined ? clamp(1 - s.barDist / 70, 0, 1) * s.party : 0;

@@ -1,4 +1,4 @@
-// You: walking, sprinting, jumping, swimming, sitting on benches, waving and dancing – plus the
+// You: walking, sprinting, jumping, swimming, sitting on benches and waving – plus the
 // third-person camera that orbits behind you and never goes through walls.
 import * as THREE from '../lib/three.min.js';
 import { createHuman, randomLook } from './human.js';
@@ -86,7 +86,6 @@ export class Player {
 
     // getting up from a bench, ending emotes
     if (this.seat && (mag > 0.2 || input.hit('Space', 'btn:jump'))) this.standUp(ctx); // E is handled in main.js (it would undo the sit in the same frame)
-    if (this.emote === 'dance' && mag > 0.2) this.emote = null;
 
     if (this.seat) {
       const s = this.seat;
@@ -184,19 +183,12 @@ export class Player {
       this.emoteT = 2.2;
       if (this.onWave) this.onWave(this);
     }
-    if (input.hit('KeyB', 'btn:dance') && !this.swimming && !this.seat) {
-      this.emote = this.emote === 'dance' ? null : 'dance';
-      if (this.emote === 'dance' && this.onDance) this.onDance(this);
-    }
     if (this.emote === 'wave') {
       this.emoteT -= dt;
       st.arms = 'wave';
       if (this.emoteT <= 0) this.emote = null;
     }
-    if (this.emote === 'dance' && !st.mode) {
-      st.mode = 'dance';
-      st.beat = ctx.beat;
-    } else st.beat = undefined;
+    st.beat = undefined;
     // the head follows the camera a little when standing
     const ly = wrapAngle(camYaw - this.dir);
     st.look = Math.abs(ly) < 1.7 && !this.seat?.lie ? { yaw: ly * 0.8, pitch: 0 } : null;

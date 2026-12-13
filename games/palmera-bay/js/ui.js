@@ -1,5 +1,5 @@
 // Screens and the heads-up display: loading, title, clock and place name, the round radar,
-// button prompts, speech bubbles over people's heads, toasts and the pause menu.
+// button prompts, speech bubbles over people's heads, toasts, wanted stars, BUSTED! and the pause menu.
 import * as THREE from '../lib/three.min.js';
 import { clamp } from './util.js';
 
@@ -11,8 +11,10 @@ export class UI {
     this.el = {
       loading: $('loading'), bar: $('loadBar'), msg: $('loadMsg'), title: $('title'), hud: $('hud'), clock: $('clock'), place: $('place'),
       radar: $('radar'), prompt: $('prompt'), toast: $('toast'), bubbles: $('bubbles'), speed: $('speed'), pause: $('pause'), touch: $('touch'),
-      joy: $('joy'), knob: $('knob'), fps: $('fps'),
+      joy: $('joy'), knob: $('knob'), fps: $('fps'), wanted: $('wanted'), crime: $('crime'), bustbar: $('bustbar'), busted: $('busted'),
     };
+    this.stars = 0;
+    this.crimeT = 0;
     this.rctx = this.el.radar.getContext('2d');
     this.bubblePool = [];
     this.lastPlace = '';
@@ -78,6 +80,49 @@ export class UI {
       this.toastT -= dt;
       if (this.toastT <= 0) this.el.toast.hidden = true;
     }
+    if (this.crimeT > 0) {
+      this.crimeT -= dt;
+      if (this.crimeT <= 0) this.el.crime.hidden = true;
+    }
+  }
+
+  // wanted stars: they blink while the police cannot see you
+  wanted(n, blink) {
+    const el = this.el.wanted;
+    if (n !== this.stars) {
+      const up = n > this.stars;
+      this.stars = n;
+      el.hidden = n === 0;
+      [...el.children].forEach((s, i) => s.classList.toggle('on', i < n));
+      if (up) {
+        el.classList.remove('pop');
+        void el.offsetWidth;
+        el.classList.add('pop');
+      }
+    }
+    if (blink !== this._blink) {
+      this._blink = blink;
+      el.classList.toggle('blink', blink);
+    }
+  }
+  crime(text) {
+    if (!text) return;
+    const el = this.el.crime;
+    el.textContent = text;
+    el.hidden = false;
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+    this.crimeT = 2.6;
+  }
+  // how close the police are to catching you in your car
+  bust(f) {
+    const show = f > 0.04;
+    if (this.el.bustbar.hidden === show) this.el.bustbar.hidden = !show;
+    if (show) this.el.bustbar.querySelector('i').style.width = Math.round(clamp(f, 0, 1) * 100) + '%';
+  }
+  busted(on) {
+    this.el.busted.hidden = !on;
   }
 
   // round radar that turns with the camera
@@ -111,6 +156,16 @@ export class UI {
       if (d > R - 12) {
         mx *= (R - 12) / d;
         mz *= (R - 12) / d;
+      }
+      if (m.dot) {
+        g.beginPath();
+        g.arc(mx, mz, m.big ? 7 : 5.5, 0, Math.PI * 2);
+        g.fillStyle = m.dot;
+        g.fill();
+        g.lineWidth = 2;
+        g.strokeStyle = '#fff';
+        g.stroke();
+        continue;
       }
       g.font = '15px system-ui, sans-serif';
       g.textAlign = 'center';
