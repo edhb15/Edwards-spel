@@ -9,13 +9,14 @@
     "text": "det går ut på att du i 3d bygger en segelbåt och tävlar för att få pengar så du kan bygga ut och vidare på din båt."
    },
    "title": "build a boat",
-   "status": "review",
+   "status": "approved",
    "emoji": "⛵",
    "color": "#00a6d6",
    "tag": "3D • Bygg & segla",
    "desc": "Bygg din egen segelbåt, köp större segel och snabbare skrov och segla mot fyra rivaler för att samla mynt och vinna pengar!",
    "how": "Köp uppgraderingar i varvet och segla med ← → eller A/D. Undvik stenar och samla mynt!",
-   "built": "2026-12-13T09:54:26.229Z"
+   "built": "2026-12-13T09:54:26.229Z",
+   "approved": "2026-12-13T22:08:14.900Z"
   },
   {
    "id": "2bcbye",
