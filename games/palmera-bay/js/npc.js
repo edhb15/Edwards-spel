@@ -180,7 +180,7 @@ export class People {
     const list = this.city.benches;
     for (let i = 0; i < 20; i++) {
       const s = list[Math.floor(Math.random() * list.length)];
-      if (!filter(s) || this.taken.has(s)) continue;
+      if (s.indoor || !filter(s) || this.taken.has(s)) continue;
       if (!this.okSpot(s.x, s.z, ctx, initial, 40)) continue;
       this.sitOn(n, s, state);
       return true;
@@ -261,10 +261,78 @@ export class People {
     return false;
   }
 
+  // ------------------------------------------------------------------ people inside buildings
+  // somebody who is not needed outside right now: a free person, or one far away that nobody sees
+  grab(pref) {
+    const ok = (n) => n.kind === 'city' || n.kind === 'business';
+    let best = null;
+    for (const n of this.all) if (!n.active && ok(n) && (!best || (n.kind === pref && best.kind !== pref))) best = n;
+    if (best) return best;
+    const ctx = this.ctx;
+    if (!ctx) return null;
+    let bd = 35;
+    for (const n of this.all) {
+      if (!n.active || n.unit || !ok(n) || n.state === 'talk') continue;
+      const d = Math.hypot(n.x - ctx.focus.x, n.z - ctx.focus.z);
+      if (d > bd && !ctx.inView(n.x, n.z)) {
+        bd = d;
+        best = n;
+      }
+    }
+    if (best) this.despawn(best);
+    return best;
+  }
+  placeInside(n, spot, state, U) {
+    Object.assign(n, { active: true, unit: U, role: 'inside', bubble: null, mood: 0, cool: 2, annoy: 0, vx: 0, vz: 0, jog: false, partner: null, wander: null });
+    n.h.root.visible = true;
+    if (state === 'vendor') {
+      this.taken.add(spot);
+      Object.assign(n, { x: spot.x, z: spot.z, dir: spot.rot, state: 'vendor', seat: spot, t: 2 + Math.random() * 6 });
+    } else this.sitOn(n, spot, 'sit');
+    n.y = spot.y;
+    const w = n.anim.w;
+    for (const key in w) w[key] = 0;
+    if (this.ctx) this.think(n, 0, this.ctx);
+    if (n.st.mode) w[n.st.mode] = 1;
+    if (n.st.arms) w[n.st.arms] = 1;
+    n.animAcc = 1;
+    if (!this.active.includes(n)) this.active.push(n);
+  }
+  // fill a building that was just furnished: staff behind the counters, a few guests, maybe somebody at home
+  fillUnit(U, b) {
+    if (!this.ctx) return;
+    const cap = this.q.low ? 6 : 12;
+    let inside = 0;
+    for (const n of this.all) if (n.unit) inside++;
+    const people = [];
+    const put = (spot, state, pref) => {
+      if (inside >= cap || this.taken.has(spot)) return false;
+      const n = this.grab(pref);
+      if (!n) return false;
+      this.placeInside(n, spot, state, U);
+      people.push(n);
+      inside++;
+      return true;
+    };
+    const biz = U.kind === 'office' || U.kind === 'hotel';
+    for (const s of b.staff) put(s, 'vendor', biz ? 'business' : 'city');
+    const res = b.seats.find((s) => s.resident);
+    if (res) put(res, 'sit', 'city');
+    const guests = b.seats.filter((s) => s.patron && !s.lie);
+    let want = Math.min(guests.length, (this.q.low ? 1 : 2) + (Math.random() < 0.5 ? 1 : 0));
+    if (U.kind === 'lobby') want = Math.random() < 0.4 ? 1 : 0;
+    for (let i = 0; i < want && guests.length; i++) put(guests.splice(Math.floor(Math.random() * guests.length), 1)[0], 'sit', biz ? 'business' : 'city');
+    U.people = people;
+  }
+  vacate(U) {
+    for (const n of U.people || []) if (n.unit === U) this.despawn(n);
+    U.people = null;
+  }
+
   despawn(n) {
     if (n.seat) this.taken.delete(n.seat);
     if (n.partner) n.partner.partner = null;
-    Object.assign(n, { active: false, state: 'off', seat: null, partner: null, jog: false, wander: null, bubble: null });
+    Object.assign(n, { active: false, state: 'off', seat: null, partner: null, jog: false, wander: null, bubble: null, unit: null });
     n.h.root.visible = false;
     n.h.mesh.castShadow = false;
   }
@@ -385,7 +453,7 @@ export class People {
   freeSeat(x, z, r) {
     let best = null, bd = r;
     for (const s of this.city.benches) {
-      if (s.lie || s.stool || this.taken.has(s)) continue;
+      if (s.lie || s.stool || s.indoor || this.taken.has(s)) continue;
       const d = Math.abs(s.x - x) + Math.abs(s.z - z);
       if (d < bd && Math.random() < 0.5 && !isRoad((s.x + x) / 2, (s.z + z) / 2) && !isRoad(lerp(x, s.x, 0.25), lerp(z, s.z, 0.25)) && !isRoad(lerp(x, s.x, 0.75), lerp(z, s.z, 0.75))) {
         bd = d;
@@ -489,6 +557,7 @@ export class People {
 
   contextLine(n, ctx) {
     const h = ctx.hour;
+    if (n.seat && n.seat.lines && Math.random() < 0.85) return pick(n.seat.lines);
     if (n.kid && Math.random() < 0.6) return pick(L.kid);
     if (n.state === 'lie' || n.state === 'ground') return pick(L.lying);
     if (n.state === 'swim') return pick(L.swim);
@@ -507,7 +576,9 @@ export class People {
   // the player presses "talk"
   talk(px, pz, dir, ctx) {
     let best = null, bd = 9;
+    const here = (ctx.player && ctx.player.unit) || null;
     for (const n of this.active) {
+      if ((n.unit || null) !== here) continue;
       const dx = n.x - px, dz = n.z - pz;
       const d = Math.hypot(dx, dz);
       const facing = (dx * Math.sin(dir) + dz * Math.cos(dir)) / (d || 1);
@@ -588,6 +659,7 @@ export class People {
   // ------------------------------------------------------------------ main update
   update(dt, ctx) {
     this.time += dt;
+    this.ctx = ctx;
     const focus = ctx.focus;
     // rebuild the neighbour grid
     this.hash.clear();
@@ -604,6 +676,7 @@ export class People {
       let spawned = 0;
       for (const n of this.all) {
         if (n.active) {
+          if (n.unit) continue;
           const d = Math.hypot(n.x - focus.x, n.z - focus.z);
           if (d > 125 || (d > 70 && !ctx.inView(n.x, n.z) && Math.random() < 0.01)) this.despawn(n);
         } else if (spawned < (ctx.initial ? 999 : 2)) {
@@ -720,7 +793,8 @@ export class People {
         st.seatH = s.h;
         st.arms = n.sitArms;
         if (s.cafe || s.stool) if (Math.random() < dt * 0.08) n.sitArms = Math.random() < 0.5 ? 'drink' : Math.random() < 0.5 ? 'talk' : null;
-        if (n.t <= 0 && !s.stool) this.standUp(n);
+        // people inside stay put until you leave the building
+        if (n.t <= 0 && !s.stool && !s.indoor) this.standUp(n);
         else if (n.t <= 0) n.t = 30;
         break;
       }
@@ -868,7 +942,9 @@ export class People {
         st.arms = Math.sin(this.time * 0.35 + n.id) > 0.4 ? 'talk' : null;
         if (n.t <= 0) {
           n.t = 9 + Math.random() * 8;
-          if (ctx.player && Math.hypot(ctx.player.x - n.x, ctx.player.z - n.z) < 13) this.say(n, pick(L.vendor), 3);
+          if (v.unit) {
+            if (ctx.player && ctx.player.unit === v.unit && Math.hypot(ctx.player.x - n.x, ctx.player.z - n.z) < 9) this.say(n, pick(v.lines || L.vendor), 3);
+          } else if (ctx.player && Math.hypot(ctx.player.x - n.x, ctx.player.z - n.z) < 13) this.say(n, pick(L.vendor), 3);
         }
         break;
       }

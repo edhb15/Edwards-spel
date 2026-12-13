@@ -5,6 +5,7 @@ import * as T from './textures.js';
 import * as P from './props.js';
 import { GB, col } from './geo.js';
 import { rng, clamp, lerp, nextFrame } from './util.js';
+import * as Hs from './houses.js';
 
 export const PITCH = 84, EDGE = 252, NB = 6;
 export const roadPos = (i) => -EDGE + i * PITCH;
@@ -30,12 +31,29 @@ export function inBlock(x, z) {
   const lx = mod(x + EDGE, PITCH), lz = mod(z + EDGE, PITCH);
   return lx >= 6 && lx <= 78 && lz >= 6 && lz <= 78;
 }
+// raised floors (porches, steps and the floors of houses), kept in a grid of 16 m cells
+const RAISED = new Map();
+export function raiseGround(x0, z0, x1, z1, y) {
+  const a = { x0, z0, x1, z1, y };
+  for (let cx = Math.floor(x0 / 16); cx <= Math.floor(x1 / 16); cx++)
+    for (let cz = Math.floor(z0 / 16); cz <= Math.floor(z1 / 16); cz++) {
+      const k = cx * 1000 + cz;
+      if (!RAISED.has(k)) RAISED.set(k, []);
+      RAISED.get(k).push(a);
+    }
+}
+function raisedAt(x, z) {
+  const arr = RAISED.get(Math.floor(x / 16) * 1000 + Math.floor(z / 16));
+  let y = 0.15;
+  if (arr) for (const a of arr) if (a.y > y && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) y = a.y;
+  return y;
+}
 export function groundHeight(x, z) {
   if (onPier(x, z)) return pierH(x);
   if (x >= BEACH_X) return sandH(x);
   if (x >= PROM_X) return 0.15;
   if (x < -258 || z < -258 || z > 258) return 0.15;
-  return inBlock(x, z) ? 0.15 : 0;
+  return inBlock(x, z) ? raisedAt(x, z) : 0;
 }
 export const isRoad = (x, z) => x < PROM_X && x >= -258 && Math.abs(z) <= 258 && !inBlock(x, z);
 
@@ -100,6 +118,19 @@ export class City {
       }
     return b;
   }
+  removeBox(b) {
+    const i = this.boxes.indexOf(b);
+    if (i >= 0) this.boxes.splice(i, 1);
+    for (let cx = Math.floor(b.x0 / 16); cx <= Math.floor(b.x1 / 16); cx++)
+      for (let cz = Math.floor(b.z0 / 16); cz <= Math.floor(b.z1 / 16); cz++) {
+        const arr = this.grid.get(this.cellKey(cx, cz));
+        const j = arr ? arr.indexOf(b) : -1;
+        if (j >= 0) arr.splice(j, 1);
+      }
+  }
+  raise(x0, z0, x1, z1, y) {
+    raiseGround(x0, z0, x1, z1, y);
+  }
   addCircle(x, z, r, h = 3) {
     const c = { x, z, r, h };
     this.circles.push(c);
@@ -122,7 +153,7 @@ export class City {
     const boxes = this.near(pos.x, pos.z, r + 1, this._tmpB || (this._tmpB = []), this.grid);
     let any = false;
     for (const b of boxes) {
-      if (y > b.h || y + 1.6 < b.y0) continue;
+      if (b.off || y > b.h || y + 1.6 < b.y0) continue;
       const cx = clamp(pos.x, b.x0, b.x1), cz = clamp(pos.z, b.z0, b.z1);
       let dx = pos.x - cx, dz = pos.z - cz;
       const d2 = dx * dx + dz * dz;
@@ -168,7 +199,7 @@ export class City {
       const arr = this.grid.get(this.cellKey(Math.floor(x / 16), Math.floor(z / 16)));
       if (!arr) continue;
       for (const b of arr) {
-        if (seen.has(b)) continue;
+        if (seen.has(b) || b.off || b.noCam) continue;
         seen.add(b);
         let t0 = 0, t1 = best;
         const ax = [[o.x, d.x, b.x0, b.x1], [o.y, d.y, b.y0, b.h], [o.z, d.z, b.z0, b.z1]];
@@ -251,17 +282,36 @@ export class City {
       const t = T.storefronts(500 + k);
       return new THREE.MeshStandardMaterial({ map: t.map, emissiveMap: t.emissive, roughnessMap: t.rough, roughness: 1, emissive: 0xffffff, emissiveIntensity: 0.25, envMapIntensity: 0.9 });
     });
-    this.allFacades = [...this.fac.deco, ...this.fac.stucco, ...this.fac.office, ...this.fac.glass];
+    // brick walk-ups, precast panel towers and their coloured podiums
+    this.fac.brick = [];
+    this.fac.panel = [];
+    this.fac.podium = [];
+    [
+      { wall: '#a4513a', frame: '#2a2a28', stone: '#e6dccb' },
+      { wall: '#7d4a35', frame: '#f1ede4', stone: '#d9cfbd' },
+      { wall: '#e3a7a0', frame: '#ffffff', stone: '#fbf3ea', mortar: 'rgba(255,245,240,0.6)' },
+      { wall: '#cbb38a', frame: '#2f4a3a', stone: '#efe6d4' },
+    ].forEach((o) => this.fac.brick.push(mk({ ...o, style: 'brick', glass: '#2e4150', seed: seed++, winW: 0.4, winH: 0.56, texW: 25.6, texH: 25.6, lit: 0.4, warm: 0.85 }, 'brick')));
+    ['#b9c9a8', '#cfe0d2', '#efe6cc', '#d9dde0'].forEach((w) =>
+      this.fac.panel.push(mk({ wall: w, style: 'panel', frame: '#f8f8f4', glass: '#3a5566', seed: seed++, texW: 25.6, texH: 25.6, lit: 0.4, warm: 0.7 }, 'panel')),
+    );
+    ['#e6a39a', '#d98c6a', '#e7b7c8'].forEach((w) =>
+      this.fac.podium.push(mk({ wall: w, frame: '#fbfaf6', glass: '#33495a', seed: seed++, winW: 0.3, winH: 0.42, texW: 25.6, texH: 25.6, lit: 0.3, warm: 0.8 }, 'podium')),
+    );
+    for (const m of [...this.fac.brick, ...this.fac.panel, ...this.fac.podium]) m.userData.wall = m.userData.wall || '#e6a39a';
+    this.fac.podium.forEach((m, k) => (m.userData.wall = ['#e6a39a', '#d98c6a', '#e7b7c8'][k]));
+    this.allFacades = [...this.fac.deco, ...this.fac.stucco, ...this.fac.office, ...this.fac.glass, ...this.fac.brick, ...this.fac.panel, ...this.fac.podium];
+    Hs.houseMaterials(this);
   }
 
   bucket(mat) {
-    if (!this.buckets.has(mat)) this.buckets.set(mat, new GB(false));
+    if (!this.buckets.has(mat)) this.buckets.set(mat, new GB(!!mat.vertexColors));
     return this.buckets.get(mat);
   }
 
   // ------------------------------------------------------------------ buildings
   // walls of a prism with a facade material, optionally shop fronts on some sides
-  prism(x0, z0, x1, z1, y0, y1, mat, { shops = null, shopTop = 4.6, shopMat, r, uo = 0 } = {}) {
+  prism(x0, z0, x1, z1, y0, y1, mat, { shops = null, shopTop = 4.6, shopMat, r, uo = 0, skip = null, fixedU = false } = {}) {
     const gb = this.bucket(mat);
     const { texW, texH } = mat.userData;
     const sides = [
@@ -271,8 +321,11 @@ export class City {
       ['E', x1, z1, x1, z0],
     ];
     for (const [f, px, pz, qx, qz] of sides) {
-      const u0 = uo + (r ? r.int(0, 7) / 8 : 0);
-      if (shops && shops.includes(f) && y0 < 1) {
+      const u0 = uo + (r && !fixedU ? r.int(0, 7) / 8 : 0);
+      if (skip && skip.includes(f)) {
+        // the ground floor of this side is built by houses.js (shop fronts, entrances)
+        if (y1 > shopTop + 0.01) gb.wall(px, pz, qx, qz, shopTop, y1, u0, 1 / texW, 1 / texH, 0);
+      } else if (shops && shops.includes(f) && y0 < 1) {
         const sb = this.bucket(shopMat);
         sb.wall(px, pz, qx, qz, y0, shopTop, r ? r.int(0, 3) / 4 : 0, 1 / 28, 1 / (shopTop - y0), -y0 / (shopTop - y0));
         gb.wall(px, pz, qx, qz, shopTop, y1, u0, 1 / texW, 1 / texH, 0);
@@ -310,6 +363,15 @@ export class City {
   building(L, kind, r) {
     const { x0, z0, x1, z1 } = L;
     const street = L.street;
+    // the newer kinds of building (houses.js): family houses, brick walk-ups and panel blocks
+    const w = x1 - x0, d = z1 - z0;
+    if (kind === 'R' && street.length && w > 8.5 && d > 13 && r() < 0.88) return Hs.house(this, L, r);
+    if ((kind === 'M' || kind === 'D') && street.length) {
+      const roll = r();
+      if (roll < 0.3) return Hs.walkup(this, L, r);
+      if (roll < 0.5 && Math.min(w, d) >= 12) return Hs.panelBlock(this, L, r);
+    }
+    if (kind === 'O' && r() < 0.25 && Math.min(w, d) >= 12) return Hs.panelBlock(this, L, r, { enter: false });
     let floors, fh, mat, shops = null, shopMat = r.pick(this.shopMats);
     const base = 0.15;
     if (kind === 'R') {
@@ -335,7 +397,10 @@ export class City {
     }
     const shopTop = shops ? 4.6 : base;
     const top = (shops ? shopTop : base) + floors * fh;
-    this.prism(x0, z0, x1, z1, base, top, mat, { shops, shopMat, shopTop, r });
+    // in town the shops on the main street side are real shops you can walk into
+    const enter = shops && street.length && (kind === 'M' || kind === 'D');
+    this.prism(x0, z0, x1, z1, base, top, mat, { shops, shopMat, shopTop, r, skip: enter ? [street[0]] : null });
+    const band = enter ? Hs.shopsOnFront(this, L, r, { shopTop, lobby: r() < 0.4 }) : null;
     const wallTone = mat.userData.family === 'office' ? '#bdb8ae' : '#e8e2d6';
     this.roofTop(x0, z0, x1, z1, top, wallTone, r);
     if (shops) {
@@ -343,7 +408,8 @@ export class City {
       for (const f of shops) this.cornice(L, f, shopTop, r);
     }
     if (kind === 'R' || (kind === 'M' && r() < 0.5)) this.balconies(L, street, base + (shops ? shopTop : 0), top, fh, r);
-    this.addBox(x0, z0, x1, z1, top + 1);
+    if (band) Hs.finishBand(this, band.F, band.units, shopTop - 0.4, top + 1);
+    else this.addBox(x0, z0, x1, z1, top + 1);
     this.footprints.push([x0, z0, x1, z1, top]);
     return top;
   }
@@ -400,9 +466,13 @@ export class City {
     const shopTop = 5.2, base = 0.15;
     const podium = floors > 14 ? 3 : 0;
     let y = shopTop;
-    // lobby: glass shop front on all street sides
+    // lobby: glass shop front on all street sides, the entrance on the side nearest a street
     const lobby = r.pick(this.shopMats);
-    this.prism(x0, z0, x1, z1, base, shopTop, mat, { shops: ['N', 'S', 'E', 'W'], shopMat: lobby, shopTop, r });
+    const bi = Math.floor(((x0 + x1) / 2 + EDGE) / PITCH), bj = Math.floor(((z0 + z1) / 2 + EDGE) / PITCH);
+    const dist = { N: z0 - roadPos(bj), S: roadPos(bj + 1) - z1, W: x0 - roadPos(bi), E: roadPos(bi + 1) - x1 };
+    const side = Object.keys(dist).sort((a, b) => dist[a] - dist[b])[0];
+    this.prism(x0, z0, x1, z1, base, shopTop, mat, { shops: ['N', 'S', 'E', 'W'].filter((f) => f !== side), shopMat: lobby, shopTop, r, skip: [side] });
+    const band = Hs.officeLobby(this, { x0, z0, x1, z1 }, r, side, shopTop);
     this.trim.box(x0 - 0.5, shopTop, z0 - 0.5, x1 + 0.5, shopTop + 0.5, z1 + 0.5, col('#d8d4cc'));
     const tiers = [];
     if (podium) {
@@ -444,7 +514,7 @@ export class City {
       this.neonTubes.box(x0 - 0.25, y + 1.1, z0 - 0.25, x1 + 0.25, y + 1.3, z1 + 0.25, nc);
     }
     this.beacons.push([cx, peak + 0.4, cz]);
-    this.addBox(L.x0, L.z0, L.x1, L.z1, y + 4);
+    Hs.finishBand(this, band.F, band.units, shopTop - 0.5, y + 4);
     this.footprints.push([L.x0, L.z0, L.x1, L.z1, y]);
   }
 
@@ -455,7 +525,9 @@ export class City {
     const top = lobbyTop + floors * fh;
     const neon = r.pick(NEON);
     const nc = col(neon);
-    this.prism(x0, z0, x1, z1, base, top, mat, { shops: ['E'], shopMat: r.pick(this.shopMats), shopTop: lobbyTop, r });
+    this.prism(x0, z0, x1, z1, base, top, mat, { skip: ['E'], shopTop: lobbyTop, r });
+    const band = Hs.hotelLobby(this, L, r, { lobbyTop, name, deco: r.pick(['#f6efe2', '#f7e3ea', '#e3f3ef', '#fdf3d8']) });
+    const doorZ = band.F.z(band.units[0].door.dc, 0);
     const white = col('#fbfaf5');
     // eyebrows over each floor on the front, plus neon tubes on their edges
     for (let f = 1; f <= floors; f++) {
@@ -499,14 +571,14 @@ export class City {
     this.neonTubes.box(x1 - 0.04, top + 0.86, z0, x1 + 0.04, top + 0.94, z1, nc);
     // terrace with cafe tables in front of the hotel
     for (let z = z0 + 2; z < z1 - 2; z += 3.2) {
-      if (Math.abs(z - fz) < 1.4) continue;
+      if (Math.abs(z - fz) < 1.4 || Math.abs(z - doorZ) < 2.4) continue;
       this.inst.cafe.add(x1 + 1.8 + r.range(-0.2, 0.2), 0.15, z, r.range(-0.3, 0.3), 1, null);
       this.cafeColors.push(neon);
       this.addCircle(x1 + 1.8, z, 0.85, 1);
       this.benches.push({ x: x1 + 1.8 + 0.65, z, y: 0.15, rot: -Math.PI / 2, h: 0.46, cafe: true });
       this.benches.push({ x: x1 + 1.8 - 0.65, z, y: 0.15, rot: Math.PI / 2, h: 0.46, cafe: true });
     }
-    this.addBox(x0, z0, x1, z1, top + 1);
+    Hs.finishBand(this, band.F, band.units, lobbyTop - 0.4, top + 1);
     this.addBox(x1, fz - 0.4, x1 + 1.8, fz + 0.4, finTop, lobbyTop + 0.9);
     this.footprints.push([x0, z0, x1, z1, top]);
   }
@@ -1218,7 +1290,7 @@ export class City {
     for (const [mat, gb] of this.buckets) {
       if (!gb.count) continue;
       const m = new THREE.Mesh(gb.geometry(), mat);
-      m.castShadow = mat !== this.mats.sidewalk && mat !== this.mats.grass;
+      m.castShadow = mat !== this.mats.sidewalk && mat !== this.mats.grass && !mat.userData.noShadow;
       m.receiveShadow = true;
       this.scene.add(m);
     }
@@ -1227,6 +1299,14 @@ export class City {
     this.scene.add(trim);
     const tubes = new THREE.Mesh(this.neonTubes.geometry(), this.mats.neonTube);
     this.scene.add(tubes);
+    const metal = new THREE.Mesh(this.metal.geometry(), this.mats.metal);
+    // fire escapes and railings: thin shadows are a luxury on phones
+    metal.castShadow = !this.q.low;
+    metal.receiveShadow = true;
+    this.scene.add(metal);
+    // the meshes have their own copies now: let the big build arrays go (phones need the memory)
+    this.buckets.clear();
+    this.trim = this.metal = this.neonTubes = null;
 
     // ------- instanced props
     const add = (m) => m && this.scene.add(m);
@@ -1314,6 +1394,7 @@ export class City {
     this.mats.beacon.color.setRGB(Math.sin(time * 3) > 0.6 ? 3 : 0.15, 0.02, 0.02);
     this.mats.pool3.emissiveIntensity = 0.3 + k * 1.2;
     if (this.barLight) this.barLight.intensity = k * 60;
+    Hs.updateHouseMats(this, k);
     // traffic signal colours (only when they change)
     if (!this._sigT || time - this._sigT > 0.25) {
       this._sigT = time;

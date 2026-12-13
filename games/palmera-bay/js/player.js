@@ -258,8 +258,19 @@ export class Player {
     if (!s) return;
     if (ctx.people) ctx.people.taken.delete(s);
     this.seat = null;
-    this.x = s.x + Math.sin(s.rot) * 0.6;
-    this.z = s.z + Math.cos(s.rot) * 0.6;
+    // step out in front, or wherever there is room (chairs stand at tables, beds are long)
+    const fx = Math.sin(s.rot), fz = Math.cos(s.rot), off = s.lie ? 1.45 : 0.6;
+    const tries = [[fx * off, fz * off], [fz * 0.65, -fx * 0.65], [-fz * 0.65, fx * 0.65], [-fx * 0.6, -fz * 0.6]];
+    let best = tries[0];
+    for (const t of tries) {
+      const p = { x: s.x + t[0], z: s.z + t[1] };
+      if (!this.city.collide(p, 0.3, s.y)) {
+        best = t;
+        break;
+      }
+    }
+    this.x = s.x + best[0];
+    this.z = s.z + best[1];
     this.y = groundHeight(this.x, this.z);
   }
 
@@ -318,7 +329,8 @@ export class CameraRig {
       const rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
       _t.x += rx * 0.35;
       _t.z += rz * 0.35;
-      dist = this.dist;
+      // closer in small rooms
+      dist = p.unit ? Math.min(this.dist, 2.7) : this.dist;
       fov = 60 + Math.min(Math.hypot(p.vx, p.vz) * 0.9, 6);
       this.pivot.lerp(_t, 1 - Math.exp(-(p.grounded ? 18 : 10) * dt));
       if (this.pivotJump) {
