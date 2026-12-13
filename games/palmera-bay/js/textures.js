@@ -315,7 +315,67 @@ export function facade(opts) {
     g.fillRect(r() * S, r() * S, 2 + r() * 6, 10 + r() * 40);
   }
 
-  if (style === 'glass') {
+  if (style === 'brick') {
+    // courses of bricks (a little bigger than life, so they still read at this resolution)
+    const bh = 4, bw = 10;
+    const base = new THREE.Color(wall);
+    for (let y = 0; y < S; y += bh) {
+      const off = (y / bh) % 2 ? bw / 2 : 0;
+      for (let x = -bw; x < S; x += bw) {
+        const k = 0.82 + r() * 0.3;
+        const c2 = base.clone().multiplyScalar(k);
+        g.fillStyle = '#' + c2.getHexString();
+        g.fillRect(x + off, y, bw - 1, bh - 1);
+      }
+    }
+    g.fillStyle = opts.mortar || 'rgba(225,215,200,0.55)';
+    for (let y = bh - 1; y < S; y += bh) g.fillRect(0, y, S, 1);
+  }
+  if (style === 'panel') {
+    // precast panels: one per floor and bay, each a slightly different tone, with joints
+    for (let fy = 0; fy < FLOORS; fy++)
+      for (let bx = 0; bx < BAYS; bx++) {
+        g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${r() * 0.05})`;
+        g.fillRect(bx * cw, fy * ch, cw, ch);
+      }
+    g.fillStyle = 'rgba(60,60,60,0.35)';
+    for (let fy = 0; fy <= FLOORS; fy++) g.fillRect(0, fy * ch - 1, S, 2);
+    for (let bx = 0; bx <= BAYS; bx++) g.fillRect(bx * cw - 1, 0, 2, S);
+    // window columns of different widths (the same in every floor), some columns blank
+    const widths = [];
+    for (let bx = 0; bx < BAYS; bx++) widths.push(r() < 0.14 ? 0 : r.pick([0.32, 0.5, 0.5, 0.72]));
+    for (let fy = 0; fy < FLOORS; fy++)
+      for (let bx = 0; bx < BAYS; bx++) {
+        if (!widths[bx]) continue;
+        const x = bx * cw, y = fy * ch;
+        const ww = cw * widths[bx], wh = ch * 0.5;
+        const wx = x + (cw - ww) / 2, wy = y + ch * 0.2;
+        g.fillStyle = frame;
+        g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+        const grd = g.createLinearGradient(wx, wy, wx, wy + wh);
+        const gl = new THREE.Color(glass);
+        grd.addColorStop(0, '#' + gl.clone().lerp(new THREE.Color('#a8bfcc'), 0.45).getHexString());
+        grd.addColorStop(1, '#' + gl.getHexString());
+        g.fillStyle = grd;
+        g.fillRect(wx, wy, ww, wh);
+        if (r() < 0.3) {
+          g.fillStyle = `rgba(${210 + r() * 45},${200 + r() * 40},${180 + r() * 40},0.7)`;
+          g.fillRect(wx, wy, ww, wh * (0.3 + r() * 0.5));
+        }
+        g.fillStyle = frame;
+        if (ww > cw * 0.4) g.fillRect(wx + ww * 0.62, wy, 3, wh);
+        g.fillStyle = 'rgba(0,0,0,0.2)';
+        g.fillRect(wx - 3, wy + wh + 3, ww + 6, 3);
+        gr.fillStyle = 'rgb(0,25,0)';
+        gr.fillRect(wx, wy, ww, wh);
+        if (r() < lit) {
+          ge.fillStyle = r() < warm ? `rgb(${230 + r() * 25},${165 + r() * 55},${90 + r() * 50})` : `rgb(${170 + r() * 50},${200 + r() * 40},255)`;
+          ge.globalAlpha = 0.5 + r() * 0.5;
+          ge.fillRect(wx, wy, ww, wh);
+          ge.globalAlpha = 1;
+        }
+      }
+  } else if (style === 'glass') {
     // curtain wall: glass everywhere, thin mullions, spandrel bands
     for (let fy = 0; fy < FLOORS; fy++)
       for (let bx = 0; bx < BAYS; bx++) {
@@ -369,10 +429,16 @@ export function facade(opts) {
           g.fillStyle = `rgba(${200 + r() * 55},${190 + r() * 50},${170 + r() * 50},0.75)`;
           g.fillRect(wx, wy, ww, wh * (0.2 + r() * 0.6));
         }
-        // mullion
+        // mullion (sash windows get a cross)
         g.fillStyle = frame;
         g.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
-        if (sill) {
+        if (style === 'brick') {
+          g.fillRect(wx, wy + wh / 2 - 1.5, ww, 3);
+          g.fillStyle = opts.stone || '#e6dccb';
+          g.fillRect(wx - 7, wy - 10, ww + 14, 7);
+          g.fillRect(wx - 6, wy + wh + 3, ww + 12, 5);
+        }
+        if (sill && style !== 'brick') {
           g.fillStyle = 'rgba(255,255,255,0.55)';
           g.fillRect(wx - 5, wy + wh + 2, ww + 10, 4);
           g.fillStyle = 'rgba(0,0,0,0.18)';
@@ -569,4 +635,163 @@ export function palmFrond() {
   g.lineTo(W, H / 2);
   g.stroke();
   return tex(c, { repeat: false });
+}
+
+// ---------------------------------------------------------------- houses and rooms
+// Light, almost white textures: the colour comes from the vertices, so one texture serves many colours.
+export function plaster(seed = 61) {
+  const S = 256;
+  const n = noiseField(S, 16, 4, seed, 0.6);
+  const c = fieldToCanvas(n, S, (v, col) => {
+    const k = 222 + (v - 0.5) * 46;
+    col[0] = col[1] = col[2] = k;
+  });
+  return { map: tex(c), normal: tex(normalFromHeight(n, S, 1.2), { srgb: false }) };
+}
+// clay barrel tiles: 8 columns and 6 rows per texture
+export function roofTiles(seed = 62) {
+  const S = 256, cols = 8, rows = 6, cw = S / cols, rh = S / rows;
+  const r = rng(seed);
+  const h = new Float32Array(S * S);
+  const tone = [];
+  for (let i = 0; i < cols * rows; i++) tone.push(0.8 + r() * 0.3);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const cx = (x % cw) / cw, row = Math.floor(y / rh), ry = (y % rh) / rh;
+      const up = Math.floor(x / cw) % 2 === 0;
+      const prof = Math.sin(Math.PI * cx);
+      h[y * S + x] = (up ? prof : 0.55 - prof * 0.45) * 0.8 + ry * 0.35;
+      void row;
+    }
+  const c = fieldToCanvas(h, S, (v, col, x, y) => {
+    const t = tone[Math.floor(y / rh) * cols + Math.floor(x / cw)];
+    const ry = (y % rh) / rh;
+    const k = (120 + v * 120) * t * (ry > 0.9 ? 0.75 : 1);
+    col[0] = col[1] = col[2] = Math.min(255, k);
+  });
+  return { map: tex(c), normal: tex(normalFromHeight(h, S, 5), { srgb: false }) };
+}
+// asphalt shingles
+export function shingles(seed = 63) {
+  const S = 256, rows = 8, rh = S / rows, tw = S / 6;
+  const r = rng(seed);
+  const n = noiseField(S, 32, 2, seed, 0.6);
+  const h = new Float32Array(S * S);
+  const tone = new Float32Array(rows * 8);
+  for (let i = 0; i < tone.length; i++) tone[i] = 0.75 + r() * 0.35;
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const row = Math.floor(y / rh), ry = (y % rh) / rh;
+      const xo = (x + (row % 2) * tw * 0.5) % S;
+      const gap = xo % tw < 2 ? 0.4 : 1;
+      h[y * S + x] = (ry * 0.6 + 0.3) * gap + n[y * S + x] * 0.2;
+    }
+  const c = fieldToCanvas(h, S, (v, col, x, y) => {
+    const row = Math.floor(y / rh);
+    const xo = (x + (row % 2) * tw * 0.5) % S;
+    const t = tone[row * 8 + Math.floor(xo / tw)];
+    const k = (70 + v * 150) * t;
+    col[0] = col[1] = col[2] = Math.min(255, k);
+  });
+  return { map: tex(c), normal: tex(normalFromHeight(h, S, 3), { srgb: false }) };
+}
+// wooden floor boards (2 m of floor per texture)
+export function woodFloor(seed = 64) {
+  const S = 256, pw = S / 12;
+  const r = rng(seed);
+  const n = noiseField(S, 8, 3, seed, 0.5);
+  const c = canvas(S), g = c.getContext('2d');
+  for (let p = 0; p < 12; p++) {
+    let y = -r() * S;
+    while (y < S) {
+      const len = S * (0.35 + r() * 0.45);
+      const k = 185 + r() * 60;
+      g.fillStyle = `rgb(${k},${k},${k})`;
+      g.fillRect(p * pw, y, pw - 1, len - 1);
+      // copy the plank to the other side so the texture tiles
+      if (y < 0) g.fillRect(p * pw, y + S, pw - 1, len - 1);
+      if (y + len > S) g.fillRect(p * pw, y - S, pw - 1, len - 1);
+      y += len;
+    }
+  }
+  // grain
+  g.globalAlpha = 0.07;
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = r() < 0.5 ? '#000' : '#fff';
+    g.fillRect(Math.floor(r() * 12) * pw + r() * pw, r() * S, 1, 6 + r() * 30);
+  }
+  g.globalAlpha = 1;
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  for (let p = 0; p <= 12; p++) g.fillRect(p * pw - 1, 0, 1, S);
+  void n;
+  return { map: tex(c) };
+}
+// square tiles with grout; checker = alternate light and dark
+export function tiles(n = 4, checker = false, seed = 65) {
+  const S = 256, t = S / n;
+  const r = rng(seed);
+  const c = canvas(S), g = c.getContext('2d');
+  g.fillStyle = '#b9b6b0';
+  g.fillRect(0, 0, S, S);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const dark = checker && (x + y) % 2;
+      const k = dark ? 70 + r() * 10 : 236 + r() * 14;
+      g.fillStyle = `rgb(${k},${k},${k})`;
+      g.fillRect(x * t + 1, y * t + 1, t - 2, t - 2);
+      g.fillStyle = 'rgba(255,255,255,0.08)';
+      g.fillRect(x * t + 3, y * t + 3, t * 0.4, t * 0.15);
+    }
+  return { map: tex(c) };
+}
+// polished terrazzo / stone
+export function terrazzo(seed = 66) {
+  const S = 256;
+  const r = rng(seed);
+  const c = canvas(S), g = c.getContext('2d');
+  g.fillStyle = '#e8e5df';
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 1400; i++) {
+    const k = 120 + r() * 120;
+    g.fillStyle = `rgb(${k},${k * (0.95 + r() * 0.08)},${k * 0.95})`;
+    const s2 = 1 + r() * 3;
+    g.fillRect(r() * S, r() * S, s2, s2 * (0.6 + r() * 0.6));
+  }
+  return { map: tex(c) };
+}
+export function carpet(seed = 67) {
+  const S = 128;
+  const n = noiseField(S, 32, 2, seed, 0.7);
+  const c = fieldToCanvas(n, S, (v, col) => {
+    const k = 190 + (v - 0.5) * 70;
+    col[0] = col[1] = col[2] = k;
+  });
+  return { map: tex(c) };
+}
+
+// Shop signs: one texture with many names (2 columns x 16 rows); returns the uv box of each.
+export function signAtlas(list) {
+  const cw = 512, ch = 64, W = 1024;
+  const H = Math.max(64, 2 ** Math.ceil(Math.log2(Math.ceil(list.length / 2) * ch))); // a power of two that holds every sign
+  const c = canvas(W, H), g = c.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  const cells = [];
+  list.forEach(([name, bg, fg], i) => {
+    const x = (i % 2) * cw, y = Math.floor(i / 2) * ch;
+    g.fillStyle = bg;
+    g.fillRect(x, y, cw, ch);
+    g.strokeStyle = fg;
+    g.globalAlpha = 0.5;
+    g.lineWidth = 3;
+    g.strokeRect(x + 6, y + 6, cw - 12, ch - 12);
+    g.globalAlpha = 1;
+    g.fillStyle = fg;
+    g.font = 'bold 40px Arial, Helvetica, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(name, x + cw / 2, y + ch / 2 + 2, cw - 40);
+    cells.push([x / W, 1 - (y + ch) / H, (x + cw) / W, 1 - y / H]);
+  });
+  return { map: tex(c, { repeat: false }), cells };
 }

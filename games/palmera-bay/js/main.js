@@ -4,12 +4,13 @@ import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from '../lib/
 import { City, groundHeight, onPier, placeName, BEACH_X, WATER_Y, WATERLINE } from './city.js';
 import { Env } from './env.js';
 import { People, TALK_R } from './npc.js';
+import { Interiors } from './interiors.js';
 import { Cars } from './cars.js';
 import { Player, CameraRig } from './player.js';
 import { Input } from './input.js';
 import { UI } from './ui.js';
 import { Sound } from './audio.js';
-import { initHumans, skeletonFor } from './human.js';
+import * as Human from './human.js';
 import { loadBodyTemplate } from './body.js';
 import { setAniso } from './textures.js';
 import { clamp, lerp, store, nextFrame } from './util.js';
@@ -93,7 +94,7 @@ const env = new Env(renderer, scene, q);
 env.speed = settings.timeSpeed;
 const city = new City(scene, q);
 const people = new People(scene, city, q);
-let cars, player, rig;
+let cars, player, rig, interiors;
 let state = 'loading';
 let time = 0;
 let car = null; // the car you are driving
@@ -117,13 +118,14 @@ async function boot() {
   }
   // everyone's body is shaped from one sculpted base mesh (more detail on faster devices)
   ui.progress('Meeting the locals', 0.03);
-  if (!params.has('simple'))
+  // (if the browser still had an older human.js, skeletonFor is missing: then the simple people are used)
+  if (!params.has('simple') && Human.skeletonFor)
     try {
-      await loadBodyTemplate({ skeletonFor, levels: q.low ? 0 : 1 });
+      await loadBodyTemplate({ skeletonFor: Human.skeletonFor, levels: q.low ? 0 : 1 });
     } catch (e) {
       console.warn('Could not load the body model, using the simple people instead.', e);
     }
-  initHumans();
+  Human.initHumans();
   env.setHour(params.get('hour') ? parseFloat(params.get('hour')) : settings.hour);
   await city.build((m, f) => ui.progress(m, f * 0.6));
   ui.progress('Fueling the cars', 0.6);
@@ -134,6 +136,7 @@ async function boot() {
     m.envMapIntensity = 0.75;
     env.reflective.add(m);
   }
+  for (const m of city.hm.reflective) env.reflective.add(m);
   cars.paint.envMapIntensity = 0.8;
   cars.glassMat.envMapIntensity = 1.0;
   env.reflective.add(cars.paint);
@@ -148,6 +151,9 @@ async function boot() {
   }
   player.y = groundHeight(player.x, player.z);
   player.sync();
+  interiors = new Interiors(scene, city, q);
+  interiors.people = people;
+  interiors.init();
   rig = new CameraRig(camera, city);
   rig.yaw = params.get('yaw') ? parseFloat(params.get('yaw')) : player.dir;
   rig.pivotJump = true;
@@ -162,6 +168,7 @@ async function boot() {
   frustum.setFromProjectionMatrix(projM);
   people.update(0.016, peopleCtx(true));
   for (let i = 0; i < 20; i++) people.update(0.05, peopleCtx(false));
+  interiors.warm(player);
   // compile the shaders before the curtain goes up
   try {
     renderer.compile(scene, camera);
@@ -396,16 +403,21 @@ function frame(now) {
   if (!car) {
     if (playing) {
       // talk, sit, drive
-      const talkTo = nearest(people.active, player.x, player.z, TALK_R, (n) => n.state !== 'off');
+      const here = player.unit || null;
+      const talkTo = nearest(people.active, player.x, player.z, TALK_R, (n) => n.state !== 'off' && (n.unit || null) === here);
+      const door = player.seat ? null : interiors.doorNear(player);
+      const doorFirst = door && (!talkTo || Math.hypot(door.x - player.x, door.z - player.z) < Math.hypot(talkTo.x - player.x, talkTo.z - player.z) - 0.3);
       const parked = cars.nearestCar(player.x, player.z, 2.4);
       const k = touch ? '' : '<b>E</b> ';
       const f = touch ? '' : '<b>F</b> ';
       if (player.seat) prompt = k + 'Stand up';
+      else if (doorFirst) prompt = k + (door.target > 0.5 ? 'Close the door' : 'Open the door');
       else if (talkTo) prompt = k + 'Talk';
       else if (city.benches.some((s) => Math.abs(s.x - player.x) + Math.abs(s.z - player.z) < 1.8 && !people.taken.has(s))) prompt = k + 'Sit down';
       if (parked && parked.state === 'parked' && !player.seat) prompt = (prompt ? prompt + '&nbsp;&nbsp; ' : '') + f + 'Drive';
       if (input.hit('KeyE', 'btn:act')) {
         if (player.seat) player.standUp({ people });
+        else if (doorFirst) interiors.toggle(door);
         else if (!people.talk(player.x, player.z, player.dir, { hour: env.hour, player })) player.trySit(people);
       }
       if (input.hit('KeyF', 'btn:car') && !player.seat) {
@@ -447,6 +459,7 @@ function frame(now) {
     onHonk: (c) => sound.honk(Math.hypot(c.x - player.x, c.z - player.z)),
   });
   people.update(wdt, peopleCtx(false));
+  interiors.update(wdt, player, !!car);
   if (car) {
     player.x = car.x;
     player.z = car.z;
@@ -461,7 +474,7 @@ function frame(now) {
   if (state !== 'loading') {
     ui.clock(env.hour);
     const f = focusVec();
-    ui.setPlace(placeName(f.x, f.z));
+    ui.setPlace(!car && interiors.inside ? interiors.inside.name : placeName(f.x, f.z));
     ui.radar(city, f.x, f.z, car ? car.h : player.dir, rig.yaw, MARKS);
     ui.speed(car ? car.v : null);
     ui.prompt(playing ? prompt : null);
@@ -546,6 +559,7 @@ function sim(n, dt = 0.05) {
     city.update(dt, env.night, time);
     cars.update(dt, { focus: focusVec(), player: car ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night: env.night });
     people.update(dt, peopleCtx(false));
+    interiors.update(dt, player, !!car);
   }
 }
-window.palmera = { sim, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, env, city, people, get cars() { return cars; }, settings, play, enterCar, exitCar };
+window.palmera = { sim, renderer, scene, camera, get interiors() { return interiors; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, env, city, people, get cars() { return cars; }, settings, play, enterCar, exitCar };

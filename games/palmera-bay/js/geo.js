@@ -3,6 +3,9 @@
 import * as THREE from '../lib/three.min.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const SPH = {};
+const CYL = {};
+const SPHERE = (seg) => SPH[seg] || (SPH[seg] = new THREE.SphereGeometry(1, seg, Math.max(3, seg - 2)).toNonIndexed());
 const tmpC = new THREE.Color();
 
 export class GB {
@@ -77,13 +80,86 @@ export class GB {
     const pos = g.attributes.position, nrm = g.attributes.normal, uv = g.attributes.uv;
     const v = new THREE.Vector3(), nn = new THREE.Vector3();
     const nm = new THREE.Matrix3().getNormalMatrix(matrix);
+    const flip = matrix.determinant() < 0; // a mirroring matrix turns the triangles inside out
     const o = this.count;
     for (let k = 0; k < pos.count; k++) {
       v.fromBufferAttribute(pos, k).applyMatrix4(matrix);
       nn.fromBufferAttribute(nrm, k).applyMatrix3(nm).normalize();
       this.vert(v.x, v.y, v.z, nn.x, nn.y, nn.z, uv ? uv.getX(k) : 0, uv ? uv.getY(k) : 0, col);
-      this.i.push(o + k);
     }
+    for (let k = 0; k + 2 < pos.count; k += 3) {
+      if (flip) this.i.push(o + k, o + k + 2, o + k + 1);
+      else this.i.push(o + k, o + k + 1, o + k + 2);
+    }
+  }
+  // a wall from P to Q (like wall()) with rectangular openings: holes are [a0, a1, y0, y1],
+  // a measured along the wall from P
+  wallHoles(px, pz, qx, qz, y0, y1, holes, u0 = 0, us = 1, vs = 1, v0 = 0, col) {
+    if (!holes || !holes.length) return this.wall(px, pz, qx, qz, y0, y1, u0, us, vs, v0, col);
+    const dx = qx - px, dz = qz - pz;
+    const len = Math.hypot(dx, dz) || 1;
+    const ex = dx / len, ez = dz / len;
+    const n = [-ez, 0, ex];
+    const xs = [0, len];
+    for (const h of holes) xs.push(Math.min(len, Math.max(0, h[0])), Math.min(len, Math.max(0, h[1])));
+    xs.sort((a, b) => a - b);
+    const emit = (xa, xb, ya, yb) => {
+      if (yb - ya < 1e-4) return;
+      const ua = u0 + xa * us, ub = u0 + xb * us, va = v0 + (ya - y0) * vs, vb = v0 + (yb - y0) * vs;
+      this.quad([px + ex * xa, ya, pz + ez * xa], [px + ex * xb, ya, pz + ez * xb], [px + ex * xb, yb, pz + ez * xb], [px + ex * xa, yb, pz + ez * xa], n,
+        [ua, va], [ub, va], [ub, vb], [ua, vb], col);
+    };
+    for (let i = 0; i < xs.length - 1; i++) {
+      const xa = xs[i], xb = xs[i + 1];
+      if (xb - xa < 1e-4) continue;
+      const cover = [];
+      for (const h of holes) if (h[0] <= xa + 1e-5 && h[1] >= xb - 1e-5) cover.push([Math.max(h[2], y0), Math.min(h[3], y1)]);
+      cover.sort((a, b) => a[0] - b[0]);
+      let y = y0;
+      for (const [h0, h1] of cover) {
+        if (h0 > y) emit(xa, xb, y, h0);
+        y = Math.max(y, h1);
+      }
+      if (y < y1) emit(xa, xb, y, y1);
+    }
+  }
+  // the inner faces of an opening (sides, top and optionally the sill) through a wall of the
+  // given depth; the wall runs from P to Q and its outside faces the normal of wall()
+  reveal(px, pz, qx, qz, h, depth, col, sill = true) {
+    const dx = qx - px, dz = qz - pz;
+    const len = Math.hypot(dx, dz) || 1;
+    const ex = dx / len, ez = dz / len;
+    const ix = ez * depth, iz = -ex * depth; // inwards
+    const [a0, a1, y0, y1] = h;
+    const A = [px + ex * a0, pz + ez * a0], B = [px + ex * a1, pz + ez * a1];
+    // side at a0 faces +e, side at a1 faces -e, head faces down, sill faces up
+    this.face([A[0] + ix, y0, A[1] + iz], [A[0], y0, A[1]], [A[0], y1, A[1]], [A[0] + ix, y1, A[1] + iz], [ex, 0, ez], col);
+    this.face([B[0], y0, B[1]], [B[0] + ix, y0, B[1] + iz], [B[0] + ix, y1, B[1] + iz], [B[0], y1, B[1]], [-ex, 0, -ez], col);
+    this.face([A[0], y1, A[1]], [B[0], y1, B[1]], [B[0] + ix, y1, B[1] + iz], [A[0] + ix, y1, A[1] + iz], [0, -1, 0], col);
+    if (sill) this.face([A[0] + ix, y0, A[1] + iz], [B[0] + ix, y0, B[1] + iz], [B[0], y0, B[1]], [A[0], y0, A[1]], [0, 1, 0], col);
+  }
+  // any flat quad: points in order around it, n = the side it should face (winding is fixed up)
+  face(a, b, c, d, n, col, us = 0) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+    if (cx * n[0] + cy * n[1] + cz * n[2] < 0) [b, d] = [d, b];
+    // planar uvs along the face's main axes
+    const ax = Math.abs(n[0]), ay = Math.abs(n[1]);
+    const UV = (p) => (ay > 0.7 ? [p[0] * us, -p[2] * us] : ax > 0.7 ? [p[2] * us, p[1] * us] : [p[0] * us, p[1] * us]);
+    this.quad(a, b, c, d, n, UV(a), UV(b), UV(c), UV(d), col);
+  }
+  // a cylinder standing on y0 (or any THREE geometry centred at x,y,z)
+  cyl(x, y0, z, r0, r1, h, col, seg = 8, open = false) {
+    // one shared unit cylinder per shape, scaled into place
+    const s = Math.max(r0, r1) || 1e-3;
+    const a = r0 / s, b = r1 / s;
+    const key = seg + (open ? 'o' : 'c') + a.toFixed(2) + '|' + b.toFixed(2);
+    const g = CYL[key] || (CYL[key] = new THREE.CylinderGeometry(b, a, 1, seg, 1, open).toNonIndexed());
+    this.addGeometry(g, new THREE.Matrix4().makeScale(s, h, s).setPosition(x, y0 + h / 2, z), col);
+  }
+  ball(x, y, z, sx, sy, sz, col, seg = 6) {
+    this.addGeometry(SPHERE(seg), new THREE.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z), col);
   }
   geometry() {
     const g = new THREE.BufferGeometry();
