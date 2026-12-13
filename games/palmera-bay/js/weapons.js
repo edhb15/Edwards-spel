@@ -1,6 +1,6 @@
 // Weapons: a pistol, a compact SMG, a pump shotgun and a rifle (all built from boxes and tubes here),
 // found around town floating over glowing rings – with health hearts and body armor. Aim over the
-// shoulder, shoot, reload. The arms hold the gun with a little two-bone IK. Bullets are instant
+// shoulder and shoot – the shots never run out. The arms hold the gun with a little two-bone IK. Bullets are instant
 // rays with a tracer; people who get hit fall over (no blood – it's a cartoon city), cars smoke,
 // burn and blow up. Officers use the same pistols when the police stop being polite.
 import * as THREE from '../lib/three.min.js';
@@ -14,10 +14,10 @@ const BLADE = 0.6; // with a long gun you stand turned this much to the right of
 export const ORDER = ['fists', 'pistol', 'smg', 'shotgun', 'rifle'];
 export const GUNS = {
   fists: { name: 'Fists', melee: true, rate: 0.42, dmg: 26 },
-  pistol: { name: 'Pistol', mag: 12, rate: 0.17, dmg: 34, spread: 0.008, hip: 0.03, range: 100, reload: 1.1, pick: 24, kick: 0.03, muzzle: [0, 0.04, 0.16], two: false },
-  smg: { name: 'SMG', mag: 30, rate: 0.075, auto: true, dmg: 16, spread: 0.028, hip: 0.05, range: 75, reload: 1.5, pick: 60, kick: 0.014, muzzle: [0, 0.035, 0.3], fore: [0, -0.03, 0.15], stock: 0.245, two: true },
-  shotgun: { name: 'Shotgun', mag: 6, rate: 0.8, dmg: 14, pellets: 8, spread: 0.06, hip: 0.08, range: 40, reload: 2.1, pick: 12, kick: 0.09, muzzle: [0, 0.045, 0.63], fore: [0, 0.0, 0.23], stock: 0.42, two: true },
-  rifle: { name: 'Rifle', mag: 30, rate: 0.1, auto: true, dmg: 28, spread: 0.01, hip: 0.045, range: 160, reload: 1.8, pick: 60, kick: 0.022, muzzle: [0, 0.04, 0.58], fore: [0, 0.0, 0.23], stock: 0.36, two: true },
+  pistol: { name: 'Pistol', rate: 0.17, dmg: 34, spread: 0.008, hip: 0.03, range: 100, kick: 0.03, muzzle: [0, 0.04, 0.16], two: false },
+  smg: { name: 'SMG', rate: 0.075, auto: true, dmg: 16, spread: 0.028, hip: 0.05, range: 75, kick: 0.014, muzzle: [0, 0.035, 0.3], fore: [0, -0.03, 0.15], stock: 0.245, two: true },
+  shotgun: { name: 'Shotgun', rate: 0.8, dmg: 14, pellets: 8, spread: 0.06, hip: 0.08, range: 40, kick: 0.09, muzzle: [0, 0.045, 0.63], fore: [0, 0.0, 0.23], stock: 0.42, two: true },
+  rifle: { name: 'Rifle', rate: 0.1, auto: true, dmg: 28, spread: 0.01, hip: 0.045, range: 160, kick: 0.022, muzzle: [0, 0.04, 0.58], fore: [0, 0.0, 0.23], stock: 0.36, two: true },
 };
 // the parts of each gun: boxes [cx, cy, cz, sx, sy, sz, tilt, colour] and tubes along the barrel
 // (+z is forward, +y is up, the origin is where the hand grips)
@@ -215,14 +215,12 @@ export class Arsenal {
     if (saved && saved.guns && typeof saved.guns === 'object') {
       for (const k of ORDER) {
         const g = saved.guns[k];
-        if (k !== 'fists' && g && Number.isFinite(g.mag) && Number.isFinite(g.ammo))
-          guns[k] = { mag: clamp(Math.floor(g.mag), 0, GUNS[k].mag), ammo: clamp(Math.floor(g.ammo), 0, 999) };
+        if (k !== 'fists' && g) guns[k] = {};
       }
-    } else guns.pistol = { mag: 12, ammo: 24 };
+    } else guns.pistol = {};
     const best = ORDER.slice(1).find((k) => guns[k]) || 'fists';
     this.inv = { cur: saved && guns[saved.cur] ? saved.cur : best, guns };
     this.cool = 0;
-    this.reloadT = 0;
     this.aimW = 0;
     this.aimT = 0;
     this.queue = 0;
@@ -249,16 +247,12 @@ export class Arsenal {
   get gun() {
     return GUNS[this.inv.cur];
   }
-  get state() {
-    return this.inv.guns[this.inv.cur];
-  }
   has(k) {
     return !!this.inv.guns[k];
   }
   select(k) {
     if (!this.has(k) || k === this.inv.cur) return false;
     this.inv.cur = k;
-    this.reloadT = 0;
     this.cool = Math.max(this.cool, 0.25);
     this.dirty = true;
     if (this.sound) this.sound.click(0.6);
@@ -271,13 +265,6 @@ export class Arsenal {
       if (this.has(n)) return this.select(n);
     }
     return false;
-  }
-  reload() {
-    const G = this.gun, s = this.state;
-    if (G.melee || this.reloadT > 0 || s.mag >= G.mag || s.ammo <= 0) return false;
-    this.reloadT = G.reload;
-    if (this.sound) this.sound.reload();
-    return true;
   }
   save() {
     store('palmera:inv', this.inv);
@@ -346,15 +333,10 @@ export class Arsenal {
       P.armor = 100;
       msg = 'Body armor 🛡️';
     } else {
-      const G = GUNS[k], had = this.inv.guns[k];
-      if (had) {
-        had.ammo = Math.min(999, had.ammo + G.pick);
-        msg = `${G.name} ammo +${G.pick}`;
-      } else {
-        this.inv.guns[k] = { mag: G.mag, ammo: G.pick };
-        msg = `You found a ${G.name}! (${ORDER.indexOf(k) + 1})`;
-        this.select(k);
-      }
+      if (this.inv.guns[k]) return; // the shots never run out, so a second one is no use
+      this.inv.guns[k] = {};
+      msg = `You found a ${GUNS[k].name}! (${ORDER.indexOf(k) + 1})`;
+      this.select(k);
       this.dirty = true;
     }
     p.on = false;
@@ -365,7 +347,7 @@ export class Arsenal {
   radarDots(x, z) {
     const out = [];
     for (const p of this.pickups) {
-      if (!p.on || Math.abs(p.x - x) > 120 || Math.abs(p.z - z) > 120) continue;
+      if (!p.on || this.inv.guns[p.kind] || Math.abs(p.x - x) > 120 || Math.abs(p.z - z) > 120) continue;
       out.push({ x: p.x, z: p.z, dot: p.kind === 'health' ? '#ff4f7a' : p.kind === 'armor' ? '#3d8bff' : '#ffc93d', small: true });
     }
     return out;
@@ -566,17 +548,7 @@ export class Arsenal {
   // ------------------------------------------------------------------ after the player moved: hands, gun, shots
   update(dt, ctx) {
     const { player, fireHeld, car } = ctx;
-    const G = this.gun, st = this.state;
-    // reloading
-    if (this.reloadT > 0) {
-      this.reloadT -= dt;
-      if (this.reloadT <= 0) {
-        const n = Math.min(G.mag - st.mag, st.ammo);
-        st.mag += n;
-        st.ammo -= n;
-        this.dirty = true;
-      }
-    }
+    const G = this.gun;
     // the gun in your hand
     for (const k in this.held) this.held[k].visible = false;
     const busy = car || player.seat || player.swimming || player.dead || !player.h.root.visible;
@@ -591,15 +563,11 @@ export class Arsenal {
           this.queue = 0;
           this.punch(ctx);
         }
-      } else if ((this.queue > 0 || (G.auto && fireHeld)) && this.cool <= 0 && this.reloadT <= 0 && this.aimW > 0.6) {
+      } else if ((this.queue > 0 || (G.auto && fireHeld)) && this.cool <= 0 && this.aimW > 0.6) {
+        // unlimited shots: no magazine to run dry, no reloading
         this.queue = 0;
-        if (st.mag > 0) this.shoot(ctx);
-        else if (!this.reload()) {
-          this.cool = 0.3;
-          if (this.sound) this.sound.click(1);
-        }
+        this.shoot(ctx);
       }
-      if (st.mag === 0 && st.ammo > 0 && this.reloadT <= 0 && this.cool <= 0) this.reload();
     }
     this.spreadNow = damp(this.spreadNow, 0, 6, dt);
     this.updateCopGuns(dt, ctx);
@@ -726,10 +694,8 @@ export class Arsenal {
 
   // one pull of the trigger
   shoot(ctx) {
-    const G = this.gun, st = this.state, P = ctx.player;
+    const G = this.gun, P = ctx.player;
     this.cool = G.rate;
-    st.mag--;
-    this.dirty = true;
     const mesh = this.held[this.cur];
     mesh.updateMatrixWorld();
     const mz = local(_a, mesh.position, mesh.quaternion, G.muzzle).clone();

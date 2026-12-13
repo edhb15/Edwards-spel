@@ -1,6 +1,6 @@
 // All sound is made on the fly with Web Audio: city hum, traffic, waves, gulls and birds by day,
 // crickets at night, footsteps on stone, sand and wood, the car engine and horn, little voice
-// murmurs when people talk, police sirens, the helicopter and car alarms, gunshots, reloads,
+// murmurs when people talk, police sirens, the helicopter and car alarms, gunshots,
 // punches and explosions – and a synthwave radio station (also playing at the beach bar at night).
 import { clamp, lerp } from './util.js';
 
@@ -345,14 +345,6 @@ export class Sound {
   click(v = 1) {
     if (!this.ctx) return;
     this.noiseHit(this.ctx.currentTime, 'highpass', 3500, 1, 0.12 * v, 0.03);
-  }
-  reload() {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.noiseHit(t + 0.05, 'bandpass', 2600, 2, 0.16, 0.04);
-    this.tone(t + 0.05, 'square', 900, 700, 0.03, 0.03);
-    this.noiseHit(t + 0.55, 'bandpass', 2000, 2, 0.2, 0.05);
-    this.tone(t + 0.56, 'square', 700, 1100, 0.035, 0.04);
   }
   ricochet(dist) {
     if (!this.ctx) return;

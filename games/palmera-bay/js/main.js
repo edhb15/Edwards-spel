@@ -242,7 +242,7 @@ function play() {
     store('palmera:seenHelp', 1);
   }
   if (!store('palmera:seenGunHelp')) {
-    setTimeout(() => ui.toast(touch ? '💥 shoot · tap your weapon to switch' : 'Right mouse: aim · Left mouse: shoot · 1–5 or Q: weapons · R: reload', 5), store('palmera:seenHelp') ? 5600 : 300);
+    setTimeout(() => ui.toast(touch ? '💥 shoot · tap your weapon to switch' : 'Right mouse: aim · Left mouse: shoot · 1–5 or Q: weapons', 5), store('palmera:seenHelp') ? 5600 : 300);
     store('palmera:seenGunHelp', 1);
   }
 }
@@ -672,10 +672,9 @@ function frame(now) {
         else ui.toast('Too fast! Wait until it slows down.', 1.6);
       }
       trespass(wdt);
-      // weapons: switch, reload
+      // weapons: switch
       if (input.hit('KeyQ', 'btn:weap')) arsenal.next(1);
       for (let i = 0; i < ORDER.length; i++) if (input.hit('Digit' + (i + 1), 'Numpad' + (i + 1))) arsenal.select(ORDER[i]);
-      if (input.hit('KeyR')) arsenal.reload();
     }
     const aim = arsenal.aim(wdt, {
       camera, player, touch, car, wantAim: live && input.down('Mouse2'), fireHit: live && input.hit('Mouse0', 'btn:fire'), fireHeld: live && input.down('Mouse0', 'btn:fire'),
@@ -763,8 +762,8 @@ function frame(now) {
     ui.speed(car ? car.v : null);
     ui.prompt(live ? prompt : null);
     ui.health(player.hp, player.armor);
-    const G = arsenal.gun, gs = arsenal.state;
-    ui.weapon(arsenal.cur, arsenal.icons[arsenal.cur], gs.mag ?? 0, gs.ammo ?? 0, arsenal.reloadT > 0);
+    const G = arsenal.gun;
+    ui.weapon(arsenal.cur, arsenal.icons[arsenal.cur]);
     const focal = innerHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
     const spread = (input.down('Mouse2') || touch ? G.spread : G.hip) || 0;
     ui.crosshair(live && !car && !G.melee && !player.swimming && !player.seat, (spread + arsenal.spreadNow) * focal * (1 + Math.hypot(player.vx, player.vz) * 0.12), arsenal.hitT > 0, arsenal.aimW > 0.5);

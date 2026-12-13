@@ -1,6 +1,6 @@
 // Screens and the heads-up display: loading, title, clock and place name, the round radar,
 // button prompts, speech bubbles over people's heads, toasts, wanted stars, BUSTED!, health and
-// armor, the weapon and its ammo, the crosshair, WIPED OUT! and the pause menu.
+// armor, the weapon in your hand, the crosshair, WIPED OUT! and the pause menu.
 import * as THREE from '../lib/three.min.js';
 import { clamp } from './util.js';
 
@@ -158,18 +158,16 @@ export class UI {
       this.arWrap.hidden = ai <= 0;
     }
   }
-  // the weapon in your hand and its ammo
-  weapon(kind, icon, mag, ammo, reloading) {
-    const key = kind + '|' + mag + '|' + ammo + '|' + reloading;
-    if (this._hud.w === key) return;
-    this._hud.w = key;
+  // the weapon in your hand (the shots never run out: ∞)
+  weapon(kind, icon) {
+    if (this._hud.w === kind) return;
+    this._hud.w = kind;
     if (this.wImg._src !== icon) {
       this.wImg._src = icon;
       this.wImg.src = icon;
       if (this.el.weapBtn) this.el.weapBtn.querySelector('img').src = icon;
     }
-    this.wAmmo.textContent = kind === 'fists' ? '' : reloading ? 'Reloading…' : `${mag} / ${ammo}`;
-    this.el.weapon.classList.toggle('empty', kind !== 'fists' && mag === 0 && ammo === 0);
+    this.wAmmo.textContent = kind === 'fists' ? '' : '∞';
     if (this.el.fireBtn) this.el.fireBtn.textContent = kind === 'fists' ? '👊' : '💥';
   }
   // crosshair: opens up with spread, flashes when you hit something; only a dot while the gun is down
