@@ -2,15 +2,21 @@
 // in a shop or start shooting and the stars go up: police cruisers with flashing lights and sirens
 // come after you, officers jump out and run after you, and from four stars a helicopter joins in.
 // From three stars (or as soon as you attack them) officers draw their pistols and shoot back.
-// Stay out of sight long enough (hiding inside a building works well) and they give up. If they
-// catch you: BUSTED – and you walk out of the police station with no stars.
+// It does not stop at five: up to ten stars, with more cruisers, officers who shoot faster and
+// better, and from seven stars a sharpshooter in the helicopter.
+// Stay out of sight long enough (hiding inside a building works well) and they give up. But they do
+// come in after you: officers open doors, run through the rooms and take the lift or the stairs up
+// to the floor you are on. If they catch you: BUSTED – and you walk out of the police station with
+// no stars.
 import * as THREE from '../lib/three.min.js';
 import { GB, col } from './geo.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle } from './util.js';
 import { roadPos, NB, PITCH, EDGE, groundHeight } from './city.js';
 import * as T from './textures.js';
 
-const STAR_AT = [1, 3, 6, 10, 15]; // heat needed for each star
+const STAR_AT = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55]; // heat needed for each star
+export const MAX_STARS = STAR_AT.length;
+const HEAT_MAX = 66;
 export const CRIMES = {
   carjack: { heat: 1, cool: 1, text: 'Car theft!' },
   alarm: { heat: 1, cool: 1, text: 'Car alarm!' },
@@ -31,10 +37,12 @@ export const CRIMES = {
   explosion: { heat: 2.5, cool: 2, text: 'Explosion!' },
 };
 const ANGRY = new Set(['shootcop', 'copko', 'hitcop']), ARMED = new Set(['gunfire', 'shoot', 'ko', 'explosion']);
-const FLEET = 6, PATROLS = 2;
+const PATROLS = 2;
 const gi = (v) => (v + EDGE) / PITCH;
 const ci = (i) => clamp(i, 0, NB);
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
+// on the same floor (null: down in the street)
+const sameLevel = (a, b) => (a == null ? b == null : b != null && Math.abs(a - b) < 0.5);
 
 export class Police {
   constructor(scene, city, cars, people, q) {
@@ -44,7 +52,11 @@ export class Police {
     this.seen = false;
     this.unseenT = 0;
     this.seeT = 0;
-    this.lastSeen = { x: 0, z: 0 };
+    this.lastSeen = { x: 0, z: 0, level: null, bld: null, inside: false };
+    this.pending = []; // officers on their way up or down after you (in the lift or on the stairs)
+    this.checked = new Set(); // flats and houses they have looked in since they lost you
+    this.arrival = null; // where you came out the last time you went to another floor
+    this.interiors = this.floors = null;
     this.bustT = 0;
     this.busting = 0;
     this.trackT = 0; // after a crime the radio tells every police car where you are, for a little while
@@ -58,11 +70,12 @@ export class Police {
     this.armedT = 0; // you have been shooting
     this.heliT = 0;
     this.arsenal = null;
-    this.onCrime = this.onBusted = this.onLost = null;
+    this.onCrime = this.onBusted = this.onLost = this.onLevel = null;
   }
 
   init(player) {
-    for (let i = 0; i < FLEET; i++) {
+    const fleet = this.q && this.q.low ? 7 : 9;
+    for (let i = 0; i < fleet; i++) {
       const c = this.cars.makePolice();
       if (!c) break;
       c.cop = { mode: 'off', crew: [] };
@@ -197,8 +210,7 @@ export class Police {
     this.addHeat(c.heat);
     if (x !== undefined) {
       // somebody saw it and called the police
-      this.lastSeen.x = x;
-      this.lastSeen.z = z;
+      this.mark(x, z);
       this.unseenT = 0;
       this.trackT = 4 + this.stars * 2;
     }
@@ -206,13 +218,18 @@ export class Police {
     return true;
   }
   addHeat(h) {
-    this.heat = Math.min(this.heat + h, 20);
+    this.heat = Math.min(this.heat + h, HEAT_MAX);
     let s = 0;
-    while (s < 5 && this.heat >= STAR_AT[s] - 1e-6) s++;
-    if (s > this.stars) this.stars = s;
+    while (s < MAX_STARS && this.heat >= STAR_AT[s] - 1e-6) s++;
+    if (s > this.stars) {
+      const was = this.stars;
+      this.stars = s;
+      if (this.onLevel) for (let k = was + 1; k <= s; k++) if (k > 5) this.onLevel(k);
+    }
   }
   loseTime() {
-    return 8 + this.stars * 4;
+    // (they take longer to give up when they are searching a building for you)
+    return (8 + this.stars * 4) * (this.lastSeen.inside || this.lastSeen.level != null ? 1.5 : 1);
   }
   // officers stop being polite: they draw their pistols
   lethal() {
@@ -289,19 +306,20 @@ export class Police {
     const dist = (c) => Math.hypot(c.x - P.x, c.z - P.z);
     if (this.stars > 0) {
       let chasing = fleet.filter((c) => c.cop.mode === 'chase' || c.cop.mode === 'wait').length;
+      const want = Math.min(this.stars, fleet.length);
       // patrol cars close by join in first
       for (const c of fleet)
-        if (c.cop.mode === 'patrol' && chasing < this.stars && dist(c) < 170) {
+        if (c.cop.mode === 'patrol' && chasing < want && dist(c) < 170) {
           this.startChase(c);
           chasing++;
         }
       // cars that left but are still around turn back
       for (const c of fleet)
-        if (c.cop.mode === 'leave' && chasing < this.stars && c.cop.crew.length === 0) {
+        if (c.cop.mode === 'leave' && chasing < want && c.cop.crew.length === 0) {
           this.startChase(c);
           chasing++;
         }
-      if (chasing < this.stars) {
+      if (chasing < want) {
         const c = fleet.find((k) => k.cop.mode === 'off');
         if (c) this.spawnChaser(c, P, ctx.inView);
       }
@@ -406,6 +424,7 @@ export class Police {
       this.updateHeli(dt, ctx, P);
       return;
     }
+    this.comeAlong(dt);
     // who can see you?
     if (this.stars > 0) {
       this.seeT -= dt;
@@ -416,8 +435,7 @@ export class Police {
       }
       if (this.seen) {
         this.unseenT = 0;
-        this.lastSeen.x = P.x;
-        this.lastSeen.z = P.z;
+        this.mark(P.x, P.z);
         this.addHeat(dt * 0.03); // a long chase makes it worse
       } else {
         this.unseenT += dt;
@@ -575,7 +593,7 @@ export class Police {
           final = true;
         }
       }
-      vt = cop.mode === 'leave' ? 13 : 19 + this.stars * 2.4;
+      vt = cop.mode === 'leave' ? 13 : 19 + Math.min(this.stars, 7) * 2.4;
       const toPlayer = cop.mode === 'chase' && cop.direct && aim === goal && this.seen;
       if (toPlayer && !ctx.car) {
         // on foot: pull up next to you and let the officers out
@@ -654,7 +672,7 @@ export class Police {
         continue;
       }
       const lethal = this.lethal();
-      const recall = this.stars === 0 || cop.mode === 'leave' || c.state !== 'police' || (ctx.car && Math.hypot(ctx.car.x - c.x, ctx.car.z - c.z) > (lethal ? 35 : 7)) || this.unseenT > 7;
+      const recall = this.stars === 0 || cop.mode === 'leave' || c.state !== 'police' || (ctx.car && Math.hypot(ctx.car.x - c.x, ctx.car.z - c.z) > (lethal ? 35 : 7)) || this.unseenT > (this.lastSeen.inside ? 18 : 7);
       cop.crew = cop.crew.filter((o) => {
         if (!o.active || o.copCar !== c) return false;
         if (o.state === 'ko') {
@@ -706,12 +724,12 @@ export class Police {
       }
       if (o.los && this.seen) {
         o.aimAt = { x: P.x, y: (P.y || 0) + (ctx.car ? 0.9 : 1.2), z: P.z };
-        if (d > 16) o.goal = { x: P.x, z: P.z, speed: 4.4 };
+        if (d > 16) o.goal = this.path(o, this.target(P, ctx), 4.4);
         else if (d < 5) o.goal = { x: o.x + ((o.x - P.x) / (d || 1)) * 3, z: o.z + ((o.z - P.z) / (d || 1)) * 3, speed: 3 };
         else o.goal = null;
         o.fireT = (o.fireT ?? 0.5 + Math.random()) - dt;
         if (o.fireT <= 0 && o.state === 'chase') {
-          o.fireT = 0.8 + Math.random() * 1.1;
+          o.fireT = this.stars >= 6 ? 0.45 + Math.random() * 0.7 : 0.8 + Math.random() * 1.1;
           this.arsenal.copShoot(o, ctx);
         }
         o.shoutT = (o.shoutT || 0) - dt;
@@ -726,12 +744,228 @@ export class Police {
       o.gunOut = false;
       o.aimAt = null;
     }
-    o.goal = { x: t.x, z: t.z, speed: 4.9 };
+    let to = this.seen ? this.target(P, ctx) : t;
+    if (this.seen) o.searchU = null;
+    else if (o.searchU || (Math.hypot(o.x - t.x, o.z - t.z) < 2.5 && sameLevel(o.level, t.level))) {
+      // where they lost you: they split up and look in the flats (or houses and shops) around
+      const g = this.search(o, t, dt);
+      if (g) to = g;
+    }
+    o.goal = this.path(o, to, this.seen ? 4.9 : 3.6);
     o.shoutT = (o.shoutT || 0) - dt;
     if (o.shoutT <= 0 && this.seen && Math.hypot(o.x - P.x, o.z - P.z) < 20) {
       o.shoutT = 4 + Math.random() * 4;
       this.people.shout(o, 'cop', 2.2);
     }
+  }
+
+  // ------------------------------------------------------------------ into buildings, up and down
+  // where they last knew you were: also on which floor of which building, and whether you were inside
+  mark(x, z) {
+    const L = this.lastSeen, ctx = this.ctx, p = ctx && ctx.player;
+    this.checked.clear();
+    L.x = x;
+    L.z = z;
+    const up = !!(p && !ctx.car && p.level != null && this.floors && this.floors.cur);
+    L.level = up ? p.level : null;
+    L.bld = up ? this.floors.cur.bld : null;
+    L.inside = !!(p && !ctx.car && p.unit);
+  }
+  target(P, ctx) {
+    const t = this._t || (this._t = {});
+    const up = !ctx.car && P.level != null && this.floors && this.floors.cur;
+    t.x = P.x;
+    t.z = P.z;
+    t.level = up ? P.level : null;
+    t.bld = up ? this.floors.cur.bld : null;
+    return t;
+  }
+  // you went to another floor: the officers right behind you follow a little later
+  follow(player, via) {
+    if (this.stars === 0) return;
+    const lv = player.level != null ? player.level : null;
+    const max = this.stars >= 6 ? 5 : this.stars >= 3 ? 3 : 2;
+    let k = 0;
+    for (const o of this.officers()) {
+      if (k >= max || !sameLevel(o.level, lv) || o.state !== 'chase') continue;
+      const d = Math.hypot(o.x - player.x, o.z - player.z);
+      if (d > (lv == null ? 26 : 40)) continue;
+      this.pending.push({ t: (via === 'lift' ? 2.6 : 1.4) + d * 0.1 + k * 0.8 + Math.random() * 0.6 });
+      this.people.despawn(o);
+      k++;
+    }
+  }
+  arrived(spot, level, bld, li) {
+    this.arrival = { x: spot.x, z: spot.z, dir: spot.dir, level, bld, li };
+  }
+  // an officer gets in the lift (or onto the stairs) to the floor you are on, or back down
+  ride(o, bld) {
+    if (this.pending.length >= 6) return false;
+    this.pending.push({ t: 2.2 + Math.random() * 1.5, bld });
+    this.people.despawn(o);
+    return true;
+  }
+  comeAlong(dt) {
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      const f = this.pending[i];
+      f.t -= dt;
+      if (f.t > 0) continue;
+      this.pending.splice(i, 1);
+      if (this.stars === 0) continue;
+      let s = null, lv = null;
+      if (f.bld) {
+        // out of the lift on your floor (or down in the lobby, if you went back down)
+        const c = this.floors && this.floors.cur, p = this.ctx.player;
+        if (c && c.bld === f.bld && p.level != null) {
+          s = c.corridor.lift || c.corridor.down;
+          lv = c.y;
+        } else s = f.bld.lobby.lift || f.bld.lobby.up;
+      } else if (this.arrival) {
+        s = this.arrival;
+        lv = s.level;
+      }
+      if (!s) continue;
+      const o = this.people.officer(s.x + (Math.random() - 0.5) * 0.5, s.z + (Math.random() - 0.5) * 0.5, s.dir);
+      if (!o) continue;
+      o.level = lv;
+      if (lv != null) o.y = lv;
+      o.goal = null;
+      o.shoutT = 0.5 + Math.random();
+      this.loose.push(o);
+    }
+  }
+  // the next place to look for you
+  search(o, t, dt) {
+    let U = o.searchU;
+    if (U) {
+      if (this.unitAt(o.x, o.z, o.level) === U) o.searchT = Math.min(o.searchT, 1.5);
+      o.searchT -= dt;
+      if (o.searchT <= 0 || !U.built) {
+        this.checked.add(U);
+        U = o.searchU = null;
+      }
+    }
+    if (!U) {
+      const up = t.level != null && this.floors && this.floors.cur;
+      const list = up ? this.floors.cur.units : this.interiors ? this.interiors.built : [];
+      const taken = new Set(this.officers().map((x) => x.searchU));
+      let bd = 32;
+      for (const V of list) {
+        if (V.kind === 'corridor' || !V.doors || !V.doors.length || this.checked.has(V) || taken.has(V) || (!up && V.upper)) continue;
+        const d = Math.hypot(V.cx - o.x, V.cz - o.z) + Math.hypot(V.cx - t.x, V.cz - t.z) * 0.5;
+        if (d < bd) {
+          bd = d;
+          U = V;
+        }
+      }
+      if (!U) return null;
+      o.searchU = U;
+      o.searchT = 16;
+    }
+    const g = this._g || (this._g = {});
+    g.x = U.cx;
+    g.z = U.cz;
+    g.level = U.upper ? U.y : null;
+    g.bld = t.bld;
+    return g;
+  }
+  // the next place to run to on the way to t: through doors, from room to room, to the lift
+  path(o, t, speed) {
+    const ol = o.level != null ? o.level : null, tl = t.level != null ? t.level : null;
+    let gx = t.x, gz = t.z, gU;
+    if (!sameLevel(ol, tl)) {
+      // on another floor: to the lift (or the stairs) first
+      let U = null, spot = null, bld = null;
+      if (ol == null) {
+        bld = t.bld;
+        U = bld && bld.lobby;
+        spot = U && (U.lift || U.up);
+      } else if (this.floors && this.floors.cur) {
+        bld = this.floors.cur.bld;
+        U = this.floors.cur.corridor;
+        spot = U.lift || U.down;
+      }
+      if (!spot) return { x: t.x, z: t.z, speed };
+      if (Math.hypot(o.x - spot.x, o.z - spot.z) < 0.9) return this.ride(o, bld) ? null : { x: spot.x, z: spot.z, speed: 1 };
+      gx = spot.x;
+      gz = spot.z;
+      gU = U;
+    } else gU = this.unitAt(t.x, t.z, tl);
+    const oU = this.unitAt(o.x, o.z, ol);
+    const [x, z] = this.step(o, oU, gU, gx, gz);
+    return { x, z, speed };
+  }
+  unitAt(x, z, lv) {
+    const inR = (R) => x > R.x0 - 0.05 && x < R.x1 + 0.05 && z > R.z0 - 0.05 && z < R.z1 + 0.05;
+    if (lv != null) {
+      const c = this.floors && this.floors.cur;
+      if (c) for (const U of c.units) if (inR(U.rect)) return U;
+      return null;
+    }
+    if (this.interiors) for (const U of this.interiors.built) if (!U.upper && inR(U.rect)) return U;
+    return null;
+  }
+  // from unit A to unit B on the same floor (null: out in the street)
+  step(o, A, B, gx, gz) {
+    if (A === B) return A ? this.inRooms(A, o, gx, gz) : [gx, gz];
+    // out of the room we are in (the corridor upstairs leads everywhere)
+    if (A && A.kind !== 'corridor' && A.doors && A.doors[0]) {
+      const d = A.doors[0];
+      const w = this.door(o, d, false);
+      if (w) {
+        const ix = d.x + d.inDir[0] * 0.8, iz = d.z + d.inDir[1] * 0.8;
+        const pre = this.inRooms(A, o, ix, iz);
+        return pre[0] !== ix || pre[1] !== iz ? pre : w;
+      }
+    }
+    if (B && B.kind !== 'corridor' && B.doors && B.doors[0]) {
+      const w = this.door(o, B.doors[0], true);
+      if (w) return w;
+    }
+    return [gx, gz];
+  }
+  // through a door: line up in front of it, open it, go through (null once through)
+  door(o, d, goIn) {
+    const nx = d.inDir[0], nz = d.inDir[1], want = goIn ? 1 : -1;
+    const s = (o.x - d.x) * nx + (o.z - d.z) * nz; // > 0: inside
+    if (s * want > 0.5) {
+      if (o.thru === d) o.thru = null;
+      return null;
+    }
+    const ax = d.b[0] - d.a[0], az = d.b[1] - d.a[1], al = Math.hypot(ax, az) || 1;
+    const lat = ((o.x - d.x) * ax + (o.z - d.z) * az) / al;
+    if (Math.hypot(o.x - d.x, o.z - d.z) < 2.6) {
+      if (d.target < 1) d.target = 1;
+      d.holdT = 4;
+    }
+    const before = -s * want; // how far in front of it
+    // lined up and the door is open: through it (and keep going once started)
+    if (d.open > 0.55 && before < 1.4 && (o.thru === d || Math.abs(lat) < Math.max(0.15, d.w / 2 - 0.32))) {
+      o.thru = d;
+      // first to the middle of the doorway, then out the other side
+      if (before > 0.2 && Math.abs(lat) > 0.08) return [d.x + nx * want * 0.25, d.z + nz * want * 0.25];
+      return [d.x + nx * want * 1.1, d.z + nz * want * 1.1];
+    }
+    if (o.thru === d && before >= 1.4) o.thru = null;
+    return [d.x - nx * want * 0.9, d.z - nz * want * 0.9];
+  }
+  // from room to room inside a house or a flat (the rooms behind the living room each have a doorway to it)
+  inRooms(U, o, gx, gz) {
+    if (!U.ways || !U.ways.length || U.rooms.length < 2) return [gx, gz];
+    const F = U.F, O = F.p(0, 0), a = F.dir(1, 0), b = F.dir(0, 1);
+    const loc = (x, z) => [(x - O[0]) * a[0] + (z - O[1]) * a[1], (x - O[0]) * b[0] + (z - O[1]) * b[1]];
+    const roomOf = (u, v) => U.rooms.findIndex((R) => u > R.u0 - 0.1 && u < R.u1 + 0.1 && v > R.v0 - 0.1 && v < R.v1 + 0.1);
+    const [ou, ov] = loc(o.x, o.z), [tu, tv] = loc(gx, gz);
+    const ra = roomOf(ou, ov), rb = roomOf(tu, tv);
+    if (ra === rb || ra < 0 || rb < 0) return [gx, gz];
+    const back = ra !== 0 ? ra : rb;
+    const w = U.ways[back - 1];
+    if (!w || w.axis !== 'u') return [gx, gz];
+    const side = ra !== 0 ? -1 : 1; // -1: out of a back room into the living room
+    const mu = (w.c0 + w.c1) / 2;
+    const before = (w.c - ov) * side; // > 0: still on our side
+    if (Math.abs(ou - mu) < (w.c1 - w.c0) / 2 - 0.22 && before < 1.3) return F.p(mu, w.c + side * 0.9);
+    return F.p(mu, w.c - side * 0.75);
   }
 
   // ------------------------------------------------------------------ busted!
@@ -757,6 +991,8 @@ export class Police {
     for (const c of this.fleet) if (c.cop.mode !== 'patrol' && c.cop.mode !== 'stolen' && c.state !== 'player') this.hideCar(c);
     for (const o of this.loose) if (o.active && o.state !== 'ko') this.people.despawn(o);
     this.loose = [];
+    this.pending = [];
+    this.checked.clear();
     const H = this.heli;
     H.state = 'off';
     H.root.visible = H.beam.visible = H.pool.visible = false;
@@ -815,6 +1051,19 @@ export class Police {
     H.root.rotation.set(clamp(speed * 0.012, 0, 0.25), H.h, 0, 'YXZ');
     H.rotor.rotation.y += dt * 28;
     H.tail.rotation.x += dt * 40;
+    // seven stars and more: a sharpshooter leans out of the door and fires short bursts
+    if (H.state === 'in' && this.stars >= 7 && this.seen && this.arsenal && this.busting <= 0 && !ctx.player.dead && Math.hypot(H.x - P.x, H.z - P.z) < 70) {
+      H.fireT = (H.fireT ?? 2.5) - dt;
+      if (H.fireT <= 0) {
+        H.burst = (H.burst || 0) + 1;
+        if (H.burst < 3) H.fireT = 0.2;
+        else {
+          H.burst = 0;
+          H.fireT = (this.stars >= 9 ? 1.3 : 2) + Math.random() * 1.5;
+        }
+        this.arsenal.heliShoot(H, ctx);
+      }
+    } else H.fireT = Math.max(H.fireT ?? 2.5, 1.2);
     H.lamp.visible = this.time % 1.2 < 0.15;
     // the searchlight sweeps around where you are
     const wob = this.seen ? 1.5 : 9;

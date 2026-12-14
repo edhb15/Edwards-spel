@@ -5,6 +5,7 @@ import { City, groundHeight, onPier, placeName, BEACH_X, WATER_Y, WATERLINE } fr
 import { Env } from './env.js';
 import { People, TALK_R } from './npc.js';
 import { Interiors } from './interiors.js';
+import { Floors } from './floors.js';
 import { Cars } from './cars.js';
 import { Police } from './police.js';
 import { FX } from './fx.js';
@@ -16,7 +17,7 @@ import { Sound } from './audio.js';
 import * as Human from './human.js';
 import { loadBodyTemplate } from './body.js';
 import { setAniso } from './textures.js';
-import { clamp, lerp, store, nextFrame } from './util.js';
+import { clamp, lerp, smoothstep, store, nextFrame } from './util.js';
 import { tickPlayTime } from './playtime.js';
 
 const params = new URLSearchParams(location.search);
@@ -74,14 +75,69 @@ if (q.bloom) {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 }
+// the look when you go down: the colour drains away, everything turns red, black bars close in.
+// A pass of our own (the composer calls render() on anything that looks like a pass). It only
+// runs while you are down: on the high setting it joins the bloom chain, otherwise a small chain
+// of its own is made the first time it is needed.
+const grade = {
+  enabled: false, needsSwap: true, clear: false, renderToScreen: false,
+  u: { tDiffuse: { value: null }, uAmt: { value: 0 }, uFlash: { value: 0 }, uBar: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 } },
+  setSize(w, h) {
+    this.u.uAspect.value = w / Math.max(1, h);
+  },
+  render(r, write, read) {
+    if (!this.quad) {
+      this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+        uniforms: this.u, depthTest: false, depthWrite: false, toneMapped: false,
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: `uniform sampler2D tDiffuse; uniform float uAmt, uFlash, uBar, uTime, uAspect; varying vec2 vUv;
+          void main() {
+            vec3 c = texture2D(tDiffuse, vUv).rgb;
+            float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            vec3 g = mix(c, vec3(l), 0.88 * uAmt);
+            g *= mix(vec3(1.0), vec3(1.9, 0.5, 0.45), uAmt);
+            g += vec3(0.025, 0.0, 0.0) * uAmt;
+            vec2 d = vUv - 0.5; d.x *= uAspect;
+            g *= mix(1.0, smoothstep(1.1, 0.25, length(d)), 0.6 * uAmt);
+            g += uFlash * vec3(1.6, 0.18, 0.12);
+            float n = fract(sin(dot(floor(vUv * 900.0) + uTime * 61.0, vec2(12.9898, 78.233))) * 43758.5453);
+            g *= 1.0 + (n - 0.5) * 0.16 * uAmt;
+            if (vUv.y < uBar || vUv.y > 1.0 - uBar) g = vec3(0.0);
+            gl_FragColor = vec4(g, 1.0);
+          }`,
+      }));
+    }
+    this.u.tDiffuse.value = read.texture;
+    r.setRenderTarget(this.renderToScreen ? null : write);
+    r.render(this.quad, this.cam);
+  },
+  dispose() {},
+};
+let gradeComposer = null;
+if (composer) composer.insertPass(grade, 2);
+function gradeChain() {
+  if (composer) return composer;
+  if (!gradeComposer) {
+    const rt = new THREE.WebGLRenderTarget(innerWidth * pixelRatio, innerHeight * pixelRatio, { type: THREE.HalfFloatType, samples: q.aa ? 4 : 0 });
+    gradeComposer = new EffectComposer(renderer, rt);
+    gradeComposer.setPixelRatio(pixelRatio);
+    gradeComposer.setSize(innerWidth, innerHeight);
+    gradeComposer.addPass(new RenderPass(scene, camera));
+    gradeComposer.addPass(grade);
+    gradeComposer.addPass(new OutputPass());
+  }
+  return gradeComposer;
+}
 function resize() {
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  if (composer) {
-    composer.setPixelRatio(pixelRatio);
-    composer.setSize(innerWidth, innerHeight);
+  for (const c of [composer, gradeComposer]) {
+    if (!c) continue;
+    c.setPixelRatio(pixelRatio);
+    c.setSize(innerWidth, innerHeight);
   }
 }
 addEventListener('resize', resize);
@@ -97,7 +153,7 @@ const env = new Env(renderer, scene, q);
 env.speed = settings.timeSpeed;
 const city = new City(scene, q);
 const people = new People(scene, city, q);
-let cars, player, rig, interiors, police, fx, arsenal;
+let cars, player, rig, interiors, floors, police, fx, arsenal;
 let state = 'loading';
 let time = 0;
 let car = null; // the car you are driving
@@ -157,12 +213,16 @@ async function boot() {
   interiors = new Interiors(scene, city, q);
   interiors.people = people;
   interiors.init();
+  floors = new Floors(scene, city, interiors);
+  interiors.onDoor = (d, opening) => sound.door(opening, Math.hypot(d.x - player.x, d.z - player.z) + Math.abs(d.y - player.y) * 3);
   rig = new CameraRig(camera, city);
   rig.yaw = params.get('yaw') ? parseFloat(params.get('yaw')) : player.dir;
   rig.pivotJump = true;
   cars.populate(player);
   police = new Police(scene, city, cars, people, q);
   police.init(player);
+  police.interiors = interiors;
+  police.floors = floors;
   MARKS.push({ x: police.station.x, z: police.station.z, icon: '🚓' });
   fx = new FX(scene, { env, camera, q });
   arsenal = new Arsenal(scene, city, fx, q);
@@ -342,6 +402,11 @@ function hookPolice() {
     ui.crime(text);
     if (up) sound.star();
   };
+  // past five stars
+  police.onLevel = (s) => {
+    const say = { 6: 'Six stars! The police are not messing around any more.', 7: 'Seven stars! A sharpshooter in the helicopter! 🚁', 8: 'Eight stars! Every cruiser in town is after you!', 9: 'Nine stars! 🔥', 10: 'TEN STARS! You are the most wanted person in Palmera Bay! 🚨' };
+    if (say[s]) ui.toast(say[s], 3.5);
+  };
   police.onLost = () => {
     ui.toast('You lost the cops! 😎', 3);
     sound.lost();
@@ -354,6 +419,7 @@ function hookPolice() {
       return;
     }
     // you walk out of the police station
+    offFloor();
     if (car) {
       Object.assign(car, { state: 'parked', v: 0, brake: 0, dirty: true, siren: false });
       car = null;
@@ -378,7 +444,9 @@ function hookPolice() {
 }
 
 // ------------------------------------------------------------------ weapons, getting hurt and waking up in hospital
-let hurtT = 99, deadT = 0;
+let hurtT = 99, deadT = -1; // deadT: seconds since you went down (real time, not slowed down)
+const DEATH = { slowAt: 0.12, black: 5.6, wake: 6.4 };
+const ease = (x) => smoothstep(0, 1, x);
 function hookWeapons() {
   arsenal.onCrime = (kind) => {
     // shots only count when somebody hears them
@@ -431,7 +499,7 @@ function hurtPlayer(dmg) {
 function die() {
   player.hp = 0;
   player.dead = true;
-  deadT = 4.5;
+  deadT = 0;
   if (car) exitCar(true);
   if (player.seat) {
     people.taken.delete(player.seat);
@@ -440,9 +508,28 @@ function die() {
   ui.dead(true);
   ui.busted(false);
   sound.die();
+  sound.muffle(true);
+  grade.enabled = true;
+}
+// slow motion, the colour draining away, black bars, the title, then black
+function deathScene(dt) {
+  const t = (deadT += dt);
+  const u = grade.u;
+  u.uAmt.value = ease(t / 1.7);
+  u.uFlash.value = Math.max(0, 1 - t / 0.35) * 0.55;
+  u.uBar.value = ease((t - 0.2) / 1.4) * 0.115;
+  u.uTime.value = t;
+  ui.fade(ease((t - DEATH.black) / (DEATH.wake - DEATH.black - 0.15)));
+  if (t >= DEATH.wake) respawn();
+}
+function timeScale() {
+  if (!player.dead) return 1;
+  const t = deadT;
+  return t < DEATH.slowAt ? 1 : lerp(0.2, 0.55, ease((t - 2.6) / 3));
 }
 // you wake up outside the hospital – with everything you had
 function respawn() {
+  offFloor();
   const h = arsenal.hospital;
   Object.assign(player, { dead: false, hp: 100, x: h.x, z: h.z, dir: h.dir, swimming: false, vx: 0, vz: 0, vy: 0, stumbleT: 0 });
   player.y = groundHeight(h.x, h.z);
@@ -452,9 +539,126 @@ function respawn() {
   rig.pivotJump = true;
   police.clearAll();
   ui.dead(false);
+  ui.fade(0, 0.9);
+  sound.muffle(false);
+  grade.enabled = false;
+  deadT = -1;
+  rig.endDeath();
   ui.clearCrime();
   ui.toast('You woke up at the hospital. You kept all your stuff! 🎒', 4.5);
   sound.respawn();
+}
+
+// ------------------------------------------------------------------ upstairs: the lift and the stairs
+let travel = null; // on the way to another floor: { t, hold, bld, li, via, done }
+let lift = null; // the lift's buttons are showing: { bld, list, sel, cur }
+// the lift or the stairs you are standing at (in a lobby or in a corridor upstairs)
+function vertical() {
+  if (car || player.seat || travel) return null;
+  const U = player.unit;
+  let at, bld, li;
+  if (floors.cur && player.level != null) {
+    if (U !== floors.cur.corridor) return null;
+    at = U;
+    bld = floors.cur.bld;
+    li = floors.cur.li;
+  } else if (U && U.bld) {
+    at = U;
+    bld = U.bld;
+    li = 0;
+  } else return null;
+  const near = (s, r) => s && Math.hypot(s.x - player.x, s.z - player.z) < r && Math.abs(s.y - player.y) < 1;
+  if (near(at.lift, 1.25)) return { kind: 'lift', bld, li };
+  if (near(at.up, 1.15)) return { kind: 'up', bld, li };
+  if (li > 0 && near(at.down, 1.15)) return { kind: 'down', bld, li };
+  return null;
+}
+function useVertical(v) {
+  if (v.kind === 'lift') openLift(v.bld, v.li);
+  else go(v.bld, v.kind === 'up' ? v.li + 1 : v.li - 1, v.kind);
+}
+function openLift(bld, cur) {
+  const list = floors.floorsOf(bld);
+  const want = cur === 0 ? Math.min(1, bld.levels.length) : 0;
+  lift = { bld, list, sel: Math.max(0, list.indexOf(want)), cur };
+  ui.lift(lift, (li) => go(bld, li, 'lift'), closeLift);
+  sound.click(0.6);
+}
+function closeLift() {
+  lift = null;
+  ui.lift(null);
+}
+function liftKeys() {
+  const n = lift.list.length;
+  if (input.hit('KeyW', 'ArrowUp')) lift.sel = (lift.sel + n - 1) % n;
+  if (input.hit('KeyS', 'ArrowDown')) lift.sel = (lift.sel + 1) % n;
+  ui.liftSel(lift.sel);
+  for (let d = 0; d <= 9; d++)
+    if (input.hit('Digit' + d, 'Numpad' + d) && lift.list.includes(d) && d !== lift.cur) return go(lift.bld, d, 'lift');
+  if (input.hit('KeyE', 'Enter', 'Space', 'btn:act')) {
+    const li = lift.list[lift.sel];
+    if (li === lift.cur) closeLift();
+    else go(lift.bld, li, 'lift');
+    return;
+  }
+  if (input.hit('KeyQ', 'Backspace', 'btn:weap')) closeLift();
+}
+// off to another floor: black for a moment, and you come out there
+function go(bld, li, via) {
+  if (travel) return;
+  closeLift();
+  const from = floors.cur ? floors.cur.li : 0;
+  travel = { t: 0, hold: via === 'lift' ? 0.75 + 0.1 * Math.abs(li - from) : 0.5, bld, li, via, done: false };
+  ui.fade(1, via === 'lift' ? 0.4 : 0.3);
+  if (via === 'lift') sound.ding();
+  else sound.stairs();
+}
+function travelStep(dt) {
+  if (!travel) return;
+  travel.t += dt;
+  if (!travel.done && travel.t > travel.hold) {
+    travel.done = true;
+    arrive(travel);
+  }
+  if (travel.done && travel.t > travel.hold + 0.2) {
+    ui.fade(0, 0.45);
+    if (travel.via === 'lift') sound.ding();
+    travel = null;
+  }
+}
+function arrive(tr) {
+  const old = floors.cur && player.level != null ? floors.cur : null;
+  // the police on your heels take the next lift (or run up the stairs after you)
+  police.follow(player, tr.via);
+  // anybody left on the floor you leave goes away with it
+  if (old && (tr.li === 0 || tr.li !== old.li)) strand(old);
+  const spot = floors.arrival(tr.bld, tr.li, tr.via);
+  if (tr.li === 0) floors.leave();
+  const lv = tr.li ? floors.cur.y : null;
+  Object.assign(player, { x: spot.x, z: spot.z, y: spot.y, dir: spot.dir, level: lv, vx: 0, vz: 0, vy: 0, grounded: true, swimming: false });
+  player.sync();
+  rig.yaw = spot.dir;
+  rig.pitch = 0.22;
+  rig.cur = 1.2;
+  rig.pivotJump = true;
+  police.arrived(spot, lv, tr.bld, tr.li);
+  if (tr.li) ui.toast(tr.li === tr.bld.levels.length ? `Floor ${tr.li} (top floor)` : `Floor ${tr.li}`, 1.6);
+}
+function strand(fl) {
+  for (const n of people.all) if (n.active && n.level != null && Math.abs(n.level - fl.y) < 0.5 && !n.unit) people.despawn(n);
+}
+// back down in the street (busted, or waking up in hospital): the floor upstairs goes away
+function offFloor() {
+  closeLift();
+  if (travel) {
+    travel = null;
+    ui.fade(0, 0.3);
+  }
+  if (floors.cur) {
+    strand(floors.cur);
+    floors.leave();
+  }
+  player.level = null;
 }
 
 // get into a parked car (it is not yours: sometimes the alarm goes off)
@@ -631,7 +835,7 @@ function frame(now) {
   const dt = Math.min(raw, 0.05);
   frameAvg = lerp(frameAvg, raw * 1000, 0.05);
   const playing = state === 'play';
-  const wdt = state === 'pause' ? 0 : dt;
+  const wdt = state === 'pause' ? 0 : dt * timeScale();
   time += wdt;
 
   let prompt = null;
@@ -639,22 +843,29 @@ function frame(now) {
   const caught = police.busting > 0;
   const live = playing && !caught && !player.dead;
   grabT -= wdt;
+  // on the way to another floor, or at the lift's buttons: you stand still
+  travelStep(playing ? dt : 0);
+  if (lift && (!live || car)) closeLift();
+  if (lift) liftKeys();
+  const free = live && !travel && !lift;
   if (!car) {
-    if (live) {
-      // talk, sit, drive
+    if (free) {
+      // talk, sit, drive, the lift and the stairs
       const here = player.unit || null;
-      const talkTo = nearest(people.active, player.x, player.z, TALK_R, (n) => n.state !== 'off' && (n.unit || null) === here);
+      const talkTo = nearest(people.active, player.x, player.z, TALK_R, (n) => n.state !== 'off' && (n.unit || null) === here && Math.abs(n.y - player.y) < 1.5);
+      const vert = vertical();
       const door = player.seat ? null : interiors.doorNear(player);
       const doorFirst = door && (!talkTo || Math.hypot(door.x - player.x, door.z - player.z) < Math.hypot(talkTo.x - player.x, talkTo.z - player.z) - 0.3);
-      const near = cars.nearestCar(player.x, player.z, 2.4);
+      const near = player.level == null ? cars.nearestCar(player.x, player.z, 2.4) : null;
       const stealable = near && near.state !== 'parked' && Math.abs(near.v) < 7;
       const shop = player.unit && player.unit.kind === 'shop' && !player.seat ? player.unit : null;
       const k = touch ? '' : '<b>E</b> ';
       const f = touch ? '' : '<b>F</b> ';
       if (player.seat) prompt = k + 'Stand up';
+      else if (vert) prompt = k + (vert.kind === 'lift' ? 'Take the elevator' : vert.kind === 'up' ? 'Go upstairs' : 'Go downstairs');
       else if (doorFirst) prompt = k + (door.target > 0.5 ? 'Close the door' : 'Open the door');
       else if (talkTo) prompt = k + 'Talk';
-      else if (city.benches.some((s) => Math.abs(s.x - player.x) + Math.abs(s.z - player.z) < 1.8 && !people.taken.has(s))) prompt = k + 'Sit down';
+      else if (city.benches.some((s) => Math.abs(s.x - player.x) + Math.abs(s.z - player.z) < 1.8 && Math.abs(s.y - player.y) < 1 && !people.taken.has(s))) prompt = k + 'Sit down';
       const add = (t) => (prompt = (prompt ? prompt + '&nbsp;&nbsp; ' : '') + t);
       if (near && !player.seat && (near.state === 'parked' || stealable)) add(f + (near.police ? 'Steal the police car' : near.state === 'parked' ? 'Drive' : 'Steal the car'));
       if (shop) add((touch ? '' : '<b>G</b> ') + 'Grab something');
@@ -662,6 +873,7 @@ function frame(now) {
       if (shop && input.hit('KeyG', 'btn:grab')) grab(shop);
       if (input.hit('KeyE', 'btn:act')) {
         if (player.seat) player.standUp({ people });
+        else if (vert) useVertical(vert);
         else if (doorFirst) interiors.toggle(door);
         else if (!people.talk(player.x, player.z, player.dir, { hour: env.hour, player })) player.trySit(people);
       }
@@ -677,9 +889,9 @@ function frame(now) {
       for (let i = 0; i < ORDER.length; i++) if (input.hit('Digit' + (i + 1), 'Numpad' + (i + 1))) arsenal.select(ORDER[i]);
     }
     const aim = arsenal.aim(wdt, {
-      camera, player, touch, car, wantAim: live && input.down('Mouse2'), fireHit: live && input.hit('Mouse0', 'btn:fire'), fireHeld: live && input.down('Mouse0', 'btn:fire'),
+      camera, player, touch, car, wantAim: free && input.down('Mouse2'), fireHit: free && input.hit('Mouse0', 'btn:fire'), fireHeld: free && input.down('Mouse0', 'btn:fire'),
     });
-    player.update(wdt, live ? input : NO_INPUT, rig.yaw, { cars, people, wave, beat: sound.beat, lookAt: aim ? null : talkingTo(), aim });
+    player.update(wdt, free ? input : NO_INPUT, rig.yaw, { cars, people, wave, beat: sound.beat, lookAt: aim ? null : talkingTo(), aim });
   } else if (playing && caught) {
     Object.assign(carInput, { throttle: 0, brake: 1, steer: 0, handbrake: false });
     cars.playerDrive(car, wdt, carInput, {});
@@ -739,16 +951,13 @@ function frame(now) {
   // health comes back slowly when nothing has hit you for a while; knocked out: off to hospital
   hurtT += wdt;
   if (!player.dead && player.hp < 100 && hurtT > 7) player.hp = Math.min(100, player.hp + wdt * 5);
-  if (player.dead) {
-    deadT -= wdt;
-    if (deadT <= 0) respawn();
-  }
+  if (player.dead && state !== 'pause') deathScene(dt);
   if (car) {
     player.x = car.x;
     player.z = car.z;
     player.y = car.y;
   }
-  rig.update(dt, playing ? input : { lookX: 0, lookY: 0, wheel: 0 }, car ? { car } : { player, aim: arsenal.aiming && !player.dead }, settings, time);
+  rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, car ? { car } : { player, aim: arsenal.aiming && !player.dead, deathT: deadT }, settings, time);
   camera.updateMatrixWorld();
   projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(projM);
@@ -802,7 +1011,8 @@ function frame(now) {
     bloom.strength = 0.18 + night * 0.62;
     bloom.threshold = lerp(6, 0.85, night); // HDR values before tone mapping: by day only real highlights glow
   }
-  if (composer) composer.render();
+  if (grade.enabled) gradeChain().render();
+  else if (composer) composer.render();
   else renderer.render(scene, camera);
   input.endFrame();
 
@@ -848,6 +1058,7 @@ boot().catch((e) => {
 function sim(n, dt = 0.05) {
   for (let i = 0; i < n; i++) {
     time += dt;
+    travelStep(dt);
     env.update(dt, focusVec());
     city.update(dt, env.night, time);
     police.update(dt, { player, car, inView, night: env.night, camera });
@@ -858,4 +1069,4 @@ function sim(n, dt = 0.05) {
     fx.update(dt);
   }
 }
-window.palmera = { sim, renderer, scene, camera, input, hurtPlayer, respawn, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, env, city, people, get cars() { return cars; }, settings, play, enterCar, exitCar };
+window.palmera = { sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, env, city, people, get cars() { return cars; }, settings, play, enterCar, exitCar };

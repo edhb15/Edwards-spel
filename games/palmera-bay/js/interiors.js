@@ -584,8 +584,8 @@ const Pc = {
     for (const x of [-0.15, 0.15]) k.ball(x * s, 0.08 * s, -0.12 * s, 0.07 * s, 0.07 * s, 0.1 * s, cc, 5);
   },
   stairs(k, w, run, rise, c, rail = -1) {
-    // a flight of stairs going up along +x with a railing on the open side (z = rail * w / 2);
-    // you cannot climb them: the flats upstairs are private
+    // a flight of stairs going up along +x with a railing on the open side (z = rail * w / 2)
+    // (you do not walk up them step by step: E at the bottom takes you upstairs)
     const n = Math.round(rise / 0.18), sd = run / n, cc = C(c), rc = C('#4a4a4a');
     for (let i = 0; i < n; i++) k.box(-run / 2 + i * sd, 0, -w / 2, -run / 2 + (i + 1) * sd, (i + 1) * (rise / n), w / 2, i % 2 ? cc : cc.clone().multiplyScalar(0.92));
     const z = rail * (w / 2 - 0.04);
@@ -620,6 +620,11 @@ const Pc = {
 };
 
 // ------------------------------------------------------------------ helpers for layouts
+// a spot in the world (where you stand to use the lift or the stairs), facing away from the piece
+function here(k, x, z) {
+  const [wx, wz] = k.wp(x, z);
+  return { x: wx, z: wz, y: k.y, dir: k.yaw(x, z) };
+}
 const PAL = {
   grocery: ['#e63946', '#ffb703', '#2a9d8f', '#f4a261', '#8ecae6', '#ffffff', '#6a994e', '#d62828', '#3a86ff', '#ffd166'],
   pharmacy: ['#ffffff', '#8ecae6', '#2a9d8f', '#e9f5db', '#ffd6e0', '#cdb4db'],
@@ -764,7 +769,8 @@ LAYOUT.home = (k, U, r) => {
       }
       k.at(cu + (wayC < cu ? 0.4 : -0.4), (R.v0 + R.v1) / 2, 'f');
       Pc.teddy(k, r.pick(['#a8703a', '#f4d9b0', '#ffafcc', '#8ecae6']), 1.2);
-    } else {
+    } else if (!(R.v1 >= U.v1 - 0.01 && U.open.some((o) => o.n === 'b' && o.c1 > bu - 0.6 && o.c0 < bu + 0.6))) {
+      // a picture over the bed (unless there is a window)
       k.at(bu, R.v1, 'f');
       Pc.picture(k, 0.9, 0.6, 1.4, r);
     }
@@ -1112,12 +1118,16 @@ LAYOUT.lobby = (k, U, r) => {
   const sw = Math.min(1.1, W * 0.35);
   k.at(leftDoor ? U.u1 - sw / 2 : U.u0 + sw / 2, U.v1 - run / 2, 'r');
   Pc.stairs(k, sw, run, U.h - 0.5, r.pick(['#d8d0c0', '#8a6a4a', '#c8c8c4']), leftDoor ? 1 : -1);
+  if (U.bld) U.up = here(k, -run / 2 - 0.55, 0);
   k.at(leftDoor ? U.u0 + 0.02 : U.u1 - 0.02, U.v0 + 1.6, leftDoor ? 'r' : 'l');
   Pc.mailboxes(k, 3, 3);
   k.at(leftDoor ? U.u0 + 0.6 : U.u1 - 0.6, U.v1 - 0.5, 'f');
   if (W - sw > 1.8) Pc.plant(k, true);
   k.at((U.u0 + U.u1) / 2 + (leftDoor ? -sw / 2 : sw / 2), U.v1 - 0.02, 'f');
-  if (W - sw > 1.6) Pc.elevator(k, 2.2);
+  if (W - sw > 1.6) {
+    Pc.elevator(k, 2.2);
+    if (U.bld) U.lift = here(k, 0, -0.85);
+  }
   k.at((dz[0] + dz[1]) / 2, U.v0 + 0.5, 'b');
   Pc.rug(k, 1.2, 0.7, '#5a4a3a');
   const lines = LINES.lobby;
@@ -1127,6 +1137,38 @@ LAYOUT.lobby = (k, U, r) => {
     k.solidR(-0.55, -0.2, 0.55, 0.2, 0.45);
     k.seat(-0.25, -0.05, 0.45, { patron: true, lines });
     k.seat(0.25, -0.05, 0.45, {});
+  }
+};
+
+// a floor upstairs in an apartment building: the corridor with the lift at one end and the
+// stairs (a door down, a flight up) at the other
+LAYOUT.corridor = (k, U, r) => {
+  const vm = (U.v0 + U.v1) / 2;
+  for (let u = U.u0 + 1.8; u < U.u1 - 1.2; u += 3.6) {
+    k.at(u, vm, 'f');
+    Pc.ceilingLamp(k, U.h);
+  }
+  // the lift on the end wall, with the floor number lit above it
+  k.at(U.u1 - 0.02, vm, 'l');
+  Pc.elevator(k, 2.2);
+  U.lift = here(k, 0, -0.85);
+  // the stairs: a door to the flight down, and the flight up along the side wall
+  const sw = 0.95, run = 3.3;
+  k.at(U.u0 + 0.02, U.v0 + 0.62, 'r');
+  k.box(-0.47, 0, -0.07, 0.47, 2.12, 0, C('#e8e4dc'));
+  k.box(-0.41, 0, -0.09, 0.41, 2.05, -0.06, C(U.doorCol || '#5b6f86'));
+  k.box(0.22, 0.98, -0.12, 0.34, 1.02, -0.08, C('#d8d8d8'), k.s);
+  k.box(-0.2, 2.2, -0.1, 0.2, 2.36, -0.09, C('#2e9d4f'), k.e);
+  U.down = here(k, 0, -0.8);
+  if (!U.top) {
+    k.at(U.u0 + 0.3 + run / 2, U.v1 - sw / 2 - 0.02, 'b');
+    Pc.stairs(k, sw, run, U.h - 0.15, r.pick(['#d8d0c0', '#c8c8c4', '#8a6a4a']), 1);
+    U.up = here(k, -run / 2 - 0.5, 0);
+  }
+  // a doormat at every flat
+  for (const d of U.mats || []) {
+    k.at(d[0], d[1], 'f');
+    Pc.rug(k, 0.8, 0.5, r.pick(['#7a5a3a', '#3a4a5a', '#8a3a3a', '#4a6a3a']));
   }
 };
 
@@ -1269,6 +1311,7 @@ export class Interiors {
       g: new THREE.MeshStandardMaterial({ color: 0xdff0f6, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.2, depthWrite: false }),
     };
     this.built = new Set();
+    this.extra = []; // doors that come and go (the flats upstairs, made by floors.js)
     this.queue = [];
     this.checkT = 0;
     this.inside = null;
@@ -1291,6 +1334,7 @@ export class Interiors {
     }
     this.meshes = {};
     const doorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+    this.doorMat = doorMat;
     const frameMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.6 });
     const paneMat = new THREE.MeshStandardMaterial({ color: 0x9fc4d4, transparent: true, opacity: 0.3, roughness: 0.03, metalness: 0.3, depthWrite: false });
     this.paneMat = paneMat;
@@ -1346,11 +1390,37 @@ export class Interiors {
       _p.set(hx, d.y, hz);
       _s.set(lw, d.h, 1);
       _m.compose(_p, _q, _s);
-      if (L.kind === 'wood') this.meshes.wood.setMatrixAt(L.i, _m);
+      if (L.mesh) {
+        L.mesh.matrix.copy(_m);
+        L.mesh.matrixWorldNeedsUpdate = true;
+      } else if (L.kind === 'wood') this.meshes.wood.setMatrixAt(L.i, _m);
       else {
         this.meshes.glass.setMatrixAt(L.i, _m);
         this.meshes.pane.setMatrixAt(L.i, _m);
       }
+    }
+  }
+
+  // a door of its own (upstairs): one mesh, in the colour of the door
+  addDoor(d) {
+    if (!this.leafGeo) this.leafGeo = leafGeometry('wood');
+    const mat = glowify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, color: d.color }));
+    const m = new THREE.Mesh(this.leafGeo, mat);
+    m.matrixAutoUpdate = false;
+    m.castShadow = false;
+    m.receiveShadow = true;
+    this.scene.add(m);
+    d.leaves = [{ kind: 'wood', mesh: m, at: 0 }];
+    this.extra.push(d);
+    this.placeDoor(d);
+  }
+  dropDoor(d) {
+    const i = this.extra.indexOf(d);
+    if (i >= 0) this.extra.splice(i, 1);
+    for (const L of d.leaves || []) {
+      if (!L.mesh) continue;
+      this.scene.remove(L.mesh);
+      L.mesh.material.dispose();
     }
   }
 
@@ -1446,22 +1516,10 @@ export class Interiors {
     this.inside = inside;
     player.unit = inside;
     // doors
-    const anyChange = { wood: false, glass: false };
-    for (const d of this.city.doors) {
-      const dx = d.x - px, dz = d.z - pz;
-      const dd = dx * dx + dz * dz;
-      if (dd > 900 && d.open === 0 && d.target === 0) continue;
-      if (d.auto) d.target = !inCar && dd < 2.8 * 2.8 && Math.abs(player.y - d.y) < 1.5 ? 1 : 0;
-      else if (dd > 15 * 15) d.target = 0;
-      if (d.open !== d.target) {
-        const sp = d.auto ? 2.6 : 2.0;
-        d.open = d.target > d.open ? Math.min(d.target, d.open + dt * sp) : Math.max(d.target, d.open - dt * sp);
-        d.box.off = d.open > 0.3;
-        this.placeDoor(d);
-        anyChange[d.type] = true;
-        if (this.onDoor && (d.open === 1 || d.open === 0) && !d.auto) this.onDoor(d);
-      }
-    }
+    const anyChange = this.changed || (this.changed = { wood: false, glass: false });
+    anyChange.wood = anyChange.glass = false;
+    for (const d of this.city.doors) this.stepDoor(d, dt, player, inCar, anyChange);
+    for (const d of this.extra) this.stepDoor(d, dt, player, inCar, null);
     if (anyChange.wood) this.meshes.wood.instanceMatrix.needsUpdate = true;
     if (anyChange.glass) {
       this.meshes.glass.instanceMatrix.needsUpdate = true;
@@ -1469,19 +1527,38 @@ export class Interiors {
     }
   }
 
+  stepDoor(d, dt, player, inCar, changed) {
+    const dx = d.x - player.x, dz = d.z - player.z;
+    const dd = dx * dx + dz * dz;
+    if (dd > 900 && d.open === 0 && d.target === 0) return;
+    if (d.holdT > 0) d.holdT -= dt; // somebody else (the police) is coming through
+    if (d.auto) d.target = (!inCar && dd < 2.8 * 2.8 && Math.abs(player.y - d.y) < 1.5) || d.holdT > 0 ? 1 : 0;
+    else if (dd > 15 * 15 && !(d.holdT > 0)) d.target = 0;
+    if (d.open === d.target) return;
+    const sp = d.auto ? 2.6 : 2.0;
+    const was = d.open;
+    d.open = d.target > d.open ? Math.min(d.target, d.open + dt * sp) : Math.max(d.target, d.open - dt * sp);
+    d.box.off = d.open > 0.3;
+    this.placeDoor(d);
+    if (changed) changed[d.type] = true;
+    // the sound as it starts to move (opening) or shuts (closing)
+    if (this.onDoor && !d.auto && ((was === 0 && d.open > 0) || d.open === 0)) this.onDoor(d, d.open > 0);
+  }
+
   // the door you could open or close with E
   doorNear(p) {
     let best = null, bd = 1.7;
-    for (const d of this.city.doors) {
-      if (d.auto) continue;
-      const dx = d.x - p.x, dz = d.z - p.z;
-      if (Math.abs(dx) > 2 || Math.abs(dz) > 2) continue;
-      const dist = Math.hypot(dx, dz);
-      if (dist < bd && Math.abs(p.y - d.y) < 1.2) {
-        bd = dist;
-        best = d;
+    for (const list of [this.city.doors, this.extra])
+      for (const d of list) {
+        if (d.auto) continue;
+        const dx = d.x - p.x, dz = d.z - p.z;
+        if (Math.abs(dx) > 2 || Math.abs(dz) > 2) continue;
+        const dist = Math.hypot(dx, dz);
+        if (dist < bd && Math.abs(p.y - d.y) < 1.2) {
+          bd = dist;
+          best = d;
+        }
       }
-    }
     return best;
   }
   toggle(d) {

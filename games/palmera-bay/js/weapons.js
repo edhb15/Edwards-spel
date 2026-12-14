@@ -817,6 +817,40 @@ export class Arsenal {
     }
   }
 
+  // the sharpshooter in the police helicopter (seven stars and more)
+  heliShoot(H, ctx) {
+    const P = ctx.car || ctx.player;
+    const side = Math.sin(this.time * 0.37) > 0 ? 1 : -1; // whichever door faces you
+    const mz = V(H.x + Math.cos(H.h) * 1.25 * side, H.y - 0.7, H.z - Math.sin(H.h) * 1.25 * side);
+    const ty = ctx.car ? ctx.car.y + 0.9 : ctx.player.y + 1.2;
+    const sp = ctx.car ? Math.abs(ctx.car.v) : Math.hypot(ctx.player.vx, ctx.player.vz);
+    const hit = Math.random() < clamp(0.4 - sp * 0.025, 0.12, 0.4);
+    const miss = hit ? 0.1 : 0.8 + Math.random() * 1.6;
+    const a = Math.random() * Math.PI * 2;
+    const d = V(P.x + Math.cos(a) * miss - mz.x, ty - mz.y, P.z + Math.sin(a) * miss - mz.z);
+    const len = d.length();
+    d.divideScalar(len);
+    // (the ray starts clear of the helicopter itself)
+    const res = this.cast(mz.clone().addScaledVector(d, 2.6), d, len + 40, ctx.car || null, !hit);
+    res.t += 2.6;
+    const blocked = res.kind && res.t < len - 0.6 && res.kind !== 'person';
+    const end = hit && !blocked ? len : res.t;
+    this.fx.shot(mz.x, mz.y, mz.z, mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end);
+    this.fx.muzzle(mz.x, mz.y, mz.z, d.x, d.y, d.z, 1.3);
+    if (this.sound) this.sound.gun('rifle', Math.hypot(H.x - ctx.camera.position.x, H.z - ctx.camera.position.z, H.y - ctx.camera.position.y));
+    if (hit && !blocked) {
+      if (ctx.car) {
+        this.cars.damage(ctx.car, 5);
+        this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, -d.x, -d.y, -d.z, 'car');
+        if (this.onPlayerHit) this.onPlayerHit(2);
+      } else if (this.onPlayerHit) this.onPlayerHit(9 + Math.random() * 4);
+    } else if (res.kind) {
+      const k = res.kind === 'person' ? 'ground' : res.kind === 'car' ? 'car' : res.kind;
+      this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, res.nx, res.ny, res.nz, k === 'heli' ? 'car' : k);
+      if (res.kind === 'car') this.cars.damage(res.obj, 3);
+    }
+  }
+
   // ------------------------------------------------------------------ boom
   explode(car, ctx) {
     const x = car.x, y = car.y, z = car.z;

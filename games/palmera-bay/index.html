@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&family=Inter:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=7">
+  <link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
   <canvas id="c"></canvas>
@@ -29,9 +29,10 @@
     <canvas id="radar" width="200" height="200"></canvas>
     <div id="speed" hidden></div>
     <div id="prompt" hidden></div>
+    <div id="lift" hidden><div class="lhead">Elevator</div><div class="lbtns"></div><div class="lhint"><span class="k"><b>W</b><b>S</b> choose &nbsp;<b>E</b> go &nbsp;<b>Q</b> close</span><span class="t">Tap a floor</span></div><button class="lclose" aria-label="Close">✕</button></div>
     <div id="toast" hidden></div>
     <div id="bubbles"></div>
-    <div id="wanted" hidden aria-label="Wanted level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+    <div id="wanted" hidden aria-label="Wanted level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span class="x">★</span><span class="x">★</span><span class="x">★</span><span class="x">★</span><span class="x">★</span></div>
     <div id="crime" hidden></div>
     <div id="bustbar" hidden><span>Get away!</span><div class="track"><i></i></div></div>
     <div id="busted" hidden><div class="stamp">BUSTED!</div><p>The police caught you.</p></div>
@@ -39,7 +40,8 @@
     <div id="hpbox"><div class="bar hp"><i></i></div><div class="bar ar" hidden><i></i></div></div>
     <div id="weapon"><img alt=""><span class="ammo"></span></div>
     <div id="hurt"></div>
-    <div id="dead" hidden><div class="stamp">WIPED OUT!</div><p>You'll wake up at the hospital…</p></div>
+    <div id="dead" hidden><div class="wasted" aria-label="Wasted"></div><p>You'll wake up at the hospital…</p></div>
+    <div id="fade"></div>
     <button id="pauseBtn" aria-label="Pause">❚❚</button>
     <div id="fps" hidden></div>
   </div>
@@ -142,32 +144,33 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/anim.js": "./js/anim.js?v=7",
-      "./js/audio.js": "./js/audio.js?v=7",
-      "./js/body.js": "./js/body.js?v=7",
-      "./js/cars.js": "./js/cars.js?v=7",
-      "./js/city.js": "./js/city.js?v=7",
-      "./js/env.js": "./js/env.js?v=7",
-      "./js/fx.js": "./js/fx.js?v=7",
-      "./js/geo.js": "./js/geo.js?v=7",
-      "./js/houses.js": "./js/houses.js?v=7",
-      "./js/human.js": "./js/human.js?v=7",
-      "./js/input.js": "./js/input.js?v=7",
-      "./js/interiors.js": "./js/interiors.js?v=7",
-      "./js/main.js": "./js/main.js?v=7",
-      "./js/npc.js": "./js/npc.js?v=7",
-      "./js/player.js": "./js/player.js?v=7",
-      "./js/playtime.js": "./js/playtime.js?v=7",
-      "./js/police.js": "./js/police.js?v=7",
-      "./js/props.js": "./js/props.js?v=7",
-      "./js/textures.js": "./js/textures.js?v=7",
-      "./js/ui.js": "./js/ui.js?v=7",
-      "./js/util.js": "./js/util.js?v=7",
-      "./js/weapons.js": "./js/weapons.js?v=7"
+      "./js/anim.js": "./js/anim.js?v=8",
+      "./js/audio.js": "./js/audio.js?v=8",
+      "./js/body.js": "./js/body.js?v=8",
+      "./js/cars.js": "./js/cars.js?v=8",
+      "./js/city.js": "./js/city.js?v=8",
+      "./js/env.js": "./js/env.js?v=8",
+      "./js/floors.js": "./js/floors.js?v=8",
+      "./js/fx.js": "./js/fx.js?v=8",
+      "./js/geo.js": "./js/geo.js?v=8",
+      "./js/houses.js": "./js/houses.js?v=8",
+      "./js/human.js": "./js/human.js?v=8",
+      "./js/input.js": "./js/input.js?v=8",
+      "./js/interiors.js": "./js/interiors.js?v=8",
+      "./js/main.js": "./js/main.js?v=8",
+      "./js/npc.js": "./js/npc.js?v=8",
+      "./js/player.js": "./js/player.js?v=8",
+      "./js/playtime.js": "./js/playtime.js?v=8",
+      "./js/police.js": "./js/police.js?v=8",
+      "./js/props.js": "./js/props.js?v=8",
+      "./js/textures.js": "./js/textures.js?v=8",
+      "./js/ui.js": "./js/ui.js?v=8",
+      "./js/util.js": "./js/util.js?v=8",
+      "./js/weapons.js": "./js/weapons.js?v=8"
     }
   }
   </script>
-  <script src="js/config.js?v=7"></script>
-  <script type="module" src="js/main.js?v=7"></script>
+  <script src="js/config.js?v=8"></script>
+  <script type="module" src="js/main.js?v=8"></script>
 </body>
 </html>

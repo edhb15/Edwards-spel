@@ -143,6 +143,7 @@ export class People {
         n.cool = 0;
         n.annoy = 0;
         n.vx = n.vz = 0;
+        n.level = null;
         if (n.state !== 'swim') n.y = groundHeight(n.x, n.z);
         // start in the right pose straight away
         const w = n.anim.w;
@@ -293,7 +294,7 @@ export class People {
     return best;
   }
   placeInside(n, spot, state, U) {
-    Object.assign(n, { active: true, unit: U, role: 'inside', bubble: null, mood: 0, cool: 2, annoy: 0, vx: 0, vz: 0, jog: false, partner: null, wander: null, hp: 100, scared: false, calmAfter: false, wasVendor: false });
+    Object.assign(n, { active: true, unit: U, level: U.upper ? U.y : null, role: 'inside', bubble: null, mood: 0, cool: 2, annoy: 0, vx: 0, vz: 0, jog: false, partner: null, wander: null, hp: 100, scared: false, calmAfter: false, wasVendor: false });
     n.h.root.visible = true;
     if (state === 'vendor') {
       this.taken.add(spot);
@@ -341,7 +342,7 @@ export class People {
 
   // put somebody down outside: a driver who lost their car, or a police officer getting out
   placeOut(n, x, z, dir, state) {
-    Object.assign(n, { active: true, unit: null, role: 'out', bubble: null, mood: 0, cool: 1, annoy: 0, vx: 0, vz: 0, jog: false, partner: null, wander: null, seat: null, from: null, to: null, cross: null, hp: 100, scared: false, calmAfter: false, wasVendor: false, gunOut: false, aimAt: null, goal: null });
+    Object.assign(n, { active: true, unit: null, level: null, searchU: null, role: 'out', bubble: null, mood: 0, cool: 1, annoy: 0, vx: 0, vz: 0, jog: false, partner: null, wander: null, seat: null, from: null, to: null, cross: null, hp: 100, scared: false, calmAfter: false, wasVendor: false, gunOut: false, aimAt: null, goal: null });
     n.x = x;
     n.z = z;
     n.dir = dir;
@@ -391,7 +392,7 @@ export class People {
   despawn(n) {
     if (n.seat) this.taken.delete(n.seat);
     if (n.partner) n.partner.partner = null;
-    Object.assign(n, { active: false, state: 'off', seat: null, partner: null, jog: false, wander: null, bubble: null, unit: null, gunOut: false, aimAt: null });
+    Object.assign(n, { active: false, state: 'off', seat: null, partner: null, jog: false, wander: null, bubble: null, unit: null, level: null, gunOut: false, aimAt: null, searchU: null, thru: null });
     n.h.root.visible = false;
     n.h.mesh.castShadow = false;
   }
@@ -638,7 +639,7 @@ export class People {
     let best = null, bd = 9;
     const here = (ctx.player && ctx.player.unit) || null;
     for (const n of this.active) {
-      if ((n.unit || null) !== here) continue;
+      if ((n.unit || null) !== here || (ctx.player && Math.abs(n.y - ctx.player.y) > 1.5)) continue;
       const dx = n.x - px, dz = n.z - pz;
       const d = Math.hypot(dx, dz);
       const facing = (dx * Math.sin(dir) + dz * Math.cos(dir)) / (d || 1);
@@ -844,7 +845,8 @@ export class People {
     st.arms = null;
     st.beat = undefined;
     let wantLook = null;
-    const gy = () => (n.y = damp(n.y, groundHeight(n.x, n.z), 14, dt));
+    // the floor under their feet (upstairs in a building that is the floor they are on)
+    const gy = () => (n.y = damp(n.y, n.level != null ? n.level : groundHeight(n.x, n.z), 14, dt));
     switch (n.state) {
       case 'walk': {
         const speed = n.jog ? 3.1 : n.walkSpeed * (n.walkArms === 'phone' ? 0.8 : 1);
@@ -1196,7 +1198,7 @@ export class People {
         if (Math.abs(n.vx) + Math.abs(n.vz) > 0.05) this.city.collide(n, 0.3, n.y);
         n.speed = n.turn = 0;
         st.mode = 'ko';
-        if (!n.unit) n.y = damp(n.y, Math.max(groundHeight(n.x, n.z), WATER_Y - 0.2), 8, dt);
+        if (!n.unit) n.y = damp(n.y, n.level != null ? n.level : Math.max(groundHeight(n.x, n.z), WATER_Y - 0.2), 8, dt);
         if (n.t <= 0) {
           const d = Math.hypot(n.x - ctx.camPos.x, n.z - ctx.camPos.z);
           if (d > 30 || !ctx.inView(n.x, n.z)) this.despawn(n);
