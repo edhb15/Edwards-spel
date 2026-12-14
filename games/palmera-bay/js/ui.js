@@ -1,6 +1,6 @@
 // Screens and the heads-up display: loading, title, clock and place name, the round radar,
 // button prompts, speech bubbles over people's heads, toasts, wanted stars, BUSTED!, health and
-// armor, the weapon in your hand, the crosshair, WIPED OUT! and the pause menu.
+// armor, the weapon in your hand, the crosshair, the lift's buttons, WASTED and the pause menu.
 import * as THREE from '../lib/three.min.js';
 import { clamp } from './util.js';
 
@@ -13,8 +13,16 @@ export class UI {
       loading: $('loading'), bar: $('loadBar'), msg: $('loadMsg'), title: $('title'), hud: $('hud'), clock: $('clock'), place: $('place'),
       radar: $('radar'), prompt: $('prompt'), toast: $('toast'), bubbles: $('bubbles'), speed: $('speed'), pause: $('pause'), touch: $('touch'),
       joy: $('joy'), knob: $('knob'), fps: $('fps'), wanted: $('wanted'), crime: $('crime'), bustbar: $('bustbar'), busted: $('busted'),
-      cross: $('crosshair'), hp: $('hpbox'), weapon: $('weapon'), hurt: $('hurt'), dead: $('dead'), weapBtn: $('weapBtn'), fireBtn: $('fireBtn'),
+      cross: $('crosshair'), lift: $('lift'), hp: $('hpbox'), weapon: $('weapon'), hurt: $('hurt'), dead: $('dead'), fade: $('fade'), weapBtn: $('weapBtn'), fireBtn: $('fireBtn'),
     };
+    // the title when you go down: one letter at a time
+    const w = this.el.dead.querySelector('.wasted');
+    [...'WASTED'].forEach((ch, i) => {
+      const s = document.createElement('span');
+      s.textContent = ch;
+      s.style.setProperty('--i', i);
+      w.appendChild(s);
+    });
     this.hpBar = this.el.hp.querySelector('.hp i');
     this.arBar = this.el.hp.querySelector('.ar i');
     this.arWrap = this.el.hp.querySelector('.ar');
@@ -107,6 +115,7 @@ export class UI {
       const up = n > this.stars;
       this.stars = n;
       el.hidden = n === 0;
+      el.classList.toggle('more', n > 5); // past five stars a second row of (red) stars
       [...el.children].forEach((s, i) => s.classList.toggle('on', i < n));
       if (up) {
         el.classList.remove('pop');
@@ -189,11 +198,59 @@ export class UI {
       el.classList.toggle('hit', hit);
     }
   }
+  // the lift's buttons (st.list from the top floor down, 0 is the lobby; st.cur is where you are)
+  lift(st, pick, close) {
+    const el = this.el.lift;
+    if (!st) {
+      el.hidden = true;
+      return;
+    }
+    const box = el.querySelector('.lbtns');
+    box.innerHTML = '';
+    const tap = (b, fn) => {
+      const h = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        fn();
+      };
+      b.addEventListener('touchstart', h, { passive: false });
+      b.addEventListener('mousedown', h);
+    };
+    for (const li of st.list) {
+      const b = document.createElement('button');
+      b.textContent = li === 0 ? 'L' : String(li);
+      b.setAttribute('aria-label', li === 0 ? 'Lobby' : 'Floor ' + li);
+      if (li === st.cur) b.className = 'cur';
+      tap(b, () => li !== st.cur && pick(li));
+      box.appendChild(b);
+    }
+    box.style.setProperty('--cols', Math.min(6, Math.max(2, Math.ceil(st.list.length / 2))));
+    const x = el.querySelector('.lclose');
+    if (!x.dataset.bound) {
+      x.dataset.bound = '1';
+      tap(x, () => this.onLiftClose && this.onLiftClose());
+    }
+    this.onLiftClose = close;
+    el.hidden = false;
+    this.liftSel(st.sel);
+  }
+  liftSel(i) {
+    const bs = this.el.lift.querySelectorAll('.lbtns button');
+    bs.forEach((b, k) => b.classList.toggle('sel', k === i));
+  }
   hurt(amount) {
     this.hurtA = Math.min(1, this.hurtA + 0.25 + amount * 0.03);
   }
   dead(on) {
-    this.el.dead.hidden = !on;
+    this.el.dead.hidden = !on; // showing it again restarts its animations
+    document.body.classList.toggle('dying', on);
+  }
+  // black over everything (secs: how long it takes to get there)
+  fade(a, secs = 0) {
+    const s = this.el.fade.style;
+    const tr = secs ? `opacity ${secs}s ease` : 'none';
+    if (s.transition !== tr) s.transition = tr;
+    s.opacity = a;
   }
 
   // round radar that turns with the camera

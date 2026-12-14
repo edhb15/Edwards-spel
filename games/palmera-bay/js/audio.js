@@ -39,7 +39,14 @@ export class Sound {
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
-    this.master.connect(comp).connect(c.destination);
+    // dying muffles the world (a low-pass on everything), while the death sounds stay clear
+    this.muffleF = c.createBiquadFilter();
+    this.muffleF.type = 'lowpass';
+    this.muffleF.frequency.value = 20000;
+    this.master.connect(this.muffleF).connect(comp).connect(c.destination);
+    this.dry = c.createGain();
+    this.dry.gain.value = this.volume;
+    this.dry.connect(comp);
     this.sfx = c.createGain();
     this.sfx.connect(this.master);
 
@@ -177,6 +184,14 @@ export class Sound {
   setVolume(v) {
     this.volume = v;
     if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+    if (this.dry) this.dry.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+  }
+  // the world sounds far away and under water while you are down
+  muffle(on) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.muffleF.frequency.cancelScheduledValues(t);
+    this.muffleF.frequency.setTargetAtTime(on ? 380 : 20000, t, on ? 0.35 : 0.6);
   }
 
   newSong() {
@@ -399,10 +414,68 @@ export class Sound {
     this.tone(t, 'sine', 210, 120, 0.35, 0.12);
     this.noiseHit(t, 'lowpass', 900, 0.8, 0.25, 0.09);
   }
+  // a hit, a deep slow boom, two heartbeats and a dark chord that swells in under the title
   die() {
     if (!this.ctx) return;
+    const t = this.ctx.currentTime, D = this.dry;
+    this.noiseHit(t, 'lowpass', 1400, 0.8, 0.5, 0.12, D);
+    this.tone(t, 'sine', 95, 28, 0.9, 2.2, D, 0.01);
+    this.tone(t + 0.02, 'triangle', 150, 45, 0.25, 1.2, D, 0.01);
+    for (const h of [0.75, 1.05, 2.0, 2.3, 3.4, 3.7]) {
+      const v = h > 3 ? 0.35 : h > 1.9 ? 0.5 : 0.65;
+      this.tone(t + h, 'sine', 70, 42, v, 0.16, D, 0.008);
+      this.noiseHit(t + h, 'lowpass', 220, 0.7, v * 0.4, 0.1, D);
+    }
+    // the chord: slow attack, long tail
+    const chord = (f, peak, at, dur) => {
+      const c = this.ctx, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+      o.type = 'sawtooth';
+      o2.type = 'sawtooth';
+      o.frequency.value = f;
+      o2.frequency.value = f * 1.006;
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(300, at);
+      lp.frequency.linearRampToValueAtTime(1100, at + 2.2);
+      lp.frequency.linearRampToValueAtTime(350, at + dur);
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(peak, at + 1.6);
+      g.gain.setTargetAtTime(0, at + dur - 1.8, 0.5);
+      o.connect(lp);
+      o2.connect(lp);
+      lp.connect(g).connect(D);
+      o.start(at);
+      o2.start(at);
+      o.stop(at + dur + 1);
+      o2.stop(at + dur + 1);
+    };
+    for (const f of [73.4, 110, 130.8, 174.6]) chord(f, 0.045, t + 0.9, 5.4);
+    this.tone(t + 1.2, 'sine', 587, 523, 0.05, 3.5, D, 1.2);
+  }
+  // a door: the latch and a creak (opening), or a thud (shutting)
+  door(open, dist = 0) {
+    if (!this.ctx || dist > 30) return;
+    const t = this.ctx.currentTime, v = 1 / (1 + dist * 0.15);
+    if (open) {
+      this.noiseHit(t, 'bandpass', 2600, 4, 0.1 * v, 0.05);
+      this.tone(t + 0.06, 'sawtooth', 210, 150, 0.018 * v, 0.35, this.sfx, 0.06);
+    } else {
+      this.noiseHit(t, 'lowpass', 260, 0.8, 0.32 * v, 0.16);
+      this.tone(t, 'sine', 95, 60, 0.18 * v, 0.14);
+      this.noiseHit(t + 0.02, 'bandpass', 2200, 5, 0.06 * v, 0.04);
+    }
+  }
+  // the lift is here
+  ding() {
+    if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    [392, 330, 262, 196].forEach((f, i) => this.tone(t + i * 0.28, 'triangle', f, f * (i === 3 ? 0.7 : 0.97), 0.2, i === 3 ? 1.0 : 0.26));
+    this.tone(t, 'sine', 1318, 1318, 0.12, 0.9, this.sfx, 0.004);
+    this.tone(t, 'sine', 2636, 2636, 0.025, 0.5, this.sfx, 0.004);
+  }
+  // footsteps up or down a flight of stairs
+  stairs() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 4; i++) this.noiseHit(t + i * 0.13, 'lowpass', 420, 1, 0.12, 0.07);
   }
   pickup() {
     if (!this.ctx) return;

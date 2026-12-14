@@ -184,7 +184,12 @@ body.touch #weapon { right: max(12px, env(safe-area-inset-right)); top: max(64px
 body.touch #weapon img { width: 74px; }
 
 /* ---------------------------------------------------------------- wanted stars and the police */
-#wanted { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(68px, calc(env(safe-area-inset-right) + 56px)); display: flex; gap: 1px; font-size: 32px; line-height: 1; }
+#wanted { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(68px, calc(env(safe-area-inset-right) + 56px)); display: grid; grid-template-columns: repeat(5, auto); gap: 1px; font-size: 32px; line-height: 1; }
+#wanted span.x { display: none; }
+#wanted.more span.x { display: inline; }
+#wanted span.x.on { color: #ff5a3d; text-shadow: 0 0 12px rgba(255,70,40,.95), 0 2px 5px rgba(0,0,0,.7); }
+#wanted.more ~ #crime { top: max(92px, calc(env(safe-area-inset-top) + 84px)); }
+body.touch #wanted.more ~ #crime { top: max(230px, calc(env(safe-area-inset-top) + 224px)); }
 #wanted span { color: rgba(255,255,255,.25); text-shadow: 0 2px 6px rgba(0,0,0,.55); }
 #wanted span.on { color: #ffd23d; text-shadow: 0 0 10px rgba(255,190,40,.85), 0 2px 5px rgba(0,0,0,.7); }
 #wanted.blink span.on { animation: starBlink .9s steps(1) infinite; }
@@ -244,14 +249,55 @@ body.driving #weapon, body.driving #crosshair { display: none; }
 #crosshair.idle i { display: none; }
 #crosshair.idle b { opacity: .7; }
 #hurt { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(circle, rgba(255,0,40,0) 45%, rgba(220,0,40,.75) 100%); }
-#dead {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: radial-gradient(circle, rgba(60,0,30,.2), rgba(20,0,10,.78)); animation: bustIn 1.2s ease;
+#dead { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 19vh; pointer-events: none; }
+#dead .wasted {
+  position: relative; display: flex; padding: .12em .3em .08em; font-weight: 900; font-size: clamp(56px, 13vw, 150px); letter-spacing: .16em; line-height: 1;
+  color: #fff4f2; text-shadow: 0 0 22px rgba(255, 34, 44, .95), 0 0 64px rgba(255, 0, 24, .6), 0 5px 0 rgba(70, 0, 6, .85);
+  animation: titleDrift 6s linear 1.3s both;
 }
-#dead .stamp {
-  font-weight: 800; font-size: clamp(40px, 9vw, 96px); letter-spacing: .06em; color: #fff; padding: 4px 30px;
-  border: 6px solid #fff; border-radius: 16px; transform: rotate(-5deg);
-  text-shadow: 0 0 16px #ff2d6f, 0 0 34px #ffb02d; box-shadow: 0 0 26px #ff2d6f, inset 0 0 26px #ffb02d;
-  animation: stamp .55s cubic-bezier(.2, 1.7, .4, 1) .5s backwards;
+#dead .wasted span { display: inline-block; opacity: 0; animation: letterIn .95s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(1.35s + var(--i) * .075s); }
+#dead .wasted::before, #dead .wasted::after {
+  content: ''; position: absolute; left: 50%; width: 0; height: 3px; transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, #ff3341 20%, #ffd9d6 50%, #ff3341 80%, transparent); animation: lineOut 1.8s cubic-bezier(.2, .8, .2, 1) 1.25s forwards;
 }
-#dead p { font-weight: 600; font-size: 18px; margin-top: 26px; text-shadow: 0 2px 6px #000; }
+#dead .wasted::before { top: 0; }
+#dead .wasted::after { bottom: 0; }
+#dead p { font-weight: 600; font-size: 18px; margin-top: 22px; letter-spacing: .08em; color: #ffd7d3; text-shadow: 0 2px 6px #000; opacity: 0; animation: fadeIn 1.2s ease 2.7s forwards; }
+@keyframes letterIn { from { opacity: 0; transform: translateY(-.3em) scale(1.6); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes lineOut { to { width: 118%; } }
+@keyframes titleDrift { from { transform: scale(1.07); } to { transform: scale(1); } }
+@keyframes fadeIn { to { opacity: 1; } }
+/* ---------------------------------------------------------------- the lift's buttons */
+#lift {
+  position: absolute; right: max(26px, calc(env(safe-area-inset-right) + 18px)); top: 50%; transform: translateY(-50%);
+  padding: 14px 16px 12px; border-radius: 16px; pointer-events: auto; text-align: center;
+  background: linear-gradient(160deg, #8d9399, #5d6369 55%, #43484d); box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35);
+  animation: liftIn .25s ease;
+}
+@keyframes liftIn { from { opacity: 0; transform: translate(12px, -50%); } }
+#lift .lhead { font-weight: 800; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: #f2f4f5; margin-bottom: 10px; text-shadow: 0 1px 0 rgba(0,0,0,.4); }
+#lift .lbtns { display: grid; grid-template-columns: repeat(2, 48px); gap: 9px; justify-content: center; }
+#lift .lbtns button {
+  width: 48px; height: 48px; border-radius: 50%; border: 2px solid #c9ced2; font: 800 18px system-ui, sans-serif; color: #2b2f33; cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, #fbfcfc, #c4c9cd 70%, #9da3a8); box-shadow: 0 2px 4px rgba(0,0,0,.4); touch-action: none;
+}
+#lift .lbtns button.sel { border-color: #ffb84a; color: #b85a00; box-shadow: 0 0 0 3px rgba(255,184,74,.55), 0 0 14px rgba(255,170,40,.85); }
+#lift .lbtns button.cur { opacity: .45; cursor: default; }
+#lift .lhint { margin-top: 10px; font-size: 12px; font-weight: 600; color: #eef1f3; white-space: nowrap; }
+#lift .lhint b { display: inline-block; min-width: 16px; padding: 0 4px; margin: 0 1px; border-radius: 4px; background: #fff; color: #2b2f33; }
+#lift .lhint .t, body.touch #lift .lhint .k { display: none; }
+body.touch #lift .lhint .t { display: inline; }
+#lift .lclose {
+  position: absolute; top: -12px; right: -12px; width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer;
+  background: #2b2f33; color: #fff; font-size: 15px; box-shadow: 0 2px 6px rgba(0,0,0,.4); touch-action: none;
+}
+body.touch #lift { right: auto; left: 50%; top: auto; bottom: max(150px, calc(env(safe-area-inset-bottom) + 140px)); transform: translateX(-50%); }
+body.touch #lift .lbtns { grid-template-columns: repeat(var(--cols, 4), 52px); }
+body.touch #lift .lbtns button { width: 52px; height: 52px; }
+@keyframes liftInT { from { opacity: 0; } }
+body.touch #lift { animation: liftInT .25s ease; }
+body.dying #lift { display: none !important; }
+
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 50; }
+body.dying #topbar, body.dying #radar, body.dying #speed, body.dying #prompt, body.dying #toast, body.dying #bubbles, body.dying #wanted, body.dying #crime,
+body.dying #bustbar, body.dying #busted, body.dying #crosshair, body.dying #hpbox, body.dying #weapon, body.dying #hurt, body.dying #pauseBtn, body.dying #touch { display: none !important; }

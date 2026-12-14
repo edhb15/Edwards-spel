@@ -3,7 +3,8 @@
 // a column of recessed balconies; and real shop fronts with glass doors.
 // Every ground floor you can enter is a "unit". Its walls, windows, floor and ceiling are built here
 // together with the rest of the city (so you can look in through the windows from the street).
-// The furniture is added by interiors.js when you come close.
+// The furniture is added by interiors.js when you come close. The floors above the lobby of an
+// apartment building are listed here (bld.levels) and made by floors.js when you go up.
 import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
 import { GB, col } from './geo.js';
@@ -207,8 +208,9 @@ function solids(city, F, foot, holes, h, above) {
   }
   if (above) {
     const R = F.rect(foot.u0, foot.v0, foot.u1, foot.v1);
-    city.addBox(R.x0, R.z0, R.x1, R.z1, above.h, above.y0);
+    return city.addBox(R.x0, R.z0, R.x1, R.z1, above.h, above.y0);
   }
+  return null;
 }
 
 // a door in the opening [a0, a1] of the wall facing n at c (outer face) that is t thick
@@ -240,7 +242,7 @@ function addUnit(city, F, U) {
 }
 
 // floor, ceiling and the inside of the walls of a unit's rooms (with holes for windows and doorways)
-function shell(city, U) {
+export function shell(city, U) {
   const H = city.hm, F = U.F;
   const wall = city.bucket(H.wall);
   const y0 = U.y, y1 = U.y + U.h;
@@ -292,7 +294,7 @@ function shell(city, U) {
 }
 
 // a window: hole in the wall, reveal, glass, frame and sill (clear = you can see in)
-function windowAt(city, F, n, c, a, w, y0, y1, o) {
+export function windowAt(city, F, n, c, a, w, y0, y1, o) {
   const H = city.hm;
   const t = o.t ?? WALL_T;
   const fc = col(o.frame || '#f6f4ee');
@@ -833,7 +835,15 @@ function bandSolids(city, F, units, ceilY, top) {
     const d = U.door;
     holes.push({ u0: d.dc - d.dw / 2, v0: -0.01, u1: d.dc + d.dw / 2, v1: U.v0 + 0.01 });
   }
-  solids(city, F, { u0: 0, v0: 0, u1: F.W, v1: F.D }, holes, ceilY, { y0: ceilY, h: top });
+  return solids(city, F, { u0: 0, v0: 0, u1: F.W, v1: F.D }, holes, ceilY, { y0: ceilY, h: top });
+}
+// the floors you can go up to from an apartment lobby (made by floors.js when you get there)
+function upstairs(units, bld) {
+  for (const U of units) {
+    if (U.kind !== 'lobby') continue;
+    U.bld = bld;
+    bld.lobby = U;
+  }
 }
 
 // pick shops for a front of width W: one or two shops, maybe with an apartment entrance
@@ -934,7 +944,10 @@ export function walkup(city, L, r) {
     const [x, z] = Rf.p(r.range(2.5, Rf.W - 2.5), r.range(Rf.D * 0.3, Rf.D - 2.5));
     waterTank(city, x, top, z, r);
   }
-  bandSolids(city, F, units, shopTop - 0.4, top + 1);
+  const above = bandSolids(city, F, units, shopTop - 0.4, top + 1);
+  const levels = [];
+  for (let k = 0; k < floors; k++) levels.push({ y: shopTop + k * fh + 0.02, h: fh - 0.34 });
+  upstairs(units, { F, levels, front: 0.4, above, seed: Math.abs(Math.floor(L.x0 * 7919 + L.z0 * 104729)), kind: 'walkup' });
   city.footprints.push([L.x0, L.z0, L.x1, L.z1, top]);
   return top;
 }
@@ -1063,8 +1076,13 @@ export function panelBlock(city, L, r, { enter = true } = {}) {
     const [x, z] = F.p(W * 0.5, D * 0.5);
     city.metal.box(x - 0.04, top + 0.38, z - 0.04, x + 0.04, top + 6, z + 0.04, col('#9a9da0'));
   }
-  if (units.length) bandSolids(city, F, units, gTop - 0.4, top + 1);
-  else city.addBox(L.x0, L.z0, L.x1, L.z1, top + 1);
+  if (units.length) {
+    const above = bandSolids(city, F, units, gTop - 0.4, top + 1);
+    const levels = [{ y: gTop + 0.02, h: podFl - 0.36 }];
+    // (the tower floors have the column of balconies in front of them)
+    for (let j = 0; j < n; j++) levels.push({ y: podTop + 0.22 + j * tfh + 0.02, h: tfh - 0.34, recess: n0 >= 0 ? [n0, n1, dn] : null });
+    upstairs(units, { F, levels, front: n0 >= 0 ? dn + 0.4 : 0.4, above, seed: Math.abs(Math.floor(L.x0 * 7919 + L.z0 * 104729)), kind: 'panel' });
+  } else city.addBox(L.x0, L.z0, L.x1, L.z1, top + 1);
   city.footprints.push([L.x0, L.z0, L.x1, L.z1, top]);
   return top;
 }

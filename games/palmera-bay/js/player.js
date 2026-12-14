@@ -21,6 +21,7 @@ export class Player {
     this.mode = 'foot'; // foot | car
     this.st = { speed: 0, turn: 0, mode: null, arms: null, look: { yaw: 0, pitch: 0 }, seatH: 0.46 };
     this.seat = null;
+    this.level = null; // the height of the floor you are on upstairs in a building (null: down in the street)
     this.swimming = false;
     this.air = 0;
     this.stumbleT = 0;
@@ -61,6 +62,11 @@ export class Player {
     this.h.root.rotation.y = this.dir;
   }
 
+  // the floor under your feet (on an upper floor of a building it is that floor)
+  ground(x, z) {
+    return this.level != null ? this.level : groundHeight(x, z);
+  }
+
   // on foot
   update(dt, input, camYaw, ctx) {
     const st = this.st;
@@ -70,7 +76,7 @@ export class Player {
       // knocked out: lying on the ground until you wake up in hospital
       this.vx = this.vz = this.vy = 0;
       if (this.seat) this.standUp(ctx);
-      this.y = this.swimming ? damp(this.y, WATER_Y - 0.2, 4, dt) : damp(this.y, groundHeight(this.x, this.z), 10, dt);
+      this.y = this.swimming ? damp(this.y, WATER_Y - 0.2, 4, dt) : damp(this.y, this.ground(this.x, this.z), 10, dt);
       st.mode = 'ko';
       st.speed = st.turn = 0;
       st.look = null;
@@ -90,7 +96,7 @@ export class Player {
       wz /= wl;
     }
     const sprint = input.down('ShiftLeft', 'ShiftRight', 'btn:sprint');
-    const depth = WATER_Y - groundHeight(this.x, this.z);
+    const depth = WATER_Y - this.ground(this.x, this.z);
     this.swimming = depth > 1.15 && this.y < WATER_Y - 0.5;
     const wading = !this.swimming && depth > 0.35;
     let vmax;
@@ -129,7 +135,7 @@ export class Player {
       // move with a step-height rule (curbs yes, walls no)
       const ox = this.x, oz = this.z;
       const tryMove = (nx, nz) => {
-        const g = groundHeight(nx, nz);
+        const g = this.ground(nx, nz);
         if (g - this.y > 0.5 && !this.swimming) return false;
         this.x = nx;
         this.z = nz;
@@ -143,7 +149,7 @@ export class Player {
       this.x = clamp(this.x, BOUNDS.x0 + 1, BOUNDS.x1 - 2);
       this.z = clamp(this.z, BOUNDS.z0 + 1, BOUNDS.z1 - 1);
       // vertical
-      const g = groundHeight(this.x, this.z);
+      const g = this.ground(this.x, this.z);
       if (this.swimming) {
         this.vy = 0;
         const sy = WATER_Y - 1.28 + (ctx.wave ? ctx.wave(this.x, this.z) : 0);
@@ -277,7 +283,7 @@ export class Player {
     }
     this.x = s.x + best[0];
     this.z = s.z + best[1];
-    this.y = groundHeight(this.x, this.z);
+    this.y = this.ground(this.x, this.z);
   }
 
   hide(v) {
@@ -328,6 +334,20 @@ export class CameraRig {
         this.pitch = damp(this.pitch, 0.2, 1.5, dt);
       }
       this.pivot.lerp(_t, 1 - Math.exp(-14 * dt));
+    } else if (target.player.dead) {
+      // down: the camera drifts up and away and slowly circles you, zooming in a little as it goes
+      const p = target.player, t = Math.max(0, target.deathT || 0);
+      if (!this.dying) {
+        this.dying = true;
+        this.spin = Math.random() < 0.5 ? -1 : 1;
+        this.pitch = Math.max(this.pitch, 0.25);
+      }
+      this.yaw += dt * this.spin * lerp(0.42, 0.13, Math.min(1, t / 2.5));
+      this.pitch = damp(this.pitch, 0.78, 0.55, dt);
+      _t.set(p.x, p.y + 0.45, p.z);
+      dist = lerp(3.2, 8.5, Math.min(1, t / 5.5) * (2 - Math.min(1, t / 5.5)));
+      fov = 44;
+      this.pivot.lerp(_t, 1 - Math.exp(-4 * dt));
     } else {
       const p = target.player;
       const sitting = !!p.seat;
@@ -348,7 +368,7 @@ export class CameraRig {
         this.pivotJump = false;
       }
     }
-    this.fov = damp(this.fov, fov, 3, dt);
+    this.fov = damp(this.fov, fov, this.dying ? 0.7 : 3, dt);
     const cp = Math.cos(this.pitch), sp2 = Math.sin(this.pitch);
     _d.set(-Math.sin(this.yaw) * cp, sp2, -Math.cos(this.yaw) * cp); // from pivot towards the camera
     // keep the camera out of buildings
@@ -358,7 +378,8 @@ export class CameraRig {
     this.cur = want < this.cur ? damp(this.cur, want, 25, dt) : damp(this.cur, want, 3, dt);
     const cam = this.camera;
     cam.position.copy(this.pivot).addScaledVector(_d, this.cur);
-    const g = groundHeight(cam.position.x, cam.position.z);
+    const lv = target.player && !target.car ? target.player.level : null;
+    const g = lv != null ? lv : groundHeight(cam.position.x, cam.position.z);
     cam.position.y = Math.max(cam.position.y, Math.max(g, onPier(cam.position.x, cam.position.z) ? g : WATER_Y) + 0.28);
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt * 2.5);
@@ -372,5 +393,11 @@ export class CameraRig {
       cam.fov = this.fov;
       cam.updateProjectionMatrix();
     }
+  }
+  // back on your feet: a normal camera straight away
+  endDeath() {
+    this.dying = false;
+    this.fov = 60;
+    this.cur = this.dist;
   }
 }
