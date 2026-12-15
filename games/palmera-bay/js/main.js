@@ -3,6 +3,9 @@ import * as THREE from '../lib/three.min.js';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from '../lib/three.min.js';
 import { City, groundHeight, onPier, placeName, BEACH_X, WATER_Y, WATERLINE } from './city.js';
 import { Env } from './env.js';
+import { Airport } from './airport.js';
+import { Planes } from './planes.js';
+import { Topple } from './topple.js';
 import { People, TALK_R } from './npc.js';
 import { Interiors } from './interiors.js';
 import { Floors } from './floors.js';
@@ -152,11 +155,13 @@ sound.radioOn = settings.radio;
 const env = new Env(renderer, scene, q);
 env.speed = settings.timeSpeed;
 const city = new City(scene, q);
+const airport = new Airport(city);
 const people = new People(scene, city, q);
-let cars, player, rig, interiors, floors, police, fx, arsenal;
+let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple;
 let state = 'loading';
 let time = 0;
 let car = null; // the car you are driving
+let plane = null; // the plane you are flying
 
 const frustum = new THREE.Frustum(), projM = new THREE.Matrix4(), sph = new THREE.Sphere(new THREE.Vector3(), 2.2);
 const inView = (x, z) => {
@@ -219,6 +224,9 @@ async function boot() {
   rig.yaw = params.get('yaw') ? parseFloat(params.get('yaw')) : player.dir;
   rig.pivotJump = true;
   cars.populate(player);
+  planes = new Planes(scene, city, airport);
+  env.reflective.add(planes.mat);
+  MARKS.push({ x: -674, z: 0, icon: '✈️' });
   police = new Police(scene, city, cars, people, q);
   police.init(player);
   police.interiors = interiors;
@@ -228,10 +236,21 @@ async function boot() {
   arsenal = new Arsenal(scene, city, fx, q);
   arsenal.init({ cars, people, police, player, sound });
   police.arsenal = arsenal;
+  arsenal.planes = planes;
+  // lamps, traffic lights, hydrants and bins that can be knocked over
+  topple = new Topple(scene, city, fx);
+  topple.sound = sound;
+  arsenal.props = topple;
+  city.onRam = (p, ram) => topple.ram(p, ram.v, ram.fx, ram.fz);
+  topple.onFall = (p, why) => {
+    if (why === 'blast' || player.dead || Math.hypot(p.x - player.x, p.z - player.z) > 90) return;
+    police.crime('vandal', p.x, p.z);
+  };
   MARKS.push({ x: arsenal.hospital.x, z: arsenal.hospital.z, icon: '🏥' });
   hookEvents();
   hookPolice();
   hookWeapons();
+  hookPlanes();
   ui.progress('Opening the beach bar', 0.95);
   // a first frame so that the people spawn around you
   env.update(0, focusVec());
@@ -258,6 +277,7 @@ async function boot() {
 
 const _focus = new THREE.Vector3();
 function focusVec() {
+  if (plane) return _focus.set(plane.x, plane.mid, plane.z);
   if (car) return _focus.set(car.x, car.y, car.z);
   return _focus.set(player.x, player.y, player.z);
 }
@@ -425,6 +445,11 @@ function hookPolice() {
       car = null;
       player.hide(false);
     }
+    if (plane) {
+      planes.leave(plane);
+      plane = null;
+      player.hide(false);
+    }
     if (player.seat) {
       people.taken.delete(player.seat);
       player.seat = null;
@@ -501,6 +526,7 @@ function die() {
   player.dead = true;
   deadT = 0;
   if (car) exitCar(true);
+  if (plane) exitPlane(true);
   if (player.seat) {
     people.taken.delete(player.seat);
     player.seat = null;
@@ -810,6 +836,85 @@ function exitCar(force = false) {
   sound.bump();
 }
 
+// ------------------------------------------------------------------ planes
+const planeInput = { throttle: 0, roll: 0, pitch: 0, brake: false };
+function enterPlane(p) {
+  const stolen = planes.takeOver(p);
+  plane = p;
+  player.hide(true);
+  rig.yaw = p.h;
+  rig.pitch = 0.16;
+  rig.pivotJump = true;
+  sound.bump();
+  if (stolen) police.crime('plane', p.x, p.z);
+  ui.toast(touch ? '▲▼ throttle · joystick to steer · pull it down to climb' : 'W/S throttle · A/D steer and bank · ↓ climb · ↑ dive · Space brakes', 5);
+}
+function exitPlane(force = false) {
+  const p = plane;
+  if (!force && (p.air || p.v > 3)) {
+    ui.toast(p.air ? 'Land first! 🛬' : 'Stop first!', 1.5);
+    return;
+  }
+  const o = planes.exitPoint(p, new THREE.Vector3());
+  if (p.state === 'off') o.set(p.x, p.y, p.z); // it blew up
+  else planes.leave(p);
+  player.x = o.x;
+  player.z = o.z;
+  player.y = groundHeight(o.x, o.z);
+  player.vx = player.vz = player.vy = 0;
+  player.dir = p.h;
+  player.hide(false);
+  player.sync();
+  plane = null;
+  rig.pivotJump = true;
+  sound.bump();
+}
+function flyPlane(dt, caught) {
+  const p = plane, inp = planeInput;
+  if (caught) Object.assign(inp, { throttle: -1, roll: 0, pitch: 0, brake: true });
+  else {
+    const joy = input.joy && input.joy.id !== null ? input.joy : null;
+    inp.throttle = (input.down('KeyW', 'btn:up') ? 1 : 0) - (input.down('KeyS', 'btn:down') ? 1 : 0);
+    inp.roll = clamp((input.down('KeyD', 'ArrowRight') ? 1 : 0) - (input.down('KeyA', 'ArrowLeft') ? 1 : 0) + (joy ? joy.x : 0), -1, 1);
+    inp.pitch = clamp((input.down('ArrowDown') ? 1 : 0) - (input.down('ArrowUp') ? 1 : 0) + (joy ? joy.y : 0), -1, 1);
+    inp.brake = input.down('Space', 'btn:jump');
+  }
+  planes.fly(p, dt, inp, {
+    onLand: (q, vy) => {
+      sound.bump();
+      rig.shake = Math.max(rig.shake, Math.min(0.6, vy / 8));
+      if (vy < 3.5) ui.toast('Nice landing! 🛬', 2);
+    },
+    onBump: () => {
+      sound.crash(4);
+      rig.shake = Math.max(rig.shake, 0.4);
+    },
+  });
+}
+// a big bang where a plane came down (or blew up on the ground)
+function planeBoom(q, x, y, z) {
+  arsenal.explode({ x, y, z, m: { L: 6 } }, { camera, rig });
+  fx.explosion(x + (Math.random() - 0.5) * 6, y + 2, z + (Math.random() - 0.5) * 6, q.kind === 'jet' ? 1.8 : 1.2);
+  if (q.kind === 'jet') fx.explosion(x, y + 4, z, 1.4);
+  const d = Math.hypot(x - player.x, z - player.z);
+  if (d < 160) police.crime('explosion', x, z);
+  // anything else close to it goes up too
+  for (const o of planes.list) if (o !== q && o.state !== 'off' && o.owner !== 'player' && Math.hypot(o.x - x, o.z - z) < 14) planes.damage(o, 200);
+  if (!plane && !car && d < 16 && !player.dead) hurtPlayer(150 * (1 - d / 16) + 20);
+}
+function hookPlanes() {
+  planes.onCrash = (q, x, y, z, why) => {
+    planeBoom(q, x, y, z);
+    if (plane === q) {
+      exitPlane(true);
+      player.y = y > 1 ? Math.max(groundHeight(x, z), y - 3) : player.y;
+      hurtPlayer(9999);
+      ui.toast(why === 'sea' ? 'Splash! You flew into the sea.' : why === 'plane' ? 'Mid-air collision!' : 'You crashed the plane!', 3);
+    }
+  };
+  planes.onExplode = (q, x, y, z) => planeBoom(q, x, y, z);
+}
+
 function nearest(list, x, z, r, filter) {
   let best = null, bd = r;
   for (const o of list) {
@@ -848,7 +953,15 @@ function frame(now) {
   if (lift && (!live || car)) closeLift();
   if (lift) liftKeys();
   const free = live && !travel && !lift;
-  if (!car) {
+  if (plane) {
+    if (playing && !player.dead) {
+      flyPlane(wdt, caught);
+      if (plane && !plane.air && plane.v < 3) {
+        prompt = touch ? 'Get out' : '<b>F</b> Get out';
+        if (input.hit('KeyF', 'btn:car') && !caught) exitPlane();
+      }
+    }
+  } else if (!car) {
     if (free) {
       // talk, sit, drive, the lift and the stairs
       const here = player.unit || null;
@@ -857,6 +970,7 @@ function frame(now) {
       const door = player.seat ? null : interiors.doorNear(player);
       const doorFirst = door && (!talkTo || Math.hypot(door.x - player.x, door.z - player.z) < Math.hypot(talkTo.x - player.x, talkTo.z - player.z) - 0.3);
       const near = player.level == null ? cars.nearestCar(player.x, player.z, 2.4) : null;
+      const nearPlane = !near && player.level == null && !player.unit && !player.seat ? planes.nearest(player.x, player.z, player.y) : null;
       const stealable = near && near.state !== 'parked' && Math.abs(near.v) < 7;
       const shop = player.unit && player.unit.kind === 'shop' && !player.seat ? player.unit : null;
       const k = touch ? '' : '<b>E</b> ';
@@ -868,6 +982,7 @@ function frame(now) {
       else if (city.benches.some((s) => Math.abs(s.x - player.x) + Math.abs(s.z - player.z) < 1.8 && Math.abs(s.y - player.y) < 1 && !people.taken.has(s))) prompt = k + 'Sit down';
       const add = (t) => (prompt = (prompt ? prompt + '&nbsp;&nbsp; ' : '') + t);
       if (near && !player.seat && (near.state === 'parked' || stealable)) add(f + (near.police ? 'Steal the police car' : near.state === 'parked' ? 'Drive' : 'Steal the car'));
+      if (nearPlane) add(f + (nearPlane.owner === 'left' ? 'Fly the plane' : 'Steal the ' + nearPlane.spec.crew) + ' ✈️');
       if (shop) add((touch ? '' : '<b>G</b> ') + 'Grab something');
       document.body.classList.toggle('cangrab', !!shop);
       if (shop && input.hit('KeyG', 'btn:grab')) grab(shop);
@@ -878,7 +993,8 @@ function frame(now) {
         else if (!people.talk(player.x, player.z, player.dir, { hour: env.hour, player })) player.trySit(people);
       }
       if (input.hit('KeyF', 'btn:car') && !player.seat) {
-        if (!near) ui.toast('Find a car to drive', 1.6);
+        if (nearPlane) enterPlane(nearPlane);
+        else if (!near) ui.toast('Find a car to drive', 1.6);
         else if (near.state === 'parked') takeParked(near);
         else if (stealable) carjack(near);
         else ui.toast('Too fast! Wait until it slows down.', 1.6);
@@ -938,48 +1054,65 @@ function frame(now) {
 
   env.update(wdt, focusVec());
   city.update(wdt, env.night, time);
+  airport.update(wdt, env.night);
+  if (Math.abs(player.x + 674) < 160 && Math.abs(player.z) < 220) airport.doorsUpdate(wdt, [car ? null : player, ...people.near(-674, 0, 110)]);
   const night = env.night;
-  if (state !== 'loading') police.update(wdt, { player, car, inView, night, camera });
+  if (state !== 'loading') police.update(wdt, { player, car: car || plane, inView, night, camera });
   cars.update(wdt, {
-    focus: focusVec(), player: car ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night,
+    focus: focusVec(), player: car || plane ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night,
     onHonk: (c) => sound.honk(Math.hypot(c.x - player.x, c.z - player.z)),
   });
   people.update(wdt, peopleCtx(false));
-  interiors.update(wdt, player, !!car);
-  arsenal.update(wdt, { player, car, camera, rig, inView, live, touch, wantAim: live && input.down('Mouse2'), fireHeld: live && !car && input.down('Mouse0', 'btn:fire') });
+  planes.update(wdt, { hour: env.hour, camPos: camera.position, focus: focusVec(), night });
+  topple.update(wdt, camera.position);
+  interiors.update(wdt, player, !!(car || plane));
+  arsenal.update(wdt, { player, car: car || plane, camera, rig, inView, live, touch, wantAim: live && input.down('Mouse2'), fireHeld: live && !car && !plane && input.down('Mouse0', 'btn:fire') });
   fx.update(wdt);
   // health comes back slowly when nothing has hit you for a while; knocked out: off to hospital
   hurtT += wdt;
   if (!player.dead && player.hp < 100 && hurtT > 7) player.hp = Math.min(100, player.hp + wdt * 5);
   if (player.dead && state !== 'pause') deathScene(dt);
-  if (car) {
-    player.x = car.x;
-    player.z = car.z;
-    player.y = car.y;
+  const ride = car || plane;
+  if (ride) {
+    player.x = ride.x;
+    player.z = ride.z;
+    player.y = ride.y;
   }
-  rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, car ? { car } : { player, aim: arsenal.aiming && !player.dead, deathT: deadT }, settings, time);
+  rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, plane ? { plane } : car ? { car } : { player, aim: arsenal.aiming && !player.dead, deathT: deadT }, settings, time);
+  // high up you see further, through less haze
+  const camY = camera.position.y;
+  if (camY > 30) scene.fog.density *= lerp(1, 0.4, clamp((camY - 30) / 500, 0, 1));
+  const far = 1600 + clamp(camY - 40, 0, 600) * 4;
+  if (Math.abs(camera.far - far) > 20) {
+    camera.far = far;
+    camera.updateProjectionMatrix();
+  }
   camera.updateMatrixWorld();
   projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(projM);
+  // far parts of town are not drawn (higher up you see further)
+  city.cull(camera.position.x, camera.position.z, CULL[q.name] + Math.max(0, camera.position.y - 20) * 2.5);
 
   // HUD
   if (state !== 'loading') {
     ui.clock(env.hour);
     const f = focusVec();
     ui.setPlace(!car && interiors.inside ? interiors.inside.name : placeName(f.x, f.z));
-    ui.radar(city, f.x, f.z, car ? car.h : player.dir, rig.yaw, MARKS.concat(police.blips()));
-    ui.speed(car ? car.v : null);
+    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(police.blips()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
+    if (plane) ui.flight(plane);
+    else ui.speed(car ? car.v : null);
     ui.prompt(live ? prompt : null);
     ui.health(player.hp, player.armor);
     const G = arsenal.gun;
     ui.weapon(arsenal.cur, arsenal.icons[arsenal.cur]);
     const focal = innerHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
     const spread = (input.down('Mouse2') || touch ? G.spread : G.hip) || 0;
-    ui.crosshair(live && !car && !G.melee && !player.swimming && !player.seat, (spread + arsenal.spreadNow) * focal * (1 + Math.hypot(player.vx, player.vz) * 0.12), arsenal.hitT > 0, arsenal.aimW > 0.5);
+    ui.crosshair(live && !car && !plane && !G.melee && !player.swimming && !player.seat, (spread + arsenal.spreadNow) * focal * (1 + Math.hypot(player.vx, player.vz) * 0.12), arsenal.hitT > 0, arsenal.aimW > 0.5);
     ui.wanted(police.stars, police.stars > 0 && !police.seen && police.unseenT > 0.6);
     ui.bust(police.stars > 0 ? police.bustT / 2.4 : 0);
-    if (car) document.body.classList.remove('cangrab');
+    if (ride) document.body.classList.remove('cangrab');
     document.body.classList.toggle('driving', !!car);
+    document.body.classList.toggle('flying', !!plane);
     ui.update(dt);
     const list = [];
     for (const n of people.active) {
@@ -1001,7 +1134,8 @@ function frame(now) {
   for (const c of cars.cars) if (c.state === 'traffic') trafficDist = Math.min(trafficDist, Math.hypot(c.x - player.x, c.z - player.z));
   const bar = city.bar;
   sound.update(dt, {
-    x: player.x, night, inCar: !!car, carV: car ? car.v : 0, throttle: carInput.throttle * (car ? 1 : 0), skid: car && carInput.handbrake && Math.abs(car.v) > 5,
+    x: player.x, night, inCar: !!car, carV: car ? car.v : 0, throttle: carInput.throttle * (car ? 1 : 0),
+    prop: plane && plane.kind === 'light' ? plane.throttle : null, jet: Math.max(planes.noise.jet, plane && plane.kind === 'jet' ? 0.25 + plane.throttle * 0.45 : 0), jetPitch: plane ? plane.throttle : 0.6, skid: car && carInput.handbrake && Math.abs(car.v) > 5,
     horn: car && !car.police && input.down('KeyH', 'btn:horn') && playing, trafficDist, barDist: bar ? Math.hypot(bar.x - player.x, bar.z - player.z) : undefined,
     siren: state === 'play' ? police.sirenDist(player.x, player.z) : 999, heli: state === 'play' ? police.heliDist(player.x, player.z) : 999,
     party: smooth01((env.hour >= 12 ? env.hour - 19 : env.hour + 5) * 0.8) * (env.hour >= 12 || env.hour < 3.5 ? 1 : 0),
@@ -1039,6 +1173,7 @@ function frame(now) {
 }
 const _bub = new THREE.Vector3();
 const smooth01 = (x) => clamp(x, 0, 1);
+const CULL = { low: 560, medium: 720, high: 900 };
 const MARKS = [
   { x: 296, z: 22, icon: '🍹' },
   { x: 410, z: 0, icon: '🎣' },
@@ -1064,9 +1199,11 @@ function sim(n, dt = 0.05) {
     police.update(dt, { player, car, inView, night: env.night, camera });
     cars.update(dt, { focus: focusVec(), player: car ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night: env.night });
     people.update(dt, peopleCtx(false));
+    planes.update(dt, { hour: env.hour, camPos: camera.position, focus: focusVec(), night: env.night });
+    topple.update(dt, camera.position);
     interiors.update(dt, player, !!car);
     arsenal.update(dt, { player, car, camera, rig, inView, live: false, touch });
     fx.update(dt);
   }
 }
-window.palmera = { sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, env, city, people, get cars() { return cars; }, settings, play, enterCar, exitCar };
+window.palmera = { sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, settings, play, enterCar, exitCar };

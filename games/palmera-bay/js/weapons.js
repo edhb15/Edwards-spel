@@ -7,7 +7,7 @@ import * as THREE from '../lib/three.min.js';
 import { GB, col } from './geo.js';
 import { B } from './human.js';
 import { clamp, damp, rng, store } from './util.js';
-import { groundHeight, WATER_Y, onPier } from './city.js';
+import { groundHeight, WATER_Y, onPier, X0, XE, Z0, ZE } from './city.js';
 import * as T from './textures.js';
 
 const BLADE = 0.6; // with a long gun you stand turned this much to the right of the target
@@ -186,6 +186,8 @@ function frame(fwd, upHint = UPV) {
   return _q4.setFromRotationMatrix(_m4);
 }
 const local = (out, pos, q, off) => out.set(off[0], off[1], off[2]).applyQuaternion(q).add(pos);
+// what a bullet throws up where it lands: sparks off metal, dust off the rest
+const impactKind = (k) => (k === 'car' || k === 'heli' || k === 'plane' || k === 'prop' ? 'car' : k);
 
 // ------------------------------------------------------------------ the arsenal
 export class Arsenal {
@@ -274,8 +276,9 @@ export class Arsenal {
   // ------------------------------------------------------------------ pickups
   buildPickups() {
     const r = rng(4242);
-    const nodes = this.city.nodes.filter((n) => Math.abs(n.x) < 250 && Math.abs(n.z) < 250);
-    const kinds = ['pistol', 'smg', 'smg', 'shotgun', 'shotgun', 'rifle', 'rifle', 'health', 'health', 'health', 'health', 'armor', 'armor', 'armor', 'smg', 'shotgun', 'health', 'armor'];
+    const nodes = this.city.nodes.filter((n) => n.x > X0 && n.x < XE - 2 && n.z > Z0 && n.z < ZE);
+    const kinds = ['pistol', 'smg', 'smg', 'shotgun', 'shotgun', 'rifle', 'rifle', 'health', 'health', 'health', 'health', 'armor', 'armor', 'armor', 'smg', 'shotgun', 'health', 'armor',
+      'pistol', 'smg', 'rifle', 'shotgun', 'health', 'health', 'armor', 'health', 'armor', 'rifle'];
     const spots = [];
     const far = (x, z) => spots.every((s) => Math.hypot(s[0] - x, s[1] - z) > 42);
     // a few on the beach and the pier too
@@ -469,7 +472,22 @@ export class Arsenal {
         if (dd < 2.4 * 2.4) best = { t: tc - Math.sqrt(2.4 * 2.4 - dd), kind: 'heli', obj: H, nx: -d.x, ny: -d.y, nz: -d.z };
       }
     }
+    // planes
+    if (this.planes) {
+      const ph = this.planes.cast(o, d, best.t, skip);
+      if (ph && ph.t < best.t) best = ph;
+    }
+    // street lamps, traffic lights, hydrants and bins
+    if (this.props) {
+      const ph = this.props.cast(o, d, best.t);
+      if (ph && ph.t < best.t) best = ph;
+    }
     return best;
+  }
+  // damage to whatever the player rides in
+  hurtRide(r, dmg) {
+    if (r.spec) this.planes.damage(r, dmg * 1.5);
+    else this.cars.damage(r, dmg);
   }
   hitCylinder(o, d, x, z, r, y0, y1, max) {
     const ox = o.x - x, oz = o.z - z;
@@ -718,7 +736,7 @@ export class Arsenal {
       const ex = mz.x + d.x * hit.t, ey = mz.y + d.y * hit.t, ez = mz.z + d.z * hit.t;
       if (i < 3 || hit.kind) this.fx.shot(mz.x, mz.y, mz.z, ex, ey, ez);
       if (!hit.kind) continue;
-      this.fx.impact(ex, ey, ez, hit.nx, hit.ny, hit.nz, hit.kind === 'person' ? 'person' : hit.kind === 'car' || hit.kind === 'heli' ? 'car' : hit.kind);
+      this.fx.impact(ex, ey, ez, hit.nx, hit.ny, hit.nz, impactKind(hit.kind));
       if (hit.kind === 'person') {
         const n = hit.obj, res = this.people.hurt(n, G.dmg, d.x, d.z);
         if (!res) continue;
@@ -734,6 +752,13 @@ export class Arsenal {
         anyHit = true;
         this.police.hitHeli(G.dmg * 0.25);
         crimes.add('shootcop');
+      } else if (hit.kind === 'plane') {
+        anyHit = true;
+        this.planes.damage(hit.obj, G.dmg * 0.22);
+        if (this.sound) this.sound.ricochet(hit.t);
+      } else if (hit.kind === 'prop') {
+        this.props.hit(hit.obj, d.x, d.z, G.dmg, ex, ey, ez);
+        if (this.sound) this.sound.ricochet(hit.t);
       }
     }
     const fwd = dir0;
@@ -806,14 +831,15 @@ export class Arsenal {
     if (this.sound) this.sound.gun('pistol', Math.hypot(o.x - ctx.camera.position.x, o.z - ctx.camera.position.z));
     if (hit && !blocked) {
       if (ctx.car) {
-        this.cars.damage(ctx.car, 4);
+        this.hurtRide(ctx.car, 4);
         this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, -d.x, 0, -d.z, 'car');
         if (this.onPlayerHit) this.onPlayerHit(2, o);
       } else if (this.onPlayerHit) this.onPlayerHit(7 + Math.random() * 3, o);
     } else if (res.kind) {
-      const k = res.kind === 'person' ? 'ground' : res.kind === 'car' ? 'car' : res.kind;
-      this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, res.nx, res.ny, res.nz, k === 'heli' ? 'car' : k);
+      this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, res.nx, res.ny, res.nz, res.kind === 'person' ? 'ground' : impactKind(res.kind));
       if (res.kind === 'car') this.cars.damage(res.obj, 3);
+      else if (res.kind === 'plane') this.planes.damage(res.obj, 3);
+      else if (res.kind === 'prop') this.props.hit(res.obj, d.x, d.z, 20, mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end);
     }
   }
 
@@ -840,14 +866,15 @@ export class Arsenal {
     if (this.sound) this.sound.gun('rifle', Math.hypot(H.x - ctx.camera.position.x, H.z - ctx.camera.position.z, H.y - ctx.camera.position.y));
     if (hit && !blocked) {
       if (ctx.car) {
-        this.cars.damage(ctx.car, 5);
+        this.hurtRide(ctx.car, 5);
         this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, -d.x, -d.y, -d.z, 'car');
         if (this.onPlayerHit) this.onPlayerHit(2);
       } else if (this.onPlayerHit) this.onPlayerHit(9 + Math.random() * 4);
     } else if (res.kind) {
-      const k = res.kind === 'person' ? 'ground' : res.kind === 'car' ? 'car' : res.kind;
-      this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, res.nx, res.ny, res.nz, k === 'heli' ? 'car' : k);
+      this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, res.nx, res.ny, res.nz, res.kind === 'person' ? 'ground' : impactKind(res.kind));
       if (res.kind === 'car') this.cars.damage(res.obj, 3);
+      else if (res.kind === 'plane') this.planes.damage(res.obj, 3);
+      else if (res.kind === 'prop') this.props.hit(res.obj, d.x, d.z, 20, mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end);
     }
   }
 
@@ -872,6 +899,14 @@ export class Arsenal {
       const d = Math.hypot(o.x - x, o.z - z);
       if (d < 9) this.cars.damage(o, 75 * (1 - d / 9) + 10);
     }
+    if (this.planes)
+      for (const o of this.planes.list) {
+        if (o === car || o.state === 'off' || !o.root.visible) continue;
+        const d = Math.hypot(o.x - x, o.z - z, o.mid - y);
+        if (d < 12 + o.spec.L * 0.3) this.planes.damage(o, 60 * (1 - d / (12 + o.spec.L * 0.3)) + 20);
+      }
+    // the blast knocks over lamps, signals and bins
+    if (this.props) this.props.blast(x, y, z, 11);
     if (this.onExplode) this.onExplode(car, x, z);
   }
 }

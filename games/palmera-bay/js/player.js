@@ -5,7 +5,7 @@ import * as THREE from '../lib/three.min.js';
 import { createHuman, randomLook } from './human.js';
 import { Animator } from './anim.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle, rng } from './util.js';
-import { groundHeight, WATER_Y, BOUNDS, onPier } from './city.js';
+import { groundHeight, WATER_Y, clampWorld, onPier } from './city.js';
 
 export class Player {
   constructor(scene, city, q) {
@@ -146,8 +146,7 @@ export class Player {
       }
       this.city.collide(this, 0.32, this.y);
       this.collideCars(ctx.cars);
-      this.x = clamp(this.x, BOUNDS.x0 + 1, BOUNDS.x1 - 2);
-      this.z = clamp(this.z, BOUNDS.z0 + 1, BOUNDS.z1 - 1);
+      clampWorld(this);
       // vertical
       const g = this.ground(this.x, this.z);
       if (this.swimming) {
@@ -318,11 +317,27 @@ export class CameraRig {
     this.pitch = clamp(this.pitch + input.lookY * 0.0024 * sens * invert, -0.55, 1.15);
     if (manual) this.lastManual = time;
     if (input.wheel) {
-      if (target.car) this.carDist = clamp(this.carDist + input.wheel * 0.8, 4.5, 14);
+      if (target.plane) this.planeZoom = clamp((this.planeZoom || 1) + input.wheel * 0.06, 0.5, 2);
+      else if (target.car) this.carDist = clamp(this.carDist + input.wheel * 0.8, 4.5, 14);
       else this.dist = clamp(this.dist + input.wheel * 0.4, 1.8, 8);
     }
     let dist, fov;
-    if (target.car) {
+    if (target.plane) {
+      // behind and a little above the plane, swinging round with it
+      const P = target.plane, S = P.spec;
+      _t.set(P.x, P.y + S.mid + S.L * 0.1, P.z);
+      dist = (S.cam + Math.min(P.v * 0.05, 4)) * (this.planeZoom || 1);
+      fov = 62 + Math.min(P.v * 0.08, 10);
+      if (time - this.lastManual > 1.3 && (P.v > 2 || P.air)) {
+        this.yaw = dampAngle(this.yaw, P.h, P.air ? 3 : 2, dt);
+        this.pitch = damp(this.pitch, clamp(0.16 - P.pitch * 0.8, -0.5, 0.9), 2, dt);
+      }
+      this.pivot.lerp(_t, 1 - Math.exp(-20 * dt));
+      if (this.pivotJump) {
+        this.pivot.copy(_t);
+        this.pivotJump = false;
+      }
+    } else if (target.car) {
       const car = target.car;
       _t.set(car.x, car.y + 1.45, car.z);
       const sp = Math.abs(car.v);
@@ -378,7 +393,7 @@ export class CameraRig {
     this.cur = want < this.cur ? damp(this.cur, want, 25, dt) : damp(this.cur, want, 3, dt);
     const cam = this.camera;
     cam.position.copy(this.pivot).addScaledVector(_d, this.cur);
-    const lv = target.player && !target.car ? target.player.level : null;
+    const lv = target.player && !target.car && !target.plane ? target.player.level : null;
     const g = lv != null ? lv : groundHeight(cam.position.x, cam.position.z);
     cam.position.y = Math.max(cam.position.y, Math.max(g, onPier(cam.position.x, cam.position.z) ? g : WATER_Y) + 0.28);
     if (this.shake > 0) {

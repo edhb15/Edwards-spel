@@ -11,7 +11,7 @@
 import * as THREE from '../lib/three.min.js';
 import { GB, col } from './geo.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle } from './util.js';
-import { roadPos, NB, PITCH, EDGE, groundHeight } from './city.js';
+import { roadX, roadZ, gridX, gridZ, NX, NZ, X0, XE, Z0, ZE, groundHeight } from './city.js';
 import * as T from './textures.js';
 
 const STAR_AT = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55]; // heat needed for each star
@@ -24,6 +24,7 @@ export const CRIMES = {
   hitcop: { heat: 2.5, cool: 2, text: 'You knocked over a police officer!' },
   ram: { heat: 1.2, cool: 3, text: 'You rammed a police car!' },
   copcar: { heat: 3, cool: 1, text: 'You stole a police car!' },
+  plane: { heat: 2.2, cool: 1, text: 'You stole a plane!' },
   shoplift: { heat: 1, cool: 1, text: 'Shoplifting!' },
   trespass: { heat: 1, cool: 5, text: 'Breaking into a house!' },
   shove: { heat: 0.35, cool: 1.2, text: 'Pushing people around!' },
@@ -35,11 +36,11 @@ export const CRIMES = {
   shootcop: { heat: 3, cool: 1.5, text: 'Attacking the police!' },
   copko: { heat: 4, cool: 0.6, text: 'Officer down!' },
   explosion: { heat: 2.5, cool: 2, text: 'Explosion!' },
+  vandal: { heat: 0.4, cool: 1.5, text: 'Vandalism!' },
 };
 const ANGRY = new Set(['shootcop', 'copko', 'hitcop']), ARMED = new Set(['gunfire', 'shoot', 'ko', 'explosion']);
 const PATROLS = 2;
-const gi = (v) => (v + EDGE) / PITCH;
-const ci = (i) => clamp(i, 0, NB);
+const cix = (i) => clamp(i, 0, NX), ciz = (i) => clamp(i, 0, NZ);
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
 // on the same floor (null: down in the street)
 const sameLevel = (a, b) => (a == null ? b == null : b != null && Math.abs(a - b) < 0.5);
@@ -289,9 +290,9 @@ export class Police {
     c.cop.mode = 'leave';
     c.siren = false;
     // drive to a crossing far away from you
-    const ix = Math.round(gi(c.x)), iz = Math.round(gi(c.z));
-    const px = Math.round(gi(this.lastSeen.x)), pz = Math.round(gi(this.lastSeen.z));
-    c.cop.goal = { x: roadPos(ci(ix + (ix >= px ? 3 : -3))), z: roadPos(ci(iz + (iz >= pz ? 3 : -3))) };
+    const ix = Math.round(gridX(c.x)), iz = Math.round(gridZ(c.z));
+    const px = Math.round(gridX(this.lastSeen.x)), pz = Math.round(gridZ(this.lastSeen.z));
+    c.cop.goal = { x: roadX(cix(ix + (ix >= px ? 3 : -3))), z: roadZ(ciz(iz + (iz >= pz ? 3 : -3))) };
     c.cop.wp = null;
     for (const o of c.cop.crew) o.goal = null;
   }
@@ -480,22 +481,22 @@ export class Police {
 
   // the nearest point on a road to (x, z)
   roadPoint(x, z) {
-    const ax = roadPos(ci(Math.round(gi(x)))), az = roadPos(ci(Math.round(gi(z))));
-    const cx = clamp(x, -EDGE, EDGE), cz = clamp(z, -EDGE, EDGE);
+    const ax = roadX(cix(Math.round(gridX(x)))), az = roadZ(ciz(Math.round(gridZ(z))));
+    const cx = clamp(x, X0, XE), cz = clamp(z, Z0, ZE);
     return Math.abs(x - ax) + Math.abs(cz - z) < Math.abs(z - az) + Math.abs(cx - x) ? { x: ax, z: cz } : { x: cx, z: az };
   }
 
   // steer towards the next crossing on the way to (tx, tz), keeping to a free lane
   route(c, tx, tz) {
     const cop = c.cop;
-    const G = [ci(Math.round(gi(tx))), ci(Math.round(gi(tz)))];
-    const fx = gi(c.x), fz = gi(c.z);
-    const ix = ci(Math.round(fx)), iz = ci(Math.round(fz));
-    const onNS = Math.abs(c.x - roadPos(ix)) < 7.5 && Math.abs(c.z) < EDGE + 8, onEW = Math.abs(c.z - roadPos(iz)) < 7.5 && Math.abs(c.x) < EDGE + 8;
+    const G = [cix(Math.round(gridX(tx))), ciz(Math.round(gridZ(tz)))];
+    const fx = gridX(c.x), fz = gridZ(c.z);
+    const ix = cix(Math.round(fx)), iz = ciz(Math.round(fz));
+    const onNS = Math.abs(c.x - roadX(ix)) < 7.5 && c.z > Z0 - 8 && c.z < ZE + 8, onEW = Math.abs(c.z - roadZ(iz)) < 7.5 && c.x > X0 - 8 && c.x < XE + 8;
     const hx = Math.sin(c.h), hz = Math.cos(c.h);
     const man = (a) => Math.abs(a[0] - G[0]) + Math.abs(a[1] - G[1]);
     let wp = cop.wp;
-    const atWp = wp && Math.abs(c.x - roadPos(wp[0])) < 7 && Math.abs(c.z - roadPos(wp[1])) < 7;
+    const atWp = wp && Math.abs(c.x - roadX(wp[0])) < 7 && Math.abs(c.z - roadZ(wp[1])) < 7;
     if (!wp || atWp || this.time > cop.wpT || cop.G !== G[0] * 10 + G[1]) {
       cop.wpT = this.time + 2;
       cop.G = G[0] * 10 + G[1];
@@ -506,7 +507,7 @@ export class Police {
           wp = null;
           for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
             const n = [ix + dx, iz + dz];
-            if (n[0] < 0 || n[0] > NB || n[1] < 0 || n[1] > NB) continue;
+            if (n[0] < 0 || n[0] > NX || n[1] < 0 || n[1] > NZ) continue;
             const sc = man(n) - (dx * hx + dz * hz) * 0.4;
             if (sc < bs) {
               bs = sc;
@@ -515,20 +516,20 @@ export class Police {
           }
         }
       } else if (onNS || onEW) {
-        const a = onNS ? [ix, ci(Math.floor(fz))] : [ci(Math.floor(fx)), iz];
-        const b = onNS ? [ix, ci(Math.floor(fz) + 1)] : [ci(Math.floor(fx) + 1), iz];
-        const behind = (n) => ((roadPos(n[0]) - c.x) * hx + (roadPos(n[1]) - c.z) * hz < 0 ? 1.5 : 0);
+        const a = onNS ? [ix, ciz(Math.floor(fz))] : [cix(Math.floor(fx)), iz];
+        const b = onNS ? [ix, ciz(Math.floor(fz) + 1)] : [cix(Math.floor(fx) + 1), iz];
+        const behind = (n) => ((roadX(n[0]) - c.x) * hx + (roadZ(n[1]) - c.z) * hz < 0 ? 1.5 : 0);
         wp = man(a) + behind(a) <= man(b) + behind(b) ? a : b;
       } else wp = [ix, iz]; // off the streets: back to the nearest crossing
       cop.wp = wp;
     }
     if (!wp) return null;
-    let ax = roadPos(wp[0]), az = roadPos(wp[1]);
+    let ax = roadX(wp[0]), az = roadZ(wp[1]);
     const dx = ax - c.x, dz = az - c.z, d = Math.hypot(dx, dz);
     // will the car have to turn at that crossing?
     const sx = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0, sz = sx ? 0 : Math.sign(dz);
     const nx = wp[0] + sx, nz = wp[1] + sz;
-    cop.turnAhead = man(wp) === 0 || nx < 0 || nx > NB || nz < 0 || nz > NB || man([nx, nz]) >= man(wp);
+    cop.turnAhead = man(wp) === 0 || nx < 0 || nx > NX || nz < 0 || nz > NZ || man([nx, nz]) >= man(wp);
     if (d > 18) {
       // pick the lane with more room ahead (cars ahead in your lane? use the other one)
       const ux = dx / d, uz = dz / d, rx = -uz, rz = ux;

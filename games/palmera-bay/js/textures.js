@@ -375,6 +375,31 @@ export function facade(opts) {
           ge.globalAlpha = 1;
         }
       }
+  } else if (style === 'shed') {
+    // a warehouse: ribbed metal cladding with a row of small high windows under the eaves
+    const base = new THREE.Color(wall);
+    for (let x = 0; x < S; x += 6) {
+      g.fillStyle = '#' + base.clone().multiplyScalar(0.8).getHexString();
+      g.fillRect(x, 0, 2, S);
+      g.fillStyle = '#' + base.clone().multiplyScalar(1.08).getHexString();
+      g.fillRect(x + 2, 0, 1, S);
+    }
+    for (let fy = 0; fy < FLOORS; fy += 3)
+      for (let bx = 0; bx < BAYS; bx++) {
+        if ((bx + fy) % 2) continue;
+        const x = bx * cw, y = fy * ch;
+        const wx = x + cw * 0.15, wy = y + ch * 0.15, ww = cw * 0.7, wh = ch * 0.3;
+        g.fillStyle = frame;
+        g.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
+        g.fillStyle = glass;
+        g.fillRect(wx, wy, ww, wh);
+        gr.fillStyle = 'rgb(0,25,0)';
+        gr.fillRect(wx, wy, ww, wh);
+        if (r() < lit) {
+          ge.fillStyle = `rgb(${200 + r() * 40},${210 + r() * 30},${190 + r() * 40})`;
+          ge.fillRect(wx, wy, ww, wh);
+        }
+      }
   } else if (style === 'glass') {
     // curtain wall: glass everywhere, thin mullions, spandrel bands
     for (let fy = 0; fy < FLOORS; fy++)

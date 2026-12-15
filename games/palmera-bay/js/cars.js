@@ -4,7 +4,7 @@
 import * as THREE from '../lib/three.min.js';
 import { GB } from './geo.js';
 import { rng, clamp, lerp, damp, wrapAngle, R as RAND } from './util.js';
-import { roadPos, NB, groundHeight, WATERLINE } from './city.js';
+import { roadX, roadZ, NX, NZ, groundHeight, WATERLINE, clampWorld } from './city.js';
 import * as T from './textures.js';
 
 // ------------------------------------------------------------------ models
@@ -219,12 +219,12 @@ class Path {
 }
 
 function buildNetwork() {
-  const inter = (ix, iz) => [roadPos(ix), roadPos(iz)];
+  const inter = (ix, iz) => [roadX(ix), roadZ(iz)];
   const lanes = new Map(); // "ix,iz>jx,jz"
   const key = (a, b) => a.join(',') + '>' + b.join(',');
-  const nbrs = (ix, iz) => [[ix + 1, iz], [ix - 1, iz], [ix, iz + 1], [ix, iz - 1]].filter(([x, z]) => x >= 0 && x <= NB && z >= 0 && z <= NB);
-  for (let ix = 0; ix <= NB; ix++)
-    for (let iz = 0; iz <= NB; iz++)
+  const nbrs = (ix, iz) => [[ix + 1, iz], [ix - 1, iz], [ix, iz + 1], [ix, iz - 1]].filter(([x, z]) => x >= 0 && x <= NX && z >= 0 && z <= NZ);
+  for (let ix = 0; ix <= NX; ix++)
+    for (let iz = 0; iz <= NZ; iz++)
       for (const nb of nbrs(ix, iz)) {
         const A = inter(ix, iz), Bp = inter(...nb);
         const dx = Math.sign(Bp[0] - A[0]), dz = Math.sign(Bp[1] - A[1]);
@@ -516,7 +516,12 @@ export class Cars {
   }
 
   placeOnLane(car, playerPos, r = Math.random, initial = false, avoidView = null) {
-    const lanes = this.net.lanes;
+    // only lanes that come near the right distance (the town is big: random picks mostly miss)
+    const lanes = this.net.lanes.filter((l) => {
+      const [a, b] = l.pts, mx = (a[0] + b[0]) / 2 - playerPos.x, mz = (a[1] + b[1]) / 2 - playerPos.z;
+      return Math.hypot(mx, mz) < 230 + l.length / 2;
+    });
+    if (!lanes.length) return false;
     for (let tries = 0; tries < 40; tries++) {
       const lane = lanes[Math.floor(r() * lanes.length)];
       const s = 4 + r() * (lane.length - 12);
@@ -571,7 +576,7 @@ export class Cars {
     // the light at the end of the lane
     if (car.path.kind === 'lane') {
       const [ix, iz] = car.path.to;
-      const corner = (ix === 0 || ix === NB) && (iz === 0 || iz === NB);
+      const corner = (ix === 0 || ix === NX) && (iz === 0 || iz === NZ);
       const st = corner ? 'G' : this.city.phase(ix, iz)[car.path.axis];
       const stopGap = rest - half + 0.5;
       let stop = false;
@@ -624,7 +629,7 @@ export class Cars {
     ctx.dt = dt;
     this.time += dt;
     for (const car of this.cars) {
-      if (car.state === 'traffic') this.drive(car, dt, ctx);
+      if (car.state === 'traffic' && car.path) this.drive(car, dt, ctx);
       if (car.state === 'player' || car.state === 'police') car.dirty = true;
       if (car.alarmT > 0) car.alarmT -= dt;
       if (car.hidden) continue;
@@ -671,7 +676,7 @@ export class Cars {
         }
         if (car.state !== 'traffic' || car.police) continue;
         const d = Math.hypot(car.x - ctx.focus.x, car.z - ctx.focus.z);
-        if (d > 260) this.placeOnLane(car, ctx.focus, Math.random, false, ctx.inView);
+        if (d > 260 || !car.path) this.placeOnLane(car, ctx.focus, Math.random, false, ctx.inView);
       }
     }
     this.render(ctx);
@@ -748,10 +753,13 @@ export class Cars {
     let hit = 0;
     const p = new THREE.Vector3();
     const fx = Math.sin(car.h), fz = Math.cos(car.h);
+    const ram = this._ram || (this._ram = {});
+    Object.assign(ram, { v: Math.abs(car.v), fx: fx * Math.sign(car.v || 1), fz: fz * Math.sign(car.v || 1), car });
+    this.city.rammed = 0;
     for (const off of [-m.L * 0.32, 0, m.L * 0.32]) {
       p.set(car.x + fx * off, 0, car.z + fz * off);
       const ox = p.x, oz = p.z;
-      if (this.city.collide(p, car.radius * 0.95, 0.3)) {
+      if (this.city.collide(p, car.radius * 0.95, 0.3, undefined, ram)) {
         const dx = p.x - ox, dz = p.z - oz;
         car.x += dx;
         car.z += dz;
@@ -785,10 +793,18 @@ export class Cars {
       }
       if (touched && ctx.onCarHit) ctx.onCarHit(o, Math.abs(car.v - o.v * Math.cos(o.h - car.h)));
     }
-    // keep out of the deep sea
+    // keep out of the deep sea, and inside the world
     if (car.x > WATERLINE + 4) {
       car.x = WATERLINE + 4;
       hit = Math.max(hit, 0.5);
+    }
+    const ox = car.x, oz = car.z;
+    clampWorld(car);
+    if (Math.abs(car.x - ox) + Math.abs(car.z - oz) > 0.01) hit = Math.max(hit, 0.5);
+    // knocked something over: a jolt, and a little speed lost
+    if (this.city.rammed) {
+      car.v *= 0.86;
+      if (ctx.onCrash) ctx.onCrash(Math.abs(car.v) * 0.4);
     }
     if (hit > 0.02) {
       if (Math.abs(car.v) > 4 && ctx.onCrash) ctx.onCrash(Math.abs(car.v));
