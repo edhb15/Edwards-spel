@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<script>(function(){function m(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('x')}catch(e){try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(e2){}}})})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bygg ditt liv</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#87ceeb;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#222}
+  #app{position:fixed;inset:0}
+  #scene{position:absolute;inset:0;touch-action:none}
+  #scene canvas{display:block}
+  .shake{animation:shk .35s}
+  @keyframes shk{0%,100%{transform:translate(0,0)}25%{transform:translate(-6px,3px)}50%{transform:translate(6px,-3px)}75%{transform:translate(-3px,-2px)}}
+
+  /* HUD */
+  #hud{position:absolute;top:0;left:0;right:0;padding:8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;pointer-events:none;z-index:5}
+  .chip{background:rgba(255,255,255,.92);border-radius:999px;padding:6px 12px;font-weight:800;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.18);display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .chip.money{color:#0a7a2e}.chip.money.neg{color:#c81e1e;background:#ffe1e1}
+  .bar{width:74px;height:10px;background:#ddd;border-radius:99px;overflow:hidden;display:inline-block}
+  .bar>i{display:block;height:100%;border-radius:99px;transition:width .4s}
+  #happyFill{background:linear-gradient(90deg,#ffb020,#ff7ab6)}
+  #healthFill{background:linear-gradient(90deg,#ff5a5a,#39d353)}
+
+  /* Bottom panel */
+  #bottom{position:absolute;left:0;right:0;bottom:0;padding:10px;display:flex;gap:10px;align-items:stretch;z-index:5;background:linear-gradient(transparent,rgba(20,12,50,.35) 30%)}
+  #log{flex:1 1 200px;min-width:0;background:rgba(255,255,255,.93);border-radius:16px;padding:9px 12px;font-size:14px;font-weight:700;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.2);display:flex;align-items:center}
+  #actions{display:grid;grid-template-columns:repeat(3,minmax(104px,1fr));gap:8px;flex:0 1 auto}
+  button{font-family:inherit;cursor:pointer;border:none}
+  .actBtn{background:#fff;border-radius:14px;padding:10px 8px;font-size:14px;font-weight:800;box-shadow:0 4px 0 #c9c2e8,0 6px 12px rgba(0,0,0,.18);transition:transform .08s;min-height:52px;line-height:1.2}
+  .actBtn:active{transform:translateY(3px);box-shadow:0 1px 0 #c9c2e8}
+  .actBtn:disabled{opacity:.45;cursor:default}
+  .actBtn small{display:block;font-weight:600;font-size:11px;color:#666}
+  #yearBtn{background:linear-gradient(180deg,#ffd23f,#ff9f1c);border-radius:18px;padding:12px 18px;font-size:19px;font-weight:900;box-shadow:0 5px 0 #c96a00,0 8px 16px rgba(0,0,0,.25);min-width:150px;animation:pulse 1.6s infinite}
+  #yearBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #c96a00}
+  @keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.12)}}
+  #yearBtn small{display:block;font-size:12px;font-weight:800}
+
+  /* Overlays */
+  .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;padding:12px;background:rgba(25,15,60,.35)}
+  .hidden{display:none!important}
+  .panel{background:linear-gradient(180deg,#ffffff,#f3efff);border-radius:24px;padding:22px 20px;max-width:580px;width:100%;max-height:94vh;overflow-y:auto;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35);border:4px solid #7c5cff}
+  .panel h1{font-size:clamp(30px,7vw,46px);color:#5b34d6;letter-spacing:.5px;text-shadow:0 3px 0 #d9ceff}
+  .panel h2{font-size:clamp(22px,5vw,30px);color:#5b34d6;margin-bottom:6px}
+  .ideaLine{font-size:12px;color:#999;margin:4px 0 8px}
+  .goal{font-size:16px;font-weight:700;line-height:1.45;margin:8px 0}
+  .controls{font-size:13px;color:#555;background:#efeaff;border-radius:12px;padding:8px 10px;line-height:1.4;margin:10px 0}
+  .bigBtn{background:linear-gradient(180deg,#8a63ff,#6a35e8);color:#fff;font-size:21px;font-weight:900;padding:15px 30px;border-radius:999px;box-shadow:0 6px 0 #431a9e,0 10px 20px rgba(0,0,0,.25);margin-top:12px;min-height:58px}
+  .bigBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #431a9e}
+  .lbl{font-weight:900;font-size:14px;margin:12px 0 6px;color:#5b34d6;text-align:left}
+  #nameRow{display:flex;gap:8px}
+  #nameInput{flex:1;font-size:19px;font-weight:800;padding:12px 14px;border-radius:14px;border:3px solid #c9b8ff;outline:none;min-width:0;text-transform:capitalize}
+  #nameInput:focus{border-color:#7c5cff}
+  #diceBtn{background:#ffd23f;border-radius:14px;padding:0 16px;font-size:22px;box-shadow:0 4px 0 #c96a00;min-height:52px}
+  .swatches{display:flex;gap:9px;flex-wrap:wrap}
+  .sw{width:38px;height:38px;border-radius:12px;border:3px solid transparent;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+  .sw.sel{border-color:#222;transform:scale(1.12)}
+
+  /* Job cards */
+  #jobGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .jobCard{background:#fff;border:3px solid #d9ceff;border-radius:18px;padding:13px 10px;text-align:center;box-shadow:0 4px 10px rgba(0,0,0,.12);transition:transform .1s}
+  .jobCard:active{transform:scale(.97)}
+  .jobCard:disabled{opacity:.5}
+  .jobCard .em{font-size:30px}
+  .jobCard .jn{font-weight:900;font-size:16px;margin:3px 0}
+  .jobCard .pay{color:#0a7a2e;font-weight:900;font-size:14px}
+  .jobCard .jd{font-size:12px;color:#666;line-height:1.3;margin-top:3px}
+  .jobCard .lock{font-size:12px;font-weight:800;color:#b45309;margin-top:4px}
+
+  /* Modal cards */
+  .optBtn{display:block;width:100%;text-align:left;background:#fff;border:3px solid #d9ceff;border-radius:16px;padding:12px 14px;margin-top:10px;font-size:16px;font-weight:900;box-shadow:0 4px 10px rgba(0,0,0,.12);line-height:1.3}
+  .optBtn:active{transform:scale(.985)}
+  .optBtn small{display:block;font-weight:600;font-size:13px;color:#555;margin-top:2px}
+  .optBtn .cost{color:#0a7a2e}
+  .optBtn .cost.bad{color:#c81e1e}
+  .micon{font-size:52px}
+  .mdisc{font-size:15px;line-height:1.45;color:#333;margin:8px 0 4px}
+
+  /* Toast & floaters */
+  #toast{position:absolute;top:64px;left:50%;transform:translate(-50%,-16px);background:#22124d;color:#fff;font-weight:900;font-size:16px;padding:11px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:all .25s;z-index:40;max-width:92vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .floater{position:absolute;font-weight:900;font-size:19px;pointer-events:none;z-index:30;text-shadow:0 2px 0 rgba(255,255,255,.85);animation:floatUp 1.9s ease-out forwards}
+  @keyframes floatUp{0%{transform:translateY(0) scale(.7);opacity:0}15%{opacity:1;transform:translateY(-14px) scale(1.15)}100%{transform:translateY(-110px);opacity:0}}
+  #hint{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.45);color:#fff;font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;z-index:4;pointer-events:none;white-space:nowrap}
+
+  @media (max-width:640px){
+    #bottom{flex-wrap:wrap;padding:8px}
+    #log{flex:1 1 100%;order:2;font-size:13px;padding:7px 10px}
+    #actions{flex:1 1 60%;grid-template-columns:repeat(2,1fr)}
+    #yearBtn{flex:1 1 38%;font-size:17px;min-width:120px}
+    .actBtn{font-size:13px;min-height:48px}
+    .chip{font-size:12px;padding:5px 9px}
+    .bar{width:52px}
+    #jobGrid{grid-template-columns:1fr 1fr}
+    #hint{top:auto;bottom:118px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="scene"></div>
+  <div id="hint" class="hidden">🖱️ Dra för att titta runt i 3D</div>
+
+  <div id="hud" class="hidden">
+    <div class="chip" id="nameChip">👤 Alex</div>
+    <div class="chip" id="ageChip">🎂 18 år</div>
+    <div class="chip money" id="moneyChip">💰 0 kr</div>
+    <div class="chip">😊 <span class="bar"><i id="happyFill"></i></span> <span id="happyTxt"></span></div>
+    <div class="chip">❤️ <span class="bar"><i id="healthFill"></i></span> <span id="healthTxt"></span></div>
+    <div class="chip" id="jobChip">💼</div>
+    <div class="chip" id="famChip">👨‍👩‍👧 Gen 1</div>
+  </div>
+
+  <div id="bottom" class="hidden">
+    <div id="log">✨ Ditt liv börjar!</div>
+    <div id="actions">
+      <button class="actBtn" id="studyBtn">📚 Studera<small>2 år • låser upp topjobb</small></button>
+      <button class="actBtn" id="jobBtn">💼 Välj jobb<small>byt yrke</small></button>
+      <button class="actBtn" id="marryBtn">💍 Gifta dig<small>kräver 20+ år</small></button>
+      <button class="actBtn" id="kidBtn">👶 Skaffa barn<small>med din partner</small></button>
+      <button class="actBtn" id="houseBtn">🏠 Köp hus<small>handpenning 350 000 kr</small></button>
+      <button class="actBtn" id="carBtn">🚗 Köp bil<small>180 000 kr</small></button>
+    </div>
+    <button id="yearBtn">▶️ Nästa år<small id="yearSub">fylla år &amp; få lön</small></button>
+  </div>
+
+  <!-- START -->
+  <div id="startScreen" class="overlay">
+    <div class="panel">
+      <h1>🏡 Bygg ditt liv</h1>
+      <div class="ideaLine">Idé: Henry</div>
+      <div style="font-size:30px">👶 ➡️ 💼 ➡️ 💍 ➡️ 👨‍👩‍👧 ➡️ 👴</div>
+      <p class="goal">Välj ett yrke, tjäna stora pengar, fatta stora beslut, gifta dig och skaffa barn. När du dör får du fortsätta livet som ditt eget barn!</p>
+      <div class="lbl">✏️ Vad ska du heta?</div>
+      <div id="nameRow">
+        <input id="nameInput" maxlength="14" value="Alex" autocomplete="off">
+        <button id="diceBtn" title="Slumpa namn">🎲</button>
+      </div>
+      <div class="lbl">👕 Tröjans färg</div>
+      <div class="swatches" id="shirtSw"></div>
+      <div class="lbl">💇 Hårets färg</div>
+      <div class="swatches" id="hairSw"></div>
+      <div class="controls">🖱️ <b>Dator:</b> dra med musen för att snurra kameran, klicka på knappar.<br>📱 <b>Mobil:</b> svep med fingret för att snurra, tryck på de stora knapparna.</div>
+      <button class="bigBtn" id="startBtn">🎉 Börja livet!</button>
+    </div>
+  </div>
+
+  <!-- JOBB -->
+  <div id="jobScreen" class="overlay hidden">
+    <div class="panel">
+      <h2 id="jobTitle">💼 Välj ditt yrke!</h2>
+      <p class="mdisc" id="jobSub">Du är 18 år. Vilket jobb ska ge dig lön varje år?</p>
+      <div id="jobGrid"></div>
+    </div>
+  </div>
+
+  <!-- GENERELL MODAL -->
+  <div id="modal" class="overlay hidden">
+    <div class="panel" id="modalCard"></div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script src="../lib/three.min.js"></script>
+<script>
+"use strict";
+/* ============ HJÄLPARE ============ */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(a,b)=>a+Math.random()*(b-a);
+const randi=(a,b)=>Math.floor(rand(a,b+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const fmt=n=>Math.round(n).toLocaleString("sv-SE")+" kr";
+const fmtS=n=>(n>=0?"+":"−")+Math.round(Math.abs(n)).toLocaleString("sv-SE")+" kr";
+
+/* ============ DATA ============ */
+const JOBS=[
+ {id:"none",  em:"🧢", name:"Ingen just nu",   pay:12000, edu:0, desc:"Liten inkomst men mycket fritid. Bra medan du funderar."},
+ {id:"butik", em:"🛒", name:"Butiksbiträde",   pay:24000, edu:0, desc:"Jobba i affär. Snabb start utan studier."},
+ {id:"snick", em:"🔨", name:"Snickare",        pay:33000, edu:0, desc:"Bygga hus med händerna. Bra lön direkt!"},
+ {id:"sjuk",  em:"🏥", name:"Sjuksköterska",   pay:39000, edu:1, desc:"Hjälpa människor på sjukhuset. Kräver studier."},
+ {id:"larare",em:"🍎", name:"Lärare",          pay:41000, edu:1, desc:"Lära barn nya saker. Kräver studier."},
+ {id:"prog",  em:"💻", name:"Programmerare",   pay:52000, edu:1, desc:"Göra spel och appar! Kräver studier."},
+ {id:"pilot", em:"✈️", name:"Pilot",           pay:70000, edu:1, desc:"Flyga över hela världen. Högst lön! Kräver studier."}
+];
+const jobById=id=>JOBS.find(j=>j.id===id)||JOBS[0];
+const NAMES=["Alex","Ebbe","Elin","Maja","Leo","Alma","Oskar","Nils","Freja","Sixten","Wilma","Hugo","Ebba","Ludvig","Astrid","Emil","Saga","Viggo","Molly","Elias"];
+const PARTNER_JOBS=[["Lärare",41000,"🍎"],["Programmerare",50000,"💻"],["Snickare",33000,"🔨"],["Kock",30000,"👨‍🍳"],["Fotograf",28000,"📸"],["Ingenjör",56000,"🛠️"],["Sjuksköterska",39000,"🏥"]];
+
+function defaultState(){
+ return {
+  name:"Alex", generation:1, age:18, money:8000, happiness:70, health:85,
+  jobId:"none", retired:false, studied:false,
+  spouse:null, kids:[], house:false, car:false,
+  shirt:"#e8483f", hair:"#5a3a1a",
+  lifespan:18+randi(58,74), peakMoney:8000, lastDecision:-1, totalKids:0
+ };
+}
+let S=defaultState();
+let inGame=false;
+
+/* ============ LJUD ============ */
+let AC=null;
+function initAudio(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC&&AC.state==="suspended")AC.resume(); }
+function tone(f,d,type,v,when){
+ if(!AC)return; type=type||"sine"; v=v||0.14; when=when||0;
+ const t=AC.currentTime+when, o=AC.createOscillator(), g=AC.createGain();
+ o.type=type; o.frequency.setValueAtTime(f,t);
+ g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(0.001,t+d);
+ o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+d+0.02);
+}
+const sfxCoin=()=>{tone(880,.09,"square",.08);tone(1320,.16,"square",.08,.08);};
+const sfxPop=()=>tone(520,.12,"sine",.15);
+const sfxWedding=()=>{[523,659,784,1046].forEach((f,i)=>tone(f,.28,"triangle",.14,i*.13));};
+const sfxBaby=()=>{tone(740,.15,"sine",.14);tone(990,.2,"sine",.14,.13);tone(1175,.3,"sine",.13,.28);};
+const sfxBad=()=>{tone(220,.25,"sawtooth",.09);tone(165,.35,"sawtooth",.09,.16);};
+const sfxSad=()=>{[392,330,262].forEach((f,i)=>tone(f,.4,"triangle",.12,i*.3));};
+document.addEventListener("pointerdown",initAudio,{once:false});
+
+/* ============ 3D SCENE (låg grafik) ============ */
+let renderer,scene,camera,sceneOK=false;
+let theta=0.7,phi=1.08,radius=10.5,dragging=false,lastPX=0,lastPY=0;
+let mainPerson,spousePerson,kidPersons=[],fenceGroup,carGroup,houseGroup,clouds=[];
+let particles=[]; // {mesh,vx,vy,vz,life,spin}
+const clockStart=performance.now();
+let lastT=performance.now();
+
+function mat(c){return new THREE.MeshLambertMaterial({color:c});}
+function box(w,h,d,c,x,y,z){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
+ m.position.set(x||0,y||0,z||0); return m;
+}
+function makePerson(shirtC,hairC,skinC){
+ const g=new THREE.Group();
+ const legL=box(.22,.85,.24,0x2b3a67,-.15,.43,0), legR=box(.22,.85,.24,0x2b3a67,.15,.43,0);
+ const bodyMat=mat(shirtC), body=new THREE.Mesh(new THREE.BoxGeometry(.78,.78,.42),bodyMat); body.position.y=1.24;
+ const armL=box(.2,.72,.22,shirtC,-.52,1.22,0), armR=box(.2,.72,.22,shirtC,.52,1.22,0);
+ const head=box(.62,.62,.58,skinC,0,1.97,0);
+ const hairMat=mat(hairC), hair=box(.68,.24,.64,hairC,0,2.32,0);
+ const eyeL=box(.07,.07,.02,0x222222,-.14,2.0,.3), eyeR=box(.07,.07,.02,0x222222,.14,2.0,.3);
+ g.add(legL,legR,body,armL,armR,head,hair,eyeL,eyeR);
+ g.userData={legL,legR,armL,armR,bodyMat,hairMat,baseHair:hairC};
+ return g;
+}
+function makeTree(x,z,s){
+ const g=new THREE.Group();
+ g.add(box(.28,1.1,.28,0x7a4a21,0,.55,0));
+ const top=new THREE.Mesh(new THREE.ConeGeometry(1.05,2.2,7),mat(pick([0x2e9e4f,0x37b24d,0x22863f])));
+ top.position.y=2.1; g.add(top);
+ g.position.set(x,0,z); g.scale.setScalar(s||1); return g;
+}
+function init3D(){
+ if(typeof THREE==="undefined")return;
+ try{
+  const container=$("scene");
+  renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"low-power"});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setSize(innerWidth,innerHeight);
+  container.appendChild(renderer.domElement);
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x87ceeb);
+  scene.fog=new THREE.Fog(0x87ceeb,26,55);
+  camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,120);
+
+  scene.add(new THREE.AmbientLight(0xffffff,0.75));
+  const sunL=new THREE.DirectionalLight(0xffffff,0.85); sunL.position.set(8,14,6); scene.add(sunL);
+  const sun=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial({color:0xffd93b}));
+  sun.position.set(13,11,-16); scene.add(sun);
+
+  // Mark
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(60,60),mat(0x63c14f));
+  ground.rotation.x=-Math.PI/2; scene.add(ground);
+  const road=new THREE.Mesh(new THREE.PlaneGeometry(60,3.2),mat(0x6b6f7a));
+  road.rotation.x=-Math.PI/2; road.position.set(0,0.02,5.2); scene.add(road);
+  for(let i=-4;i<=4;i++){ const s=box(1.4,.03,.18,0xffffff,i*3.2,.04,5.2); scene.add(s); }
+  const path=new THREE.Mesh(new THREE.PlaneGeometry(2,4.5),mat(0xd9b380));
+  path.rotation.x=-Math.PI/2; path.position.set(0,0.02,1.9); scene.add(path);
+
+  // Hus
+  houseGroup=new THREE.Group();
+  const walls=box(4.6,2.8,3.6,0xffdf9e,0,1.4,0);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(3.7,1.9,4),mat(0xd94f3d));
+  roof.position.y=3.75; roof.rotation.y=Math.PI/4; roof.scale.z=0.85;
+  const door=box(.95,1.7,.1,0x7a4a21,0,.85,1.85);
+  const winL=box(.9,.9,.08,0x9adcff,-1.4,1.7,1.82), winR=box(.9,.9,.08,0x9adcff,1.4,1.7,1.82);
+  houseGroup.add(walls,roof,door,winL,winR);
+  houseGroup.position.set(-0.6,0,-3.4); scene.add(houseGroup);
+
+  // Staket (_hidden tills hus köpt)
+  fenceGroup=new THREE.Group();
+  for(let i=-5;i<=5;i++){ if(i===0)continue; fenceGroup.add(box(.16,1,.16,0xffffff,i*.95,.5,3.4)); }
+  fenceGroup.add(box(10.5,.14,.08,0xffffff,0,.78,3.4)); fenceGroup.add(box(10.5,.14,.08,0xffffff,0,.35,3.4));
+  fenceGroup.visible=false; scene.add(fenceGroup);
+
+  // Träd & buskar & blommor
+  [[-6,-2,1.2],[6.5,-3,1.4],[-8,2,.9],[8,1,1.1],[-4.5,-6.5,1.3],[5,-6.8,1],[9,-6,.8],[-9,-5,1.2]].forEach(t=>scene.add(makeTree(t[0],t[1],t[2])));
+  for(let i=0;i<14;i++){
+   const b=new THREE.Mesh(new THREE.IcosahedronGeometry(rand(.28,.45),0),mat(pick([0xff6b9d,0xffd23f,0xff8c42,0xffffff])));
+   b.position.set(rand(-9,9),.3,rand(-7,3)); scene.add(b);
+  }
+  // Moln
+  for(let i=0;i<5;i++){
+   const c=new THREE.Group(); const cm=mat(0xffffff);
+   for(let j=0;j<3;j++){ const b=new THREE.Mesh(new THREE.BoxGeometry(rand(1.6,2.8),.7,1.2),cm); b.position.set(j*1.4-1.4,rand(-.15,.25),0); c.add(b); }
+   c.position.set(rand(-16,16),rand(6,9),rand(-14,-4)); scene.add(c); clouds.push(c);
+  }
+  // Bil (hidden)
+  carGroup=new THREE.Group();
+  carGroup.add(box(2.4,.65,1.15,0xe8483f,0,.62,0));
+  carGroup.add(box(1.3,.55,1.05,0x9adcff,-.1,1.15,0));
+  [[-.8,.62],[.8,.62],[-.8,-.62],[.8,-.62]].forEach(p=>{
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.22,10),mat(0x222222));
+   w.rotation.x=Math.PI/2; w.position.set(p[0],.32,p[1]); carGroup.add(w);
+  });
+  carGroup.position.set(-3,.05,5.2); carGroup.visible=false; scene.add(carGroup);
+
+  // Personer
+  mainPerson=makePerson(S.shirt,S.hair,0xffcf9e); mainPerson.position.set(0,0,.9); scene.add(mainPerson);
+  spousePerson=makePerson(0xff8fab,0x8a5a2b,0xffcf9e); spousePerson.position.set(1.7,0,.9); spousePerson.visible=false; scene.add(spousePerson);
+  for(let i=0;i<5;i++){
+   const k=makePerson(pick([0x3f8cff,0xffd23f,0x7bc950,0xff8fab,0xb388ff]),pick([0x222222,0x8a5a2b,0xd9a441,0x5a3a1a]),0xffcf9e);
+   k.visible=false; scene.add(k); kidPersons.push(k);
+  }
+  sceneOK=true;
+  setupDrag(renderer.domElement);
+  requestAnimationFrame(loop);
+ }catch(e){ sceneOK=false; }
+}
+function setupDrag(el){
+ const start=(x,y)=>{dragging=true;lastPX=x;lastPY=y;};
+ const move=(x,y)=>{ if(!dragging)return; theta-=(x-lastPX)*0.008; phi=clamp(phi-(y-lastPY)*0.006,0.45,1.35); lastPX=x;lastPY=y; };
+ el.addEventListener("pointerdown",e=>{ el.setPointerCapture(e.pointerId); start(e.clientX,e.clientY); });
+ el.addEventListener("pointermove",e=>move(e.clientX,e.clientY));
+ const end=()=>{dragging=false;};
+ el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
+}
+function spawnParticles(n,color,hearts){
+ if(!sceneOK)return;
+ for(let i=0;i<n;i++){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(hearts?.24:.2,hearts?.24:.2,.08),mat(color));
+  m.position.set(mainPerson.position.x+rand(-.7,.7),2.3,mainPerson.position.z+rand(-.4,.7));
+  scene.add(m);
+  particles.push({m,vx:rand(-.6,.6),vy:rand(1.2,2.4),vz:rand(-.3,.5),life:rand(1.1,1.7),spin:rand(-6,6)});
+ }
+}
+function updateParticles(dt){
+ for(let i=particles.length-1;i>=0;i--){
+  const p=particles[i]; p.life-=dt;
+  p.m.position.x+=p.vx*dt; p.m.position.y+=p.vy*dt; p.m.position.z+=p.vz*dt;
+  p.m.rotation.y+=p.spin*dt; p.m.rotation.x+=p.spin*.6*dt;
+  if(p.life<=0){ scene.remove(p.m); p.m.geometry.dispose(); particles.splice(i,1); }
+ }
+}
+function loop(now){
+ requestAnimationFrame(loop);
+ if(!sceneOK)return;
+ let dt=(now-lastT)/1000; lastT=now;
+ if(document.hidden){ return; }
+ dt=clamp(dt,0,0.05);
+ const t=(now-clockStart)/1000;
+ if(!dragging && !$("modal").classList.contains("hidden")===false){}
+ if(!dragging) theta+=dt*0.045;
+ clouds.forEach((c,i)=>{ c.position.x+=dt*(0.25+i*0.06); if(c.position.x>20)c.position.x=-20; });
+ if(carGroup.visible){ carGroup.position.x+=dt*1.4; if(carGroup.position.x>10)carGroup.position.x=-10; }
+ // Idle animation
+ const sway=Math.sin(t*2)*0.06;
+ if(mainPerson){
+  mainPerson.userData.armL.rotation.x=sway; mainPerson.userData.armR.rotation.x=-sway;
+  mainPerson.userData.legL.rotation.x=-sway*.6; mainPerson.userData.legR.rotation.x=sway*.6;
+ }
+ if(spousePerson&&spousePerson.visible){
+  spousePerson.userData.armL.rotation.x=-sway; spousePerson.userData.armR.rotation.x=sway;
+ }
+ updateParticles(dt);
+ const x=radius*Math.sin(phi)*Math.sin(theta), y=radius*Math.cos(phi)+1.2, z=radius*Math.sin(phi)*Math.cos(theta);
+ camera.position.set(x,y,z); camera.lookAt(0,1.2,0);
+ renderer.render(scene,camera);
+}
+window.addEventListener("resize",()=>{
+ if(!sceneOK)return;
+ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+
+/* ============ 3D-SYNC ============ */
+function sync3D(){
+ if(!sceneOK)return;
+ // Huvudperson: ålder & grått hår
+ const u=mainPerson.userData;
+ u.bodyMat.color.set(S.shirt);
+ const hairC=S.age>=75?0xe8e8e8:(S.age>=60?0xaaaaaa:S.hair);
+ u.hairMat.color.set(hairC);
+ const shrink=S.age>=80?0.93:(S.age>=65?0.97:1);
+ mainPerson.scale.set(1,shrink,1);
+ mainPerson.rotation.x=S.age>=70?0.10:0;
+ // Partner
+ spousePerson.visible=!!S.spouse;
+ if(S.spouse){ spousePerson.userData.bodyMat.color.set(S.spouse.color); spousePerson.scale.setScalar(0.96); }
+ // Barn
+ kidPersons.forEach((k,i)=>{
+  const kid=S.kids[i];
+  k.visible=!!kid;
+  if(kid){
+   const sc=0.45+clamp(kid.age,0,18)/18*0.5;
+   k.scale.setScalar(sc);
+   k.position.set(-1.9+i*0.85,0,1.5+(i%2)*0.55);
+   k.rotation.y=rand(-0.2,0.2);
+  }
+ });
+ // Hus / staket / bil
+ fenceGroup.visible=S.house;
+ if(houseGroup)houseGroup.scale.setScalar(S.house?1.18:0.92);
+ if(carGroup)carGroup.visible=S.car;
+}
+
+/* ============ UI-HJÄLP ============ */
+let toastTimer=null;
+function toast(msg){
+ const t=$("toast"); t.textContent=msg; t.classList.add("show");
+ clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2600);
+}
+function logMsg(msg){ $("log").textContent=msg; }
+function floater(txt,color){
+ const d=document.createElement("div"); d.className="floater"; d.textContent=txt;
+ d.style.color=color; d.style.left=(38+Math.random()*24)+"vw"; d.style.bottom="34vh";
+ document.body.appendChild(d); setTimeout(()=>d.remove(),1950);
+}
+function shake(){ const s=$("scene"); s.classList.remove("shake"); void s.offsetWidth; s.classList.add("shake"); }
+function showModal(html){ $("modalCard").innerHTML=html; $("modal").classList.remove("hidden"); }
+function hideModal(){ $("modal").classList.add("hidden"); }
+
+function updateHUD(){
+ $("nameChip").textContent="👤 "+S.name+" • Gen "+S.generation;
+ $("ageChip").textContent="🎂 "+S.age+" år";
+ const mc=$("moneyChip"); mc.textContent="💰 "+fmt(S.money); mc.classList.toggle("neg",S.money<0);
+ $("happyFill").style.width=clamp(S.happiness,0,100)+"%";
+ $("healthFill").style.width=clamp(S.health,0,100)+"%";
+ $("happyTxt").textContent=Math.round(S.happiness);
+ $("healthTxt").textContent=Math.round(S.health);
+ $("jobChip").textContent=S.retired?"🧓 Pensionär":(jobById(S.jobId).em+" "+jobById(S.jobId).name);
+ let fam="👨‍👩‍👧 Gen "+S.generation;
+ fam+=S.house?" • 🏠 Hus":"";
+ fam+=S.spouse?" • 💍 "+S.spouse.name:"";
+ if(S.kids.length)fam+=" • 👶 "+S.kids.length+(S.kids.length===1?" barn":" barn");
+ $("famChip").textContent=fam;
+ $("yearSub").textContent="fylla "+(S.age+1)+" år & få lön";
+ // Knappar
+ $("studyBtn").disabled=S.studied||S.age>=40||inGame===false;
+ $("studyBtn").innerHTML=S.studied?"✅ Du har studerat<small>topjobben är öppna!</small>":"📚 Studera<small>2 år • låser upp topjobb</small>";
+ $("marryBtn").disabled=!!S.spouse||S.age<20;
+ $("marryBtn").innerHTML=S.spouse?("💍 "+S.spouse.name+" ❤️<small>redan gift!</small>"):"💍 Gifta dig<small>"+(S.age<20?"kräver 20+ år":"hitta kärleken!")+"</small>";
+ $("kidBtn").disabled=!S.spouse||S.kids.length>=5||S.age<20||S.age>50;
+ $("kidBtn").innerHTML="👶 Skaffa barn<small>"+(!S.spouse?"kräver partner":S.kids.length>=5?"max 5 barn":"barnen växer med åren")+"</small>";
+ $("houseBtn").disabled=S.house;
+ $("houseBtn").innerHTML=S.house?"🏠 Ditt hus<small>stort och fint!</small>":"🏠 Köp hus<small>handpenning 350 000 kr</small>";
+ $("carBtn").disabled=S.car;
+ $("carBtn").innerHTML=S.car?"🚗 Din bil<small>brum brum!</small>":"🚗 Köp bil<small>180 000 kr</small>";
+ sync3D();
+}
+
+/* ============ STORA BESLUT ============ */
+const DECISIONS=[
+ {icon:"🌍",title:"Drömresa!",cond:()=>S.money>20000&&S.age<75,
+  desc:"Du får chansen att åka på en fantastisk resa runt världen i en månad!",
+  opts:[
+   {label:"✈️ Åk på resan!",sub:"Kostar <span class='cost bad'>45 000 kr</span> • mycket roligare liv",apply:()=>{S.money-=45000;S.happiness+=18;S.health+=4;return "Vilken resa! Du har simmat med sköldpaddor och ätit spaghetti i Italien. 😊";}},
+   {label:"🏠 Stanna hemma",sub:"Spara pengar istället • lite tråkigare",apply:()=>{S.happiness-=5;return "Du sparade pengarna. Lite tråkigt, men klokt.";}}]},
+ {icon:"☀️",title:"Investera i solceller!",cond:()=>S.money>90000,
+  desc:"Ett företag vill installera solceller på ditt tak och lova guld och gröna skogar. Wow eller bluff?",
+  opts:[
+   {label:"💸 Satsa 90 000 kr!",sub:"Kan ge stor vinst... eller förlust!",apply:()=>{
+     if(Math.random()<0.6){S.money+=90000;S.happiness+=10;sfxCoin();return "JACKPOT! Solcellerna gav +180 000 kr tillbaka! ☀️💰";springCoins();}
+     S.money-=40000;S.happiness-=12;shake();sfxBad();return "Aj då! Det blev en förlust på 40 000 kr. Nästa gång! 💸";}},
+   {label:"🐢 Var försiktig",sub:"Behåll dina pengar trygga",apply:()=>{S.happiness+=3;return "Du väntade. Pengarna är kvar i plånboken.";}}]},
+ {icon:"🚀",title:"Starta eget företag!",cond:()=>S.money>100000,
+  desc:"Du har en genial idé: ett företag som hyr ut enhörningsdräkter till fester!",
+  opts:[
+   {label:"🎉 Kör igång! 120 000 kr",sub:"Stor risk, stor chans på belöning",apply:()=>{
+     if(Math.random()<0.55){S.money+=160000;S.happiness+=16;sfxCoin();springCoins();return "Succé! Alla vill ha enhörningsdräkter! +280 000 kr i vinst! 🦄"; }
+     S.money-=30000;S.happiness-=10;shake();sfxBad();return "Företaget gick sådär... förlust på 30 000 kr extra. Men du vågade!";}},
+   {label:"💼 Inte nu",sub:"Behåll jobbet tryggt",apply:()=>{return "Du lät idén ligga. Kanske en annan gång!";}}]},
+ {icon:"🚗",title:"En glänsande bil!",cond:()=>!S.car&&S.money>120000,
+  desc:"Bilen du drömt om står i affären och glänser i solen...",
+  opts:[
+   {label:"🚗 Köp bilen! 180 000 kr",sub:"Familjen älskar den!",apply:()=>{S.money-=180000;S.car=true;S.happiness+=15;sync3D();sfxCoin();return "BRUM! Nu susar du fram på vägen! 🚗💨";}},
+   {label:"🚲 Cykla istället",sub:"Billigt och hälsosamt!",apply:()=>{S.health+=3;return "Du cyklar vidare och sparar massor av pengar!";}}]},
+ {icon:"🏡",title:"Drömhuset till salu!",cond:()=>!S.house&&S.money>100000,
+  desc:"Ett hus med trädgård, staket och plats för hela familjen väntar på dig!",
+  opts:[
+   {label:"🏠 Köp huset! (lån)",sub:"Handpenning <span class='cost bad'>350 000 kr</span> • eget hus!",apply:()=>buyHouse();},
+   {label:"🏢 Hyra vidare",sub:"Ingen handpenning nu",apply:()=>{return "Du bor kvar i hyreslägenheten ett tag till.";}}]},
+ {icon:"🎓",title:"En dyr utbildning!",cond:()=>!S.studied&&S.money>60000&&S.age<45,
+  desc:"En toppkurs kan öppna dörrarna till de bästa jobben!",
+  opts:[
+   {label:"📚 Gå kursen! 70 000 kr",sub:"Låser upp topjobben direkt!",apply:()=>{S.money-=70000;S.studied=true;S.happiness+=8;return "Du klarade kursen med glans! Nu kan du bli pilot, programmerare och mer! 🎓";}},
+   {label:"📺 Kolla gratis på nätet",sub:"Billigare men långsammare",apply:()=>{S.happiness+=2;return "Du lärde dig massor gratis på nätet!";}}]},
+ {icon:"🛟",title:"Stor buffert eller fest?",cond:()=>S.money>60000,
+  desc:"Du har sparat ihop en slant. Vad gör du med 60 000 kr?",
+  opts:[
+   {label:"🐷 Spara i buffert",sub:"Ränta ger <span class='cost'>+70 000 kr</span> tillbaka",apply:()=>{S.money+=10000;S.happiness+=5;sfxCoin();return "Klokt! Bufferten växte till 70 000 kr. Tryggt! 🐷";}},
+   {label:"🎪 Anordna jättekalas!",sub:"Kostar 30 000 kr • alla har kul!",apply:()=>{S.money-=30000;S.happiness+=16;S.health-=4;spawnParticles(14,0xff6b9d,true);return "Vilken fest! Alla dansade hela natten! 🎪🎉";}}]},
+ {icon:"⛰️",title:"Äventyr på berget!",cond:()=>S.age<65,
+  desc:"En vän bjuder med på en tuff bergsklättring. Det blir svettigt!",
+  opts:[
+   {label:"🧗 Klättra upp!",sub:"Äventyr! +lycka men lite risk",apply:()=>{
+     if(Math.random()<0.8){S.happiness+=16;S.health+=5;return "Du klarade det! Utsikten från toppen var magisk! ⛰️✨";springCoins();}
+     S.health-=10;S.happiness-=4;shake();return "Du gled och stukade foten. Au! Men äventyret var spännande.";}},
+   {label:"☕ Fika istället",sub:"Mysigt och säkert",apply:()=>{S.happiness+=6;S.health+=2;return "En stor varm choklad och en god bulle. Perfekt! ☕";}}]},
+ {icon:"❤️",title:"Hjälpa andra!",cond:()=>S.money>40000,
+  desc:"Ett barnhem behöver hjälp. Du kan skänka en slant för att göra skillnad.",
+  opts:[
+   {label:"🎁 Skänk 25 000 kr",sub:"Hjärtat blir varmt!",apply:()=>{S.money-=25000;S.happiness+=15;S.health+=3;return "Du gav leksaker och middagar till barnen. Du är en hjälte! ❤️";}},
+   {label:"💰 Behåll pengarna",sub:"Spara till dig själv",apply:()=>{S.happiness-=3;return "Du behöll pengarna den här gången.";}}]},
+ {icon:"🎸",title:"Bli musiker på fritiden!",cond:()=>S.money>30000,
+  desc:"Du hittar en cool gitarr i affären. Drömmer du om att spela på scen?",
+  opts:[
+   {label:"🎸 Köp gitarren! 40 000 kr",sub:"Kanske blir du berömd?",apply:()=>{
+     if(Math.random()<0.4){S.money+=120000;S.happiness+=20;sfxCoin();springCoins();return "Dina låtar blev virala! Skivkontrakt och +160 000 kr! 🎸🌟";springCoins();}
+     S.money-=40000;S.happiness+=10;return "Du spelar gitarr hemma för familjen. Mysigt ändå! 🎶";}},
+   {label:"🎧 Lyssna bara",sub:"Spara pengarna",apply:()=>{S.happiness+=2;return "Du lyssnar på musik hemma istället. Också kul!";}}]}
+];
+function springCoins(){ spawnParticles(22,0xffd23f,false); }
+
+function eligibleDecisions(){
+ return DECISIONS.map((d,i)=>({d,i})).filter(x=>x.i!==S.lastDecision&&x.d.cond());
+}
+function showDecision(){
+ const pool=eligibleDecisions();
+ if(!pool.length)return;
+ const {d,i}=pick(pool); S.lastDecision=i;
+ let optsHtml="";
+ d.opts.forEach((o,oi)=>{ optsHtml+="<button class='optBtn' data-oi='"+oi+"'>"+o.label+"<small>"+o.sub+"</small></button>"; });
+ showModal("<div class='micon'>"+d.icon+"</div><h2>"+d.title+"</h2><p class='mdisc'>"+d.desc+"</p>"+optsHtml+"<p style='font-size:12px;color:#888;margin-top:10px'>Stora beslut formar ditt liv!</p>");
+ d.opts.forEach((o,oi)=>{
+  $("modalCard").querySelector("[data-oi='"+oi+"']").addEventListener("click",()=>{
+   initAudio(); const result=o.apply();
+   S.happiness=clamp(S.happiness,0,100); S.health=clamp(S.health,0,100);
+   updateHUD(); hideModal(); sfxPop();
+   showResult("✨ "+d.title,result);
+  });
+ });
+}
+function showResult(title,text){
+ showModal("<div class='micon'>🎲</div><h2>"+title.replace(/^✨ /,"")+"</h2><p class='mdisc'>"+text+"</p><button class='bigBtn' id='okBtn'>Okej! 👍</button>");
+ $("okBtn").addEventListener("click",()=>{hideModal();sfxPop();updateHUD();});
+}
+
+/* ============ HANDLINGAR ============ */
+function buyHouse(){
+ S.money-=350000; S.house=true; S.happiness+=18; S.houseValue=350000;
+ sync3D(); sfxWedding(); springCoins();
+ return "Grattis! 🏠 Nu äger du ett hus med trädgård och staket! Värdet växer för varje år.";
+}
+function doStudy(){
+ if(S.studied||S.age>=40)return;
+ initAudio();
+ S.age+=2; S.money-=60000; S.studied=true; S.happiness-=4;
+ S.kids.forEach(k=>k.age++);
+ if(S.spouse)S.spouse.age++;
+ if(S.age>=S.lifespan||S.health<=2){ updateHUD(); die(); return; }
+ sfxCoin(); springCoins();
+ toast("🎓 Du studerade i 2 år! Nu är topjobben öppna!");
+ logMsg("📚 Studierna är klara! Du är nu "+S.age+" år och kan bli pilot, programmerare, lärare eller sjuksköterska. Din plånbok: "+fmt(S.money));
+ updateHUD();
+}
+function doMarry(){
+ initAudio();
+ const used=new Set(); if(S.spouse)used.add(S.spouse.name);
+ const cands=[];
+ while(cands.length<3){
+  const n=pick(NAMES); if(used.has(n))continue; used.add(n);
+  const pj=pick(PARTNER_JOBS);
+  cands.push({name:n,jobName:pj[0],pay:pj[1],color:pick([0xff8fab,0x3f8cff,0x7bc950,0xffb020,0xb388ff]),trait:pick(["Älskar att laga mat 🍝","Sjunger i duschen 🎤","Är superbra på spel 🎮","Gillar långa promenader 🌳","Kan jonglera 🤹"])});
+ }
+ let html="<div class='micon'>💍</div><h2>Vem vill du gifta dig med?</h2><p class='mdisc'>Bröllopet kostar 30 000 kr. Din partner bidrar med sin lön till hushållet!</p>";
+ cands.forEach((c,i)=>{
+  html+="<button class='optBtn' data-pi='"+i+"'>❤️ "+c.name+"<small>"+c.jobName+" • tjänar "+fmt(c.pay)+"/mån • "+c.trait+"</small></button>";
+ });
+ showModal(html);
+ cands.forEach((c,i)=>{
+  $("modalCard").querySelector("[data-pi='"+i+"']").addEventListener("click",()=>{
+   S.spouse={name:c.name,jobName:c.jobName,pay:c.pay,color:c.color,age:S.age+randi(-2,2)};
+   S.money-=30000; S.happiness+=22;
+   hideModal(); sfxWedding(); spawnParticles(24,0xff6b9d,true);
+   toast("💍 Ni gifte er! Grattis "+S.name+" och "+c.name+"!");
+   logMsg("💍 Du gifte dig med "+c.name+" ("+c.jobName+")! Ni tjänar nu tillsammans. Kärleken blommar! ❤️");
+   updateHUD();
+  });
+ });
+}
+function doKid(){
+ initAudio();
+ const used=new Set(S.kids.map(k=>k.name));
+ const cands=[];
+ while(cands.length<3){ const n=pick(NAMES); if(used.has(n))continue; used.add(n); cands.push(n); }
+ let html="<div class='micon'>👶</div><h2>Ett barn är på väg!</h2><p class='mdisc'>Vad ska barnet heta? Alla barn kostar lite pengar i början (20 000 kr för babysaker).</p>";
+ cands.forEach((n,i)=>{ html+="<button class='optBtn' data-ki='"+i+"'>🍼 "+n+"<small>namnförslag "+(i+1)+"</small></button>"; });
+ showModal(html);
+ cands.forEach((n,i)=>{
+  $("modalCard").querySelector("[data-ki='"+i+"']").addEventListener("click",()=>{
+   S.kids.push({name:n,age:0}); S.totalKids++;
+   S.money-=20000; S.happiness+=16;
+   hideModal(); sfxBaby(); spawnParticles(20,0xffb7d5,true);
+   toast("👶 Välkommen till världen, "+n+"!");
+   logMsg("👶 Du och "+S.spouse.name+" fick en bebis som heter "+n+"! Barnen växer när du trycker Nästa år.");
+   updateHUD();
+  });
+ });
+}
+function doBuyHouseBtn(){
+ initAudio();
+ showModal("<div class='micon'>🏠</div><h2>Köpa drömhuset?</h2><p class='mdisc'>Handpenningen är 350 000 kr. Resten betalar du med lån varje år. Huset ökar i värde!</p>"+
+ "<button class='optBtn' id='bhYes'>✅ Ja! Köp huset<small>Betala 350 000 kr nu (lån resten)</small></button>"+
+ "<button class='optBtn' id='bhNo'>🤔 Inte än<small>Vänta och spara mer</small></button>");
+ $("bhYes").addEventListener("click",()=>{ const r=buyHouse(); hideModal(); showResult("🏠 Nytt hus!",r); updateHUD(); });
+ $("bhNo").addEventListener("click",()=>{ hideModal(); sfxPop(); });
+}
+function doBuyCarBtn(){
+ if(S.car)return; initAudio();
+ if(S.money<180000 && S.money<60000){ toast("🚗 Du behöver mer pengar för en bil!"); sfxBad(); return; }
+ S.money-=180000; S.car=true; S.happiness+=15; sync3D(); sfxCoin(); springCoins();
+ toast("🚗 Du köpte en bil! Den står parkerad på vägen.");
+ logMsg("🚗 Ny bil inhandlad för 180 000 kr! Nu kan familjen åka på utflykter.");
+ updateHUD();
+}
+
+/* ============ ÅRET GÅR ============ */
+function nextYear(){
+ if(!$("modal").classList.contains("hidden"))return;
+ initAudio(); sfxPop();
+ S.age++;
+ if(S.spouse)S.spouse.age++;
+ S.kids.forEach(k=>k.age++);
+
+ // Pension vid 67
+ if(S.age>=67&&!S.retired){
+  S.retired=true;
+  logMsg("🧓 Du har gått i pension! Nu får du pension varje år istället för lön.");
+  toast("🧓 Pensionär! Men livet fortsätter!");
+ }
+
+ // Inkomst
+ let monthly=S.retired?19000:jobById(S.jobId).pay;
+ let income=monthly*12;
+ if(S.spouse&&S.spouse.age<67) income+=Math.round(S.spouse.pay*12*0.65);
+
+ // Utgifter (stora kostnader!)
+ let expenses=165000;
+ if(S.spouse)expenses+=65000;
+ expenses+=S.kids.filter(k=>k.age<18).length*45000;
+ if(S.house)expenses+=75000;
+ if(S.car)expenses+=25000;
+ expenses=Math.round(expenses*(1+(S.generation-1)*0.08));
+
+ const net=income-expenses;
+ S.money+=net;
+ S.peakMoney=Math.max(S.peakMoney,S.money);
+ if(net>0){ floater(fmtS(net)+" 💰","#0a7a2e"); sfxCoin(); spawnParticles(10,0xffd23f,false); }
+ else{ floater(fmtS(net)+" 💸","#c81e1e"); }
+
+ // Lycka & hälsa
+ S.happiness+=(60-S.happiness)*0.06+rand(-4,4);
+ if(net>250000)S.happiness+=3;
+ if(S.money<0){S.happiness-=7;S.health-=3;}
+ if(S.spouse)S.happiness+=rand(-2,3);
+ if(S.kids.length)S.happiness+=1;
+ if(S.age>50)S.health-=randi(0,2);
+ if(S.age>70)S.health-=randi(1,3);
+ if(S.car)S.health+=1;
+ S.happiness=clamp(S.happiness,0,100); S.health=clamp(S.health,0,100);
+
+ let msg="🎂 Du fyller "+S.age+" år! Lön: "+fmt(income)+", utgifter: "+fmt(expenses)+". ";
+ if(S.money<0)msg+="⚠️ Du har skulder! Tjäna mer eller minska kostnaderna.";
+ else if(S.money>1000000)msg+="🤑 Du är miljonär! Grattis!";
+ else if(S.happiness>75)msg+="😄 Du känner dig riktigt lycklig!";
+ else msg+="Allt rullar på. Ett stort beslut närmar sig...";
+ logMsg(msg);
+ updateHUD();
+
+ if(S.age>=S.lifespan||S.health<=2){ die(); return; }
+ if(Math.random()<0.78){ setTimeout(showDecision,450); }
+}
+
+/* ============ DÖD & NÄSTA GENERATION ============ */
+function lifeScore(){
+ return Math.round(clamp(S.happiness,0,100)*2+clamp(S.health,0,100)+S.age*2+Math.min(400,S.peakMoney/10000)+S.kids.length*60+(S.house?80:0)+(S.studied?50:0));
+}
+function die(){
+ sfxSad(); shake();
+ const score=lifeScore();
+ let html="<div class='micon'>🕊️</div><h2>"+S.name+" somnade in fridfullt</h2>"+
+ "<p class='mdisc'>Du blev <b>"+S.age+" år</b> gammal (Generation "+S.generation+").<br>"+
+ "💰 Rikast du blev: "+fmt(S.peakMoney)+"<br>"+
+ "🏠 Hus: "+(S.house?"Ja":"Nej")+" • 👶 Barn totalt: "+S.totalKids+"<br>"+
+ "⭐ Livspoäng: <b>"+score+"</b></p>";
+ if(S.kids.length){
+  html+="<p class='mdisc'><b>Du kan fortsätta leva som ditt barn!</b> Välj vem som tar över:</p>";
+  S.kids.forEach((k,i)=>{
+   html+="<button class='optBtn' data-kid='"+i+"'>👨‍👩‍👧 Fortsätt som "+k.name+"<small>"+(k.age<18?("idag "+k.age+" år — några år passerar tills hen är 18"):("är "+k.age+" år nu"))+" • ärver hus &amp; 75% av pengarna</small></button>";
+  });
+  html+="<button class='optBtn' id='endHere'>🌅 Avsluta här<small>Se ditt slutresultat</small></button>";
+ }else{
+  html+="<p class='mdisc'>Du hade inga barn att föra livet vidare till. Men vilket liv det blev!</p>"+
+        "<button class='bigBtn' id='againBtn'>🔁 Spela igen</button>";
+ }
+ showModal(html);
+ if(S.kids.length){
+  S.kids.forEach((k,i)=>{
+   $("modalCard").querySelector("[data-kid='"+i+"']").addEventListener("click",()=>continueAsKid(k));
+  });
+  $("endHere").addEventListener("click",showFinal);
+ }else{
+  $("againBtn").addEventListener("click",()=>{ hideModal(); resetGame(); });
+ }
+}
+function showFinal(){
+ const score=lifeScore();
+ let grade="🌟";
+ if(score>450)grade="🏆 LEGEND!";
+ else if(score>350)grade="⭐⭐⭐ Superliv!";
+ else if(score>250)grade="⭐⭐ Gott liv!";
+ else grade="⭐ Ett vanligt liv";
+ showModal("<div class='micon'>🏁</div><h2>Livets slutresultat</h2>"+
+ "<p class='mdisc'>"+S.name+" levde till "+S.age+" år i generation "+S.generation+".<br>"+
+ "💰 Mest pengar: "+fmt(S.peakMoney)+"<br>"+
+ "👶 Barn: "+S.totalKids+" • 💍 Gift: "+(S.spouse?"Ja":"Nej")+" • 🏠 Hus: "+(S.house?"Ja":"Nej")+"<br>"+
+ "⭐ <b>Livspoäng: "+score+"</b><br>"+grade+"</p>"+
+ "<button class='bigBtn' id='againBtn2'>🔁 Spela igen</button>");
+ $("againBtn2").addEventListener("click",()=>{ hideModal(); resetGame(); });
+}
+function continueAsKid(kid){
+ const inheritMoney=Math.max(S.money,0)*0.75+15000;
+ const keepHouse=S.house;
+ S.name=kid.name;
+ S.generation++;
+ S.age=Math.max(18,kid.age);
+ S.money=inheritMoney;
+ S.happiness=65; S.health=82;
+ S.spouse=null; S.kids=[];
+ S.studied=false; S.retired=S.age>=67;
+ S.jobId="none";
+ S.lifespan=S.age+Math.max(35,randi(45,68));
+ S.lastDecision=-1;
+ // barnets färger tar över lagom
+ hideModal(); sfxWedding(); spawnParticles(24,0xffd23f,false);
+ toast("👨‍👩‍👧 Generation "+S.generation+": Nu är du "+S.name+"!");
+ logMsg("✨ Nytt liv! Du är nu "+S.name+", "+S.age+" år, generation "+S.generation+". Dina syskon och föräldrar berättar historier om förra generationen. Välj ett nytt yrke!");
+ updateHUD();
+ openJobs(true);
+}
+function resetGame(){
+ const keepName=$("nameInput").value.trim()||"Alex";
+ const keepShirt=S.shirt, keepHair=S.hair;
+ S=defaultState(); S.name=keepName; S.shirt=keepShirt; S.hair=keepHair;
+ inGame=false;
+ $("hud").classList.add("hidden"); $("bottom").classList.add("hidden"); $("hint").classList.add("hidden");
+ $("jobScreen").classList.add("hidden"); hideModal();
+ $("startScreen").classList.remove("hidden");
+ logMsg("✨ Ditt liv börjar!");
+ updateHUD(); sync3D();
+}
+
+/* ============ JOBB-VAL ============ */
+function openJobs(continuing){
+ $("jobTitle").textContent=continuing?"💼 Välj nytt yrke!":"💼 Välj ditt yrke!";
+ $("jobSub").textContent=continuing?("Du är "+S.name+", "+S.age+" år. Vilket jobb ska du ta?"):("Du är "+S.age+" år. Vilket jobb ska ge dig lön varje år?");
+ const grid=$("jobGrid"); grid.innerHTML="";
+ JOBS.forEach(j=>{
+  const locked=j.edu===1&&!S.studied;
+  const b=document.createElement("button");
+  b.className="jobCard"; b.disabled=locked;
+  b.innerHTML="<div class='em'>"+j.em+"</div><div class='jn'>"+j.name+"</div><div class='pay'>"+fmt(j.pay)+"/mån</div><div class='jd'>"+j.desc+"</div>"+
+   (locked?"<div class='lock'>🔒 Kräver studier — tryck Studera först!</div>":"<div class='lock' style='color:#0a7a2e'>✅ Välj mig!</div>");
+  b.addEventListener("click",()=>selectJob(j.id));
+  grid.appendChild(b);
+ });
+ $("jobScreen").classList.remove("hidden");
+}
+function selectJob(id){
+ initAudio(); sfxCoin();
+ S.jobId=id; S.retired=S.age>=67&&id==="none"?S.retired:false;
+ if(S.age>=67)S.retired=true;
+ $("jobScreen").classList.add("hidden");
+ if(!inGame){
+  inGame=true;
+  $("hud").classList.remove("hidden"); $("bottom").classList.remove("hidden"); $("hint").classList.remove("hidden");
+  setTimeout(()=>$("hint").classList.add("hidden"),5000);
+ }
+ const j=jobById(id);
+ toast(j.em+" Du blev "+j.name+"! Lön "+fmt(j.pay)+"/mån");
+ logMsg("💼 Du är nu "+j.name+" och tjänar "+fmt(j.pay)+" i månaden ("+fmt(j.pay*12)+"/år). Tryck Nästa år för att leva!");
+ updateHUD();
+}
+
+/* ============ START & VAL ============ */
+const SHIRTS=[0xe8483f,0x3f8cff,0x39d353,0xffb020,0xb388ff,0xff6b9d];
+const HAIRS=[0x222222,0x5a3a1a,0x8a5a2b,0xd9a441,0xcccccc];
+function buildSwatches(){
+ const sc=$("shirtSw"), hc=$("hairSw");
+ SHIRTS.forEach((c,i)=>{
+  const b=document.createElement("button"); b.className="sw"+(i===S.shirtIndex||c==="#e8483f"?"":"");
+  b.style.background="#"+c.toString(16).padStart(6,"0");
+  if(i===0)b.classList.add("sel");
+  b.addEventListener("click",()=>{
+   sc.querySelectorAll(".sw").forEach(x=>x.classList.remove("sel")); b.classList.add("sel");
+   S.shirt="#"+c.toString(16).padStart(6,"0"); sfxPop(); sync3D();
+  });
+  sc.appendChild(b);
+ });
+ HAIRS.forEach((c,i)=>{
+  const b=document.createElement("button"); b.className="sw";
+  b.style.background="#"+c.toString(16).padStart(6,"0");
+  if(i===1)b.classList.add("sel");
+  b.addEventListener("click",()=>{
+   hc.querySelectorAll(".sw").forEach(x=>x.classList.remove("sel")); b.classList.add("sel");
+   S.hair="#"+c.toString(16).padStart(6,"0"); sfxPop(); sync3D();
+  });
+  hc.appendChild(b);
+ });
+}
+$("diceBtn").addEventListener("click",()=>{ initAudio(); sfxPop(); $("nameInput").value=pick(NAMES); });
+$("nameInput").addEventListener("keydown",e=>{ if(e.key==="Enter")$("startBtn").click(); });
+$("startBtn").addEventListener("click",()=>{
+ initAudio(); sfxWedding();
+ let n=$("nameInput").value.trim();
+ if(!n)n=pick(NAMES);
+ n=n.charAt(0).toUpperCase()+n.slice(1);
+ S.name=n;
+ $("startScreen").classList.add("hidden");
+ toast("🎉 Hej "+n+"! Det är dags att välja yrke!");
+ openJobs(false);
+ updateHUD();
+});
+
+/* Knappar */
+$("yearBtn").addEventListener("click",nextYear);
+$("studyBtn").addEventListener("click",doStudy);
+$("jobBtn").addEventListener("click",()=>{ if(!$("modal").classList.contains("hidden"))return; initAudio(); sfxPop(); openJobs(true); });
+$("marryBtn").addEventListener("click",doMarry);
+$("kidBtn").addEventListener("click",doKid);
+$("houseBtn").addEventListener("click",doBuyHouseBtn);
+$("carBtn").addEventListener("click",doBuyCarBtn);
+
+/* ============ STARTA ============ */
+init3D();
+buildSwatches();
+updateHUD();
+if(sceneOK)sync3D();
+document.addEventListener("visibilitychange",()=>{ lastT=performance.now(); });
+</script>
+</body>
+</html>

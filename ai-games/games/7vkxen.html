@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<script>(function(){function m(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('x')}catch(e){try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(e2){}}})})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Lin pekka</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background:#7ec8f7;
+    font-family:"Comic Sans MS","Chalkboard SE","Segoe UI",system-ui,sans-serif;
+    touch-action:none; overscroll-behavior:none; user-select:none; -webkit-user-select:none;
+  }
+  #game { position:fixed; inset:0; display:block; touch-action:none; }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position:fixed; top:0; left:0; right:0; z-index:5;
+    display:none; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:8px 10px; pointer-events:none;
+    font-weight:900; color:#5b2a86;
+  }
+  #hud.show { display:flex; }
+  .pill {
+    background:rgba(255,255,255,.92); border:3px solid #ff5a8a; border-radius:999px;
+    padding:4px 12px; font-size:16px; box-shadow:0 3px 0 rgba(0,0,0,.15);
+    display:flex; align-items:center; gap:6px; white-space:nowrap;
+  }
+  #meterWrap { flex:1 1 160px; max-width:340px; }
+  #meterOuter {
+    flex:1; height:16px; background:#ffe3ee; border:2px solid #ff5a8a; border-radius:999px; overflow:hidden; min-width:80px;
+  }
+  #meterFill {
+    height:100%; width:0%; border-radius:999px;
+    background:linear-gradient(90deg,#ff8fb5,#ff2e7e,#ff5a3c);
+    transition:width .25s ease;
+  }
+  #livesPill { border-color:#3aa7ff; letter-spacing:2px; font-size:14px; }
+  #timePill.warn { border-color:#ff3333; color:#d40000; animation:pulse .5s infinite alternate; }
+  @keyframes pulse { from{transform:scale(1)} to{transform:scale(1.12)} }
+
+  /* ---------- Överlägg ---------- */
+  .overlay {
+    position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center;
+    padding:16px; background:rgba(70,25,110,.38);
+  }
+  .overlay.hidden { display:none; }
+  .card {
+    background:linear-gradient(180deg,#fff7fb,#ffeef6);
+    border:5px solid #ff5a8a; border-radius:28px;
+    box-shadow:0 10px 0 rgba(0,0,0,.2), 0 20px 40px rgba(0,0,0,.3);
+    padding:22px 26px 26px; text-align:center; max-width:520px; width:100%;
+    max-height:92vh; overflow-y:auto;
+    animation:pop .35s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes pop { from{transform:scale(.7); opacity:0} to{transform:scale(1); opacity:1} }
+  .idea { font-size:13px; color:#a35bb5; font-weight:bold; margin-bottom:2px; }
+  h1 {
+    font-size:clamp(38px,9vw,64px); line-height:1.05; color:#ff2e7e;
+    text-shadow:0 3px 0 #ffd166, 0 6px 0 rgba(255,90,138,.35);
+    letter-spacing:1px;
+  }
+  .bigEmoji { font-size:clamp(44px,10vw,68px); margin:2px 0; animation:bounce 1s infinite alternate ease-in-out; display:inline-block; }
+  @keyframes bounce { from{transform:translateY(0) rotate(-4deg)} to{transform:translateY(-12px) rotate(4deg)} }
+  .goal { font-size:clamp(16px,4vw,20px); color:#5b2a86; font-weight:bold; margin:6px 0 12px; line-height:1.35; }
+  .howBox {
+    background:#fff; border:3px dashed #3aa7ff; border-radius:18px; padding:10px 14px;
+    color:#26456b; font-size:15px; line-height:1.45; margin-bottom:16px; font-weight:bold;
+  }
+  .legend { font-size:15px; color:#5b2a86; line-height:1.7; margin-bottom:14px; font-weight:bold; }
+  .bigBtn {
+    font-family:inherit; font-weight:900; font-size:clamp(20px,5vw,27px); cursor:pointer;
+    color:#fff; background:linear-gradient(180deg,#ff7aa8,#ff2e7e);
+    border:none; border-radius:999px; padding:14px 42px;
+    box-shadow:0 6px 0 #b31257, 0 10px 18px rgba(0,0,0,.3);
+    transition:transform .08s; touch-action:manipulation;
+  }
+  .bigBtn:active { transform:translateY(5px) scale(.97); box-shadow:0 1px 0 #b31257; }
+  #endTitle { font-size:clamp(30px,7vw,48px); }
+  #endMsg { font-size:clamp(16px,4vw,20px); color:#5b2a86; font-weight:bold; margin:8px 0 10px; line-height:1.4; }
+  #endStats { font-size:17px; color:#26456b; font-weight:bold; margin-bottom:16px; line-height:1.6; }
+
+  /* ---------- Quiz ---------- */
+  #quizBox {
+    position:fixed; left:50%; top:64px; transform:translateX(-50%); z-index:8;
+    width:min(94vw,480px); display:none; text-align:center;
+    background:rgba(255,255,255,.97); border:4px solid #ffd166; border-radius:24px;
+    box-shadow:0 8px 0 rgba(0,0,0,.18), 0 14px 30px rgba(0,0,0,.3);
+    padding:14px 16px 16px; animation:pop .3s cubic-bezier(.34,1.56,.64,1);
+  }
+  #quizBox.show { display:block; }
+  #quizWho { font-size:13px; font-weight:900; color:#a35bb5; letter-spacing:1px; }
+  #quizText { font-size:clamp(17px,4.5vw,22px); font-weight:900; color:#5b2a86; margin:4px 0 12px; line-height:1.3; }
+  .quizBtn {
+    display:block; width:100%; margin:8px 0; padding:12px 14px; cursor:pointer;
+    font-family:inherit; font-size:clamp(15px,4vw,18px); font-weight:900; color:#3b1d63;
+    background:linear-gradient(180deg,#fff,#ffeef6); border:3px solid #ff5a8a; border-radius:16px;
+    box-shadow:0 4px 0 #ff5a8a; transition:transform .08s; touch-action:manipulation; text-align:left;
+  }
+  .quizBtn:active { transform:scale(.97); background:#ffd9e8; }
+  .quizBtn .key { display:inline-block; background:#ff2e7e; color:#fff; border-radius:8px; padding:1px 8px; margin-right:8px; font-size:14px; }
+
+  /* ---------- Touch-knappar ---------- */
+  #touchControls {
+    position:fixed; left:0; right:0; bottom:10px; z-index:6;
+    display:none; justify-content:space-between; padding:0 14px; pointer-events:none;
+  }
+  #touchControls.show { display:flex; }
+  .moveBtn {
+    pointer-events:auto; width:76px; height:76px; border-radius:50%; font-size:34px;
+    border:4px solid #fff; background:rgba(255,46,126,.85); color:#fff; font-weight:900;
+    box-shadow:0 5px 0 rgba(0,0,0,.3); touch-action:none; cursor:pointer;
+  }
+  .moveBtn:active { background:#ffd166; color:#5b2a86; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="pill" id="meterWrap">💖 <div id="meterOuter"><div id="meterFill"></div></div> <span id="meterPct">0%</span></div>
+  <div class="pill">⭐ <span id="scoreVal">0</span></div>
+  <div class="pill" id="timePill">⏰ <span id="timeVal">75</span></div>
+  <div class="pill" id="livesPill">❤️❤️❤️❤️❤️</div>
+</div>
+
+<!-- Quiz -->
+<div id="quizBox">
+  <div id="quizWho">💬 LIN PEKKA SÄGER — VÄLJ RÄTT KOMPLIMANG!</div>
+  <div id="quizText"></div>
+  <div id="quizBtns"></div>
+</div>
+
+<!-- Start -->
+<div class="overlay" id="startScreen">
+  <div class="card">
+    <div class="idea">Idé: Elcher</div>
+    <h1>Lin pekka</h1>
+    <div class="bigEmoji">💖</div>
+    <p class="goal">Du är August! Fånga hjärtan, blommor och stjärnor så Lin Pekka ler — fyll rizz-mätaren till 100 % innan tiden tar slut!</p>
+    <div class="howBox" id="howText"></div>
+    <div class="legend">✅ Fånga: ❤️ 🌸 ⭐ 🎵 💌 ger plus<br>🚫 Undvik: 📚 🧦 🌧️ — det är pinsamt!</div>
+    <button class="bigBtn" id="startBtn">▶ Starta spelet</button>
+  </div>
+</div>
+
+<!-- Slut -->
+<div class="overlay hidden" id="endScreen">
+  <div class="card">
+    <div class="bigEmoji" id="endEmoji">🏆</div>
+    <h1 id="endTitle">Grattis!</h1>
+    <p id="endMsg"></p>
+    <div id="endStats"></div>
+    <button class="bigBtn" id="againBtn">↻ Spela igen</button>
+  </div>
+</div>
+
+<!-- Touch -->
+<div id="touchControls">
+  <button class="moveBtn" id="btnLeft">⬅</button>
+  <button class="moveBtn" id="btnRight">➡</button>
+</div>
+
+<script>
+"use strict";
+/* ================= Grund ================= */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.floor(W * DPR);
+  canvas.height = Math.floor(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+}
+window.addEventListener('resize', resize);
+resize();
+
+const isTouch = ('ontouchstart' in window) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+document.getElementById('howText').innerHTML = isTouch
+  ? '👆 <b>Dra med fingret</b> eller använd knapparna ⬅ ➡ för att röra på dig.<br>👆 Tryck på rätt svar i quizet!'
+  : '⌨️ <b>Piltangenter / A &amp; D</b> eller <b>musen</b> rör på dig.<br>👆 Klicka eller tryck <b>1 · 2 · 3</b> i quizet!';
+
+/* ================= Ljud ================= */
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function tone(freq, dur, type, vol, delay, slideTo) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime + (delay || 0);
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+  g.gain.setValueAtTime(vol || 0.18, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function sCatch()   { tone(660,.12,'sine',.2,0); tone(990,.16,'sine',.18,.06); }
+function sStar()    { [784,988,1175,1568].forEach((f,i)=>tone(f,.14,'triangle',.18,i*.06)); }
+function sBad()     { tone(220,.3,'sawtooth',.15,0,70); }
+function sCorrect() { [523,659,784,1047,1319].forEach((f,i)=>tone(f,.16,'triangle',.2,i*.07)); }
+function sWrong()   { tone(330,.2,'square',.1,0); tone(262,.25,'square',.1,.12); tone(196,.35,'square',.1,.26); }
+function sWin()     { [523,659,784,1047,784,1047,1319,1568].forEach((f,i)=>tone(f,.22,'triangle',.22,i*.13)); }
+function sLose()    { [392,330,262,196].forEach((f,i)=>tone(f,.25,'sine',.18,i*.16)); }
+
+/* ================= Quiz-frågor ================= */
+const QUIZZES = [
+  { lin:'"Jag älskar musik! 🎵"', good:'"Dansa med mig till favoritlåten!" 💃', bad:['"Musik är alldeles för högt..." 🔇','"Jag glömde mina öronproppar." 🙉'] },
+  { lin:'"Jag fick precis en ny bok! 📚"', good:'"Vad handlar den om? Berätta!" ✨', bad:['"Böcker är supertråkiga." 🥱','"Jag läste bara baksidan." 📄'] },
+  { lin:'"Jag är lite nervös inför provet... 😬"', good:'"Du fixar det! Jag tror på dig!" 💪', bad:['"Provet är omöjligt, haha." 😅','"Jag pluggade ingenting." 📝'] },
+  { lin:'"Mitt hår sitter konstigt idag... 💇"', good:'"Du ser jättesnygg ut!" 😍', bad:['"Ja... lite konstigt." 🌪️','"Det är nog vinden." 🍃'] },
+  { lin:'"Jag vann precis i mitt favoritspel! 🎮"', good:'"Grattis! Du är ett riktigt proffs!" 🏆', bad:['"Tur för dig, antar jag." 😐','"Vadå, vem bryr sig?" 🙄'] },
+  { lin:'"Det regnar ute... 🌧️"', good:'"Perfekt! Vi hoppar i vattenpölar!" 💦', bad:['"Usch, blött och kallt." 🌧️','"Jag hatar regn." ☔'] },
+  { lin:'"Min teckning blev inte så bra... 🎨"', good:'"Den är fantastisk! Fortsätt rita!" 🌈', bad:['"Den är lite... konstig." 🎨','"Vill du ha en suddning?" 🧽'] },
+  { lin:'"Jag är trött idag... 😴"', good:'"Vill du sitta och vila en stund?" 🛋️', bad:['"Jag är tröttare än dig." 🥱','"Kaffe, någon?" ☕'] },
+  { lin:'"Jag älskar enhörningar! 🦄"', good:'"Det gör jag också! Bästa djuret!" 🌈', bad:['"Enhörningar finns inte." 🚫','"Okej... 🦄"'] },
+  { lin:'"Jag vann löptävlingen i skolan! 🏃"', good:'"Wow! Du springer som blixten!" ⚡', bad:['"Alla kunde vinna den." 😐','"Jag sprang inte ens med." 🏃'] }
+];
+
+/* ================= Speltillstånd ================= */
+let state = 'menu';           // menu | playing | win | lose
+let quizActive = false;
+let meter = 0, score = 0, lives = 5, timeLeft = 75, elapsed = 0;
+let level = 1;
+let playerX = 0, targetX = 0, usePointer = false;
+let shake = 0, timeGlobal = 0;
+let items = [], particles = [], floaters = [];
+let spawnTimer = 0, nextQuizAt = 8;
+let speechText = '', speechUntil = 0, speechColor = '#5b2a86';
+let linMood = 'happy', linMoodUntil = 0;
+let playerPainUntil = 0;
+let cloudOff = 0, unusedQuizzes = [];
+let winNoteTimer = 0;
+
+const GOOD_TYPES = [
+  { emoji:'❤️', meter:6,  score:60,  w:34, sound:sCatch },
+  { emoji:'🌸', meter:8,  score:80,  w:20, sound:sCatch },
+  { emoji:'⭐', meter:9,  score:120, w:15, sound:sStar },
+  { emoji:'🎵', meter:7,  score:70,  w:14, sound:sCatch },
+  { emoji:'💌', meter:11, score:150, w:8,  sound:sStar },
+  { emoji:'🍓', meter:7,  score:70,  w:9,  sound:sCatch }
+];
+const BAD_TYPES = [
+  { emoji:'📚', w:40 },
+  { emoji:'🧦', w:30 },
+  { emoji:'🌧️', w:30 }
+];
+function pickWeighted(list) {
+  let total = 0; list.forEach(i => total += i.w);
+  let r = Math.random() * total;
+  for (const i of list) { r -= i.w; if (r <= 0) return i; }
+  return list[0];
+}
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const rand = (a,b) => a + Math.random() * (b - a);
+
+function playerScale() { return clamp(W / 800, 0.72, 1.15); }
+function groundY() { return H - (H < 520 ? 78 : 108); }
+function linPos() { return { x: W * 0.5, y: Math.max(98, H * 0.20) }; }
+
+/* ================= HUD ================= */
+const hudEl = document.getElementById('hud');
+const meterFill = document.getElementById('meterFill');
+const meterPct = document.getElementById('meterPct');
+const scoreVal = document.getElementById('scoreVal');
+const timeVal = document.getElementById('timeVal');
+const timePill = document.getElementById('timePill');
+const livesPill = document.getElementById('livesPill');
+function updateHUD() {
+  meterFill.style.width = clamp(meter,0,100) + '%';
+  meterPct.textContent = Math.floor(clamp(meter,0,100)) + '%';
+  scoreVal.textContent = score;
+  timeVal.textContent = Math.max(0, Math.ceil(timeLeft));
+  timePill.classList.toggle('warn', timeLeft <= 10 && state === 'playing');
+  livesPill.textContent = '❤️'.repeat(Math.max(0, lives)) || '💔';
+}
+
+/* ================= Partiklar & text ================= */
+function burst(x, y, colors, n, speed) {
+  for (let i = 0; i < (n || 14); i++) {
+    if (particles.length > 320) break;
+    const a = Math.random() * Math.PI * 2, s = rand(40, speed || 220);
+    particles.push({
+      x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s - 60,
+      life: rand(.45,.9), maxLife: .9, size: rand(3,7),
+      color: colors[Math.floor(Math.random()*colors.length)],
+      heart: Math.random() < 0.35, rot: rand(0,6.28)
+    });
+  }
+}
+function floater(x, y, text, color) {
+  floaters.push({ x, y, text, color: color || '#ff2e7e', life: 1.1 });
+}
+function say(text, color, dur) {
+  speechText = text; speechColor = color || '#5b2a86';
+  speechUntil = timeGlobal + (dur || 1.8);
+}
+
+/* ================= Start / slut ================= */
+const startScreen = document.getElementById('startScreen');
+const endScreen = document.getElementById('endScreen');
+const touchControls = document.getElementById('touchControls');
+
+function resetGame() {
+  meter = 0; score = 0; lives = 5; timeLeft = 75; elapsed = 0; level = 1;
+  items = []; particles = []; floaters = [];
+  spawnTimer = 0.4; nextQuizAt = 8;
+  shake = 0; quizActive = false;
+  playerX = W / 2; targetX = W / 2; usePointer = false;
+  linMood = 'happy'; linMoodUntil = 0; playerPainUntil = 0;
+  unusedQuizzes = QUIZZES.map((_, i) => i);
+  document.getElementById('quizBox').classList.remove('show');
+  updateHUD();
+}
+function startGame() {
+  ensureAudio();
+  resetGame();
+  state = 'playing';
+  startScreen.classList.add('hidden');
+  endScreen.classList.add('hidden');
+  hudEl.classList.add('show');
+  if (isTouch) touchControls.classList.add('show');
+  say('Lycka till, August! 💖', '#ff2e7e', 2.2);
+  tone(523,.12,'triangle',.18,0); tone(784,.12,'triangle',.18,.09); tone(1047,.2,'triangle',.18,.18);
+}
+function endGame(won) {
+  state = won ? 'win' : 'lose';
+  quizActive = false;
+  document.getElementById('quizBox').classList.remove('show');
+  touchControls.classList.remove('show');
+  items = [];
+  if (won) { sWin(); burst(W/2, H*0.3, ['#ff2e7e','#ffd166','#3aa7ff','#7CFC98'], 60, 380); }
+  else sLose();
+  document.getElementById('endEmoji').textContent = won ? '🏆' : '🌈';
+  document.getElementById('endTitle').textContent = won ? 'Det funkade!' : 'Nästan framme!';
+  document.getElementById('endMsg').innerHTML = won
+    ? 'Lin Pekka ler stort — ni dansar tillsammans på skolgården! 💃🕺'
+    : 'Tiden eller modet tog slut, men Lin Pekka ler ändå. Försök igen, charmör!';
+  document.getElementById('endStats').innerHTML =
+    '💖 Rizz-mätare: ' + Math.floor(clamp(meter,0,100)) + '%<br>⭐ Poäng: ' + score;
+  setTimeout(() => { if (state === 'win' || state === 'lose') endScreen.classList.remove('hidden'); }, won ? 1600 : 700);
+}
+document.getElementById('startBtn').addEventListener('click', e => { startGame(); e.currentTarget.blur(); });
+document.getElementById('againBtn').addEventListener('click', e => { startGame(); e.currentTarget.blur(); });
+
+/* ================= Quiz ================= */
+const quizBox = document.getElementById('quizBox');
+const quizTextEl = document.getElementById('quizText');
+const quizBtnsEl = document.getElementById('quizBtns');
+let currentQuiz = null;
+
+function openQuiz() {
+  if (!unusedQuizzes.length) unusedQuizzes = QUIZZES.map((_, i) => i);
+  const idx = unusedQuizzes.splice(Math.floor(Math.random()*unusedQuizzes.length), 1)[0];
+  const q = QUIZZES[idx];
+  const options = [q.good, q.bad[0], q.bad[1]];
+  for (let i = options.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = options[i]; options[i] = options[j]; options[j] = t;
+  }
+  currentQuiz = { q, options };
+  quizTextEl.textContent = q.lin;
+  quizBtnsEl.innerHTML = '';
+  options.forEach((opt, i) => {
+    const b = document.createElement('button');
+    b.className = 'quizBtn';
+    b.innerHTML = '<span class="key">' + (i + 1) + '</span>' + opt;
+    b.addEventListener('click', () => answerQuiz(opt));
+    quizBtnsEl.appendChild(b);
+  });
+  quizBox.classList.add('show');
+  quizActive = true;
+  linMood = 'think'; linMoodUntil = timeGlobal + 999;
+}
+function answerQuiz(opt) {
+  if (!quizActive || !currentQuiz) return;
+  ensureAudio();
+  const correct = (opt === currentQuiz.q.good);
+  quizActive = false;
+  quizBox.classList.remove('show');
+  nextQuizAt = elapsed + rand(9, 12);
+  const lp = linPos();
+  if (correct) {
+    meter = clamp(meter + 11, 0, 100);
+    score += 200;
+    linMood = 'love'; linMoodUntil = timeGlobal + 2.5;
+    sCorrect();
+    burst(lp.x, lp.y - 20, ['#ff2e7e','#ffd166','#ff8fb5'], 26, 240);
+    floater(lp.x, lp.y - 70, '+11 💖 Snyggt!",'.replace('!",','!'), '#ff2e7e');
+    say('Wow, tack! 😍', '#ff2e7e', 2);
+  } else {
+    meter = clamp(meter - 4, 0, 100);
+    linMood = 'awkward'; linMoodUntil = timeGlobal + 2;
+    shake = Math.max(shake, 8);
+    sWrong();
+    floater(lp.x, lp.y - 70, '-4 😅 Pinsamt...', '#888');
+    say('Öhh... okej då 😅', '#888', 2);
+  }
+  currentQuiz = null;
+  updateHUD();
+  if (meter >= 100) endGame(true);
+}
+
+/* ================= Styrning ================= */
+const keys = {};
+let touchDir = 0;
+window.addEventListener('keydown', e => {
+  ensureAudio();
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (['arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)) e.preventDefault();
+  if (quizActive && (k === '1' || k === '2' || k === '3')) {
+    const btns = quizBtnsEl.querySelectorAll('.quizBtn');
+    const b = btns[parseInt(k,10) - 1];
+    if (b) answerQuiz(currentQuiz.options[parseInt(k,10) - 1]);
+  }
+  if ((state === 'menu') && (k === 'enter' || k === ' ')) startGame();
+  else if ((state === 'win' || state === 'lose') && !endScreen.classList.contains('hidden') && (k === 'enter' || k === ' ')) startGame();
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+function pointerToX(e) {
+  const r = canvas.getBoundingClientRect();
+  targetX = e.clientX - r.left;
+  usePointer = true;
+}
+canvas.addEventListener('pointermove', pointerToX);
+canvas.addEventListener('pointerdown', e => { ensureAudio(); pointerToX(e); });
+
+function bindMoveBtn(id, dir) {
+  const el = document.getElementById(id);
+  const on = e => { e.preventDefault(); ensureAudio(); touchDir = dir; };
+  const off = e => { e.preventDefault(); if (touchDir === dir) touchDir = 0; };
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointerleave', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+bindMoveBtn('btnLeft', -1);
+bindMoveBtn('btnRight', 1);
+
+/* ================= Rita hjälpare ================= */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function circle(x, y, r, color) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color; ctx.fill();
+}
+
+/* ================= Rita scenen ================= */
+function drawBackground() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#4db2ff'); sky.addColorStop(0.55, '#a8dcff'); sky.addColorStop(1, '#fff3c9');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+  // Sol
+  const sx = W - 70, sy = 78;
+  ctx.save();
+  ctx.globalAlpha = 0.35; circle(sx, sy, 46, '#ffd166'); ctx.restore();
+  circle(sx, sy, 30, '#ffd166'); circle(sx, sy, 24, '#ffe29a');
+
+  // Moln
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  for (let i = 0; i < 4; i++) {
+    const cx = ((i * 280 + timeGlobal * 14) % (W + 220)) - 110;
+    const cy = 46 + (i % 2) * 34;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 20, 0, 7); ctx.arc(cx + 24, cy - 8, 16, 0, 7); ctx.arc(cx + 46, cy, 18, 0, 7);
+    ctx.fill();
+  }
+
+  // Skolbyggnad
+  const bh = Math.min(190, H * 0.34), by = groundY() - bh + 8;
+  ctx.fillStyle = '#ffd9b0'; ctx.fillRect(W * 0.05, by, W * 0.34, bh);
+  ctx.fillStyle = '#ff8c69'; ctx.fillRect(W * 0.05 - 8, by - 14, W * 0.34 + 16, 20);
+  ctx.fillStyle = '#3aa7ff';
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++)
+    ctx.fillRect(W * 0.05 + 14 + c * (W * 0.075), by + 24 + r * (bh * 0.42), 22, 30);
+  ctx.fillStyle = '#8b5a2b'; ctx.fillRect(W * 0.19, by + bh - 52, 34, 52);
+  ctx.fillStyle = '#5b2a86'; ctx.font = 'bold 15px inherit'; ctx.textAlign = 'center';
+  ctx.fillText('SKOLAN', W * 0.22, by - 22);
+
+  // Träd höger
+  const trx = W * 0.88, tryy = groundY();
+  ctx.fillStyle = '#8b5a2b'; ctx.fillRect(trx - 8, tryy - 90, 16, 90);
+  circle(trx, tryy - 120, 46, '#57b95e'); circle(trx - 34, tryy - 96, 30, '#6fce74'); circle(trx + 34, tryy - 96, 30, '#4da653');
+  circle(trx - 14, tryy - 122, 6, '#ff5a8a'); circle(trx + 18, tryy - 108, 6, '#ffd166'); circle(trx + 2, tryy - 140, 6, '#ff5a8a');
+
+  // Vimplar
+  ctx.strokeStyle = 'rgba(91,42,134,.5)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, 66);
+  ctx.quadraticCurveTo(W/2, 108, W, 60); ctx.stroke();
+  const flagCols = ['#ff2e7e','#ffd166','#3aa7ff','#7CFC98','#ff8c42'];
+  for (let i = 0; i < 12; i++) {
+    const t = (i + 0.5) / 12;
+    const fx = W * t, fy = 66 + Math.sin(t * Math.PI) * 26;
+    ctx.fillStyle = flagCols[i % flagCols.length];
+    ctx.beginPath(); ctx.moveTo(fx - 11, fy); ctx.lineTo(fx + 11, fy); ctx.lineTo(fx, fy + 18); ctx.closePath(); ctx.fill();
+  }
+
+  // Mark
+  const gy = groundY();
+  ctx.fillStyle = '#7ed957'; ctx.fillRect(0, gy, W, H - gy);
+  ctx.fillStyle = '#63c743';
+  for (let i = 0; i < Math.floor(W / 46); i++)
+    ctx.fillRect(i * 46 + ((i % 2) * 20), gy + 8, 34, 7);
+  ctx.fillStyle = '#ffb7d5'; ctx.fillRect(0, gy - 5, W, 5);
+  // Små hjärtan i gräset
+  ctx.font = '14px serif'; ctx.textAlign = 'center';
+  for (let i = 0; i < 6; i++) {
+    const hx = (i * 173 + 60) % W, hy = gy + 26 + (i % 3) * 18;
+    if (hy < H - 4) ctx.fillText('🌸', hx, hy);
+  }
+}
+
+function drawLin() {
+  const p = linPos();
+  const s = playerScale();
+  const mood = (timeGlobal < linMoodUntil) ? linMood : 'happy';
+  const dancing = state === 'win';
+  const bob = dancing ? Math.abs(Math.sin(timeGlobal * 9)) * 12 : Math.sin(timeGlobal * 2.2) * 3;
+  const x = p.x, y = p.y - bob;
+
+  // Hylla / fönsterbänk
+  ctx.fillStyle = '#8b5a2b';
+  rr(x - 95*s, p.y + 62*s, 190*s, 16*s, 6); ctx.fill();
+  ctx.fillStyle = '#a9713a'; rr(x - 95*s, p.y + 62*s, 190*s, 6*s, 3); ctx.fill();
+  // Bokstavsbollar på hyllan
+  ctx.font = (16*s) + 'px serif'; ctx.textAlign = 'center';
+  ctx.fillText('🌸', x - 78*s, p.y + 60*s);
+  ctx.fillText('⭐', x + 78*s, p.y + 60*s);
+
+  // Klänning
+  ctx.fillStyle = '#ff5a8a';
+  ctx.beginPath();
+  ctx.moveTo(x, y - 18*s);
+  ctx.lineTo(x - 30*s, y + 60*s); ctx.lineTo(x + 30*s, y + 60*s); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 20*s, y + 30*s, 40*s, 7*s);
+
+  // Ben & skor
+  ctx.strokeStyle = '#f7c59f'; ctx.lineWidth = 7*s; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - 10*s, y + 56*s); ctx.lineTo(x - 12*s, y + 78*s); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 10*s, y + 56*s); ctx.lineTo(x + 12*s, y + 78*s); ctx.stroke();
+  ctx.fillStyle = '#ff2e7e';
+  ctx.beginPath(); ctx.ellipse(x - 12*s, y + 81*s, 10*s, 6*s, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 12*s, y + 81*s, 10*s, 6*s, 0, 0, 7); ctx.fill();
+
+  // Armar (vinkar när glad/dansar)
+  ctx.strokeStyle = '#f7c59f'; ctx.lineWidth = 7*s;
+  const wave = (mood === 'love' || dancing) ? Math.sin(timeGlobal * 10) * 8 : 0;
+  ctx.beginPath(); ctx.moveTo(x - 16*s, y - 8*s); ctx.lineTo(x - 34*s, y + 22*s + wave); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 16*s, y - 8*s); ctx.lineTo(x + 36*s, y - 14*s + wave); ctx.stroke();
+
+  // Hår bak
+  ctx.fillStyle = '#6b3a1f';
+  rr(x - 30*s, y - 62*s, 60*s, 78*s, 24*s); ctx.fill();
+  // Hals + huvud
+  ctx.fillStyle = '#f7c59f'; ctx.fillRect(x - 7*s, y - 26*s, 14*s, 14*s);
+  circle(x, y - 42*s, 26*s, '#ffddc2');
+  // Hår fram
+  ctx.fillStyle = '#6b3a1f';
+  ctx.beginPath(); ctx.arc(x, y - 52*s, 26*s, Math.PI, 0); ctx.fill();
+  ctx.fillRect(x - 27*s, y - 54*s, 8*s, 26*s);
+  ctx.fillRect(x + 19*s, y - 54*s, 8*s, 26*s);
+  // Rosett
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath(); ctx.moveTo(x + 12*s, y - 66*s); ctx.lineTo(x + 28*s, y - 74*s); ctx.lineTo(x + 28*s, y - 56*s); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x + 12*s, y - 66*s); ctx.lineTo(x - 2*s, y - 74*s); ctx.lineTo(x - 2*s, y - 56*s); ctx.closePath(); ctx.fill();
+  circle(x + 13*s, y - 65*s, 5*s, '#ff8c42');
+
+  // Ansikte
+  const blink = (Math.sin(timeGlobal * 0.9) > 0.97);
+  ctx.strokeStyle = '#3b1d63'; ctx.fillStyle = '#3b1d63'; ctx.lineWidth = 2.4*s; ctx.lineCap = 'round';
+  if (mood === 'love') {
+    ctx.font = (16*s) + 'px serif'; ctx.textAlign = 'center';
+    ctx.fillText('❤️', x - 11*s, y - 34*s);
+    ctx.fillText('❤️', x + 11*s, y - 34*s);
+  } else if (mood === 'awkward') {
+    ctx.beginPath();
+    ctx.moveTo(x - 16*s, y - 40*s); ctx.lineTo(x - 5*s, y - 35*s); ctx.lineTo(x - 16*s, y - 30*s); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + 16*s, y - 40*s); ctx.lineTo(x + 5*s, y - 35*s); ctx.lineTo(x + 16*s, y - 30*s); ctx.stroke();
+  } else if (blink) {
+    ctx.beginPath(); ctx.moveTo(x - 16*s, y - 38*s); ctx.lineTo(x - 5*s, y - 38*s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 5*s, y - 38*s); ctx.lineTo(x + 16*s, y - 38*s); ctx.stroke();
+  } else {
+    circle(x - 10*s, y - 38*s, 3.2*s, '#3b1d63');
+    circle(x + 10*s, y - 38*s, 3.2*s, '#3b1d63');
+    circle(x - 9*s, y - 39*s, 1.2*s, '#fff');
+    circle(x + 11*s, y - 39*s, 1.2*s, '#fff');
+  }
+  // Mun — större leende ju högre mätare
+  const smile = 0.5 + clamp(meter, 0, 100) / 100 * 0.9 + (dancing ? 0.4 : 0);
+  ctx.beginPath();
+  if (mood === 'awkward') ctx.arc(x, y - 22*s, 8*s, Math.PI * 1.15, Math.PI * 1.85);
+  else ctx.arc(x, y - 30*s, 10*s * smile, Math.PI * 0.15, Math.PI * 0.85);
+  ctx.stroke();
+  // Rosiga kinder
+  ctx.globalAlpha = 0.55;
+  circle(x - 19*s, y - 28*s, 6*s, '#ff9ebb');
+  circle(x + 19*s, y - 28*s, 6*s, '#ff9ebb');
+  ctx.globalAlpha = 1;
+
+  // Namnskylt
+  ctx.font = 'bold ' + (15*s) + 'px inherit';
+  const label = 'Lin Pekka';
+  const tw = ctx.measureText(label).width + 22*s;
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  rr(x - tw/2, y - 102*s, tw, 24*s, 12*s); ctx.fill();
+  ctx.strokeStyle = '#ff5a8a'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = '#c2195f'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, x, y - 89*s);
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawAugust() {
+  const s = playerScale();
+  const gy = groundY();
+  const dancing = state === 'win';
+  const moving = Math.abs(playerX - (drawAugust._lastX || playerX)) > 1.5;
+  drawAugust._lastX = playerX;
+  const runBob = (state === 'playing' && moving) ? Math.abs(Math.sin(timeGlobal * 16)) * 6 : Math.sin(timeGlobal * 2.5) * 2;
+  const danceBob = dancing ? Math.abs(Math.sin(timeGlobal * 9 + 1.2)) * 12 : 0;
+  const x = playerX;
+  const y = gy - 6 - runBob - danceBob;
+  const pain = timeGlobal < playerPainUntil;
+
+  // Skugga
+  ctx.fillStyle = 'rgba(0,0,0,.18)';
+  ctx.beginPath(); ctx.ellipse(x, gy + 8, 52*s, 11*s, 0, 0, 7); ctx.fill();
+
+  // Ben
+  ctx.strokeStyle = '#2b4c9b'; ctx.lineWidth = 9*s; ctx.lineCap = 'round';
+  const step = (state === 'playing' && moving) ? Math.sin(timeGlobal * 16) * 10*s : 0;
+  ctx.beginPath(); ctx.moveTo(x - 8*s, y - 34*s); ctx.lineTo(x - 12*s + step, y - 2*s); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 8*s, y - 34*s); ctx.lineTo(x + 12*s - step, y - 2*s); ctx.stroke();
+  ctx.fillStyle = '#ff4757';
+  ctx.beginPath(); ctx.ellipse(x - 12*s + step, y, 12*s, 7*s, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 12*s - step, y, 12*s, 7*s, 0, 0, 7); ctx.fill();
+
+  // Kropp (hoodie)
+  ctx.fillStyle = '#3aa7ff';
+  rr(x - 26*s, y - 82*s, 52*s, 54*s, 16*s); ctx.fill();
+  ctx.fillStyle = '#ff8fb5'; ctx.fillRect(x - 26*s, y - 42*s, 52*s, 8*s);
+  // Ficka
+  ctx.fillStyle = '#2b7fd4'; rr(x - 14*s, y - 48*s, 28*s, 16*s, 6*s); ctx.fill();
+  // Hjärtan på tröjan
+  ctx.font = (14*s) + 'px serif'; ctx.textAlign = 'center';
+  ctx.fillText('💖', x, y - 58*s);
+
+  // Armar upp mot korgen
+  ctx.strokeStyle = '#f0b48a'; ctx.lineWidth = 8*s;
+  ctx.beginPath(); ctx.moveTo(x - 24*s, y - 70*s); ctx.lineTo(x - 34*s, y - 104*s); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 24*s, y - 70*s); ctx.lineTo(x + 34*s, y - 104*s); ctx.stroke();
+  ctx.fillStyle = '#3aa7ff';
+  ctx.beginPath(); ctx.arc(x - 24*s, y - 70*s, 10*s, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 24*s, y - 70*s, 10*s, 0, 7); ctx.fill();
+
+  // Korg (fångstzon)
+  const ky = y - 108*s;
+  ctx.fillStyle = '#b97a45';
+  ctx.beginPath();
+  ctx.moveTo(x - 58*s, ky); ctx.lineTo(x + 58*s, ky);
+  ctx.lineTo(x + 46*s, ky + 30*s); ctx.lineTo(x - 46*s, ky + 30*s); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d89a5c'; rr(x - 60*s, ky - 6*s, 120*s, 12*s, 6*s); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,72,30,.6)'; ctx.lineWidth = 2;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath(); ctx.moveTo(x + i * 22*s, ky + 6*s); ctx.lineTo(x + i * 18*s, ky + 28*s); ctx.stroke();
+  }
+  ctx.font = (15*s) + 'px serif';
+  ctx.fillText('❤️', x, ky + 24*s);
+
+  // Huvud
+  circle(x, y - 104*s, 0, '#f0b48a'); // (inget)
+  ctx.fillStyle = '#f0b48a'; ctx.fillRect(x - 6*s, y - 92*s, 12*s, 10*s);
+  circle(x, y - 106*s, 24*s, '#ffdcbc');
+  // Keps baklänges
+  ctx.fillStyle = '#ff2e7e';
+  ctx.beginPath(); ctx.arc(x, y - 112*s, 25*s, Math.PI, 0); ctx.fill();
+  rr(x - 42*s, y - 116*s, 20*s, 8*s, 4*s); ctx.fill();
+  circle(x, y - 135*s, 5*s, '#ffd166');
+  ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 25*s, y - 120*s, 50*s, 5*s);
+
+  // Ansikte
+  const blink = (Math.sin(timeGlobal * 1.1 + 2) > 0.97);
+  ctx.strokeStyle = '#3b1d63'; ctx.fillStyle = '#3b1d63'; ctx.lineWidth = 2.4*s; ctx.lineCap = 'round';
+  if (pain) {
+    ctx.font = (15*s) + 'px serif'; ctx.textAlign = 'center';
+    ctx.fillText('😖', x - 10*s, y - 98*s);
+    ctx.fillText('😖', x + 10*s, y - 98*s);
+  } else if (blink) {
+    ctx.beginPath(); ctx.moveTo(x - 15*s, y - 104*s); ctx.lineTo(x - 5*s, y - 104*s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 5*s, y - 104*s); ctx.lineTo(x + 15*s, y - 104*s); ctx.stroke();
+  } else {
+    circle(x - 10*s, y - 104*s, 3.2*s, '#3b1d63');
+    circle(x + 10*s, y - 104*s, 3.2*s, '#3b1d63');
+    circle(x - 9*s, y - 105*s, 1.2*s, '#fff');
+    circle(x + 11*s, y - 105*s, 1.2*s, '#fff');
+  }
+  ctx.beginPath();
+  if (pain) ctx.arc(x, y - 84*s, 7*s, Math.PI * 1.1, Math.PI * 1.9);
+  else ctx.arc(x, y - 96*s, 9*s, Math.PI * 0.15, Math.PI * 0.85);
+  ctx.stroke();
+  ctx.globalAlpha = 0.5;
+  circle(x - 17*s, y - 94*s, 5*s, '#ff9ebb');
+  circle(x + 17*s, y - 94*s, 5*s, '#ff9ebb');
+  ctx.globalAlpha = 1;
+
+  if (pain) {
+    // Pinsamt moln över huvudet
+    ctx.font = (26*s) + 'px serif'; ctx.textAlign = 'center';
+    ctx.fillText('💨', x + 30*s, y - 128*s);
+  }
+  // Namnskylt
+  ctx.font = 'bold ' + (14*s) + 'px inherit';
+  const label = 'August (du)';
+  const tw = ctx.measureText(label).width + 20*s;
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  rr(x - tw/2, y - 168*s, tw, 22*s, 11*s); ctx.fill();
+  ctx.strokeStyle = '#3aa7ff'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = '#1d5fae'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, x, y - 156*s);
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawSpeech() {
+  if (timeGlobal > speechUntil || !speechText) return;
+  const lp = linPos();
+  const s = playerScale();
+  ctx.font = 'bold ' + (16 * s) + 'px inherit';
+  const tw = ctx.measureText(speechText).width;
+  const bw = tw + 28, bh = 34 * s;
+  const bx = clamp(lp.x - bw/2, 8, Math.max(8, W - bw - 8));
+  const by = lp.y - 150 * s;
+  ctx.fillStyle = 'rgba(255,255,255,.96)';
+  rr(bx, by, bw, bh, 14); ctx.fill();
+  ctx.strokeStyle = '#ff5a8a'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(lp.x - 10, by + bh); ctx.lineTo(lp.x + 4, by + bh); ctx.lineTo(lp.x - 4, by + bh + 12);
+  ctx.closePath(); ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fill();
+  ctx.fillStyle = speechColor; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(speechText, bx + bw/2, by + bh/2 + 1);
+  ctx.textBaseline = 'alphabetic';
+}
+
+/* ================= Uppdatering ================= */
+function spawnItem() {
+  const badChance = clamp(0.20 + level * 0.02, 0.20, 0.36);
+  const isBad = Math.random() < badChance;
+  const type = isBad ? pickWeighted(BAD_TYPES) : pickWeighted(GOOD_TYPES);
+  const vert = clamp(H / 700, 0.75, 1.2);
+  items.push({
+    x: rand(42, Math.max(60, W - 42)),
+    y: -30,
+    vy: (150 + level * 26 + rand(0, 60)) * vert,
+    emoji: type.emoji,
+    type,
+    bad: isBad,
+    rot: rand(-0.25, 0.25),
+    swayPhase: rand(0, 6.28),
+    size: rand(32, 40)
+  });
+}
+
+function catchItem(it) {
+  const s = playerScale();
+  const gy = groundY();
+  const basketY = gy - 6 - 108 * s - 6;
+  const basketHalf = 62 * s;
+  if (Math.abs(it.x - playerX) < basketHalf && it.y > basketY - 14 && it.y < basketY + 30) {
+    if (it.bad) {
+      lives--;
+      meter = clamp(meter - 8, 0, 100);
+      score = Math.max(0, score - 30);
+      shake = 12;
+      playerPainUntil = timeGlobal + 1.1;
+      linMood = 'awkward'; linMoodUntil = timeGlobal + 1.2;
+      sBad();
+      burst(it.x, basketY, ['#999','#bbb','#ff8c42'], 14, 200);
+      floater(playerX, basketY - 40, 'Aj! Pinsamt 😅', '#777');
+      say('Au! Det där var pinsamt 😅', '#888', 1.6);
+      updateHUD();
+      if (lives <= 0) { endGame(false); return; }
+    } else {
+      meter = clamp(meter + it.type.meter, 0, 100);
+      score += it.type.score;
+      const praise = ['Snyggt! 😊','Bra fångat! 💖','Wow! ✨','Lin ler! 😍','Fortfarande grymt! 🌟'];
+      if (Math.random() < 0.45) say(praise[Math.floor(Math.random()*praise.length)], '#ff2e7e', 1.2);
+      it.type.sound();
+      burst(it.x, basketY, ['#ff2e7e','#ffd166','#ff8fb5','#3aa7ff'], 16, 230);
+      floater(it.x, basketY - 36, '+' + it.type.meter + ' 💖', '#ff2e7e');
+      if (meter >= 100) { updateHUD(); endGame(true); return; }
+    }
+    updateHUD();
+    return true;
+  }
+  return false;
+}
+
+function updatePlaying(dt) {
+  elapsed += dt;
+  timeLeft -= dt;
+  level = 1 + Math.floor(elapsed / 16);
+
+  // Rörelse
+  const speed = 520 * clamp(W / 800, 0.75, 1.3);
+  let dir = 0;
+  if (keys['arrowleft'] || keys['a']) dir -= 1;
+  if (keys['arrowright'] || keys['d']) dir += 1;
+  if (touchDir !== 0) dir = touchDir;
+  if (dir !== 0) { usePointer = false; playerX += dir * speed * dt; }
+  else if (usePointer) {
+    const diff = targetX - playerX;
+    playerX += diff * Math.min(1, dt * 16);
+    if (Math.abs(diff) < 1) playerX = targetX;
+  }
+  const half = 58 * playerScale();
+  playerX = clamp(playerX, half, W - half);
+
+  if (!quizActive) {
+    // Spawna
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnItem();
+      spawnTimer = Math.max(0.45, 1.05 - level * 0.09) * rand(0.8, 1.15);
+    }
+    // Quiz
+    if (elapsed >= nextQuizAt && timeLeft > 6 && meter < 90) openQuiz();
+
+    // Föremål
+    const gy = groundY();
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.y += it.vy * dt;
+      it.x += Math.sin(timeGlobal * 3 + it.swayPhase) * 22 * dt;
+      it.rot += dt * 0.6;
+      if (catchItem(it)) { items.splice(i, 1); continue; }
+      if (state !== 'playing') return;
+      if (it.y > gy - 4) {
+        // Slår i marken
+        burst(it.x, gy, ['#c9a27a','#ddd'], 7, 120);
+        if (!it.bad && Math.random() < 0.3) say('Åh, den missade du! 😅', '#b35a8a', 1.1);
+        items.splice(i, 1);
+      }
+    }
+  }
+
+  if (timeLeft <= 0) {
+    timeLeft = 0; updateHUD();
+    endGame(false); return;
+  }
+  updateHUD();
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vy += 260 * dt; p.vx *= (1 - dt * 1.5);
+    p.rot += dt * 3;
+  }
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i];
+    f.life -= dt; f.y -= 46 * dt;
+    if (f.life <= 0) floaters.splice(i, 1);
+  }
+  if (state === 'win') {
+    winNoteTimer -= dt;
+    if (winNoteTimer <= 0) {
+      winNoteTimer = 0.28;
+      const lp = linPos();
+      burst((playerX + lp.x) / 2 + rand(-70, 70), Math.min(playerX, lp.x) ? groundY() - 200 : H * 0.35, ['#ff2e7e','#ffd166','#3aa7ff'], 4, 120);
+      if (Math.random() < 0.5) tone(rand(660, 1175), .18, 'triangle', .08);
+    }
+  }
+  shake *= Math.pow(0.001, dt); // snabb nedtoning
+  if (shake < 0.15) shake = 0;
+}
+
+/* ================= Rita allt ================= */
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (shake > 0) ctx.translate(rand(-shake, shake), rand(-shake, shake) * 0.6);
+
+  drawBackground();
+
+  // Föremål
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const it of items) {
+    ctx.save();
+    ctx.translate(it.x, it.y);
+    ctx.rotate(Math.sin(timeGlobal * 3 + it.swayPhase) * 0.18);
+    ctx.font = it.size + 'px serif';
+    if (it.bad) {
+      ctx.fillStyle = 'rgba(120,120,120,.25)';
+      ctx.beginPath(); ctx.arc(0, 0, it.size * 0.62, 0, 7); ctx.fill();
+    }
+    ctx.fillText(it.emoji, 0, 0);
+    ctx.restore();
+  }
+  ctx.textBaseline = 'alphabetic';
+
+  drawLin();
+  drawAugust();
+  drawSpeech();
+
+  // Partiklar
+  for (const p of particles) {
+    const a = clamp(p.life / p.maxLife, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    if (p.heart) {
+      ctx.font = (p.size * 2.2) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('💖', 0, 0);
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size * 0.7);
+    }
+    ctx.restore();
+  }
+
+  // Flytande text
+  ctx.font = 'bold 20px inherit'; ctx.textAlign = 'center';
+  for (const f of floaters) {
+    ctx.save();
+    ctx.globalAlpha = clamp(f.life, 0, 1);
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 4;
+    ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+    ctx.restore();
+  }
+}
+
+/* ================= Loop ================= */
+let lastT = 0;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (ts - lastT) / 1000 || 0.016);
+  lastT = ts;
+  if (document.hidden) return;
+  timeGlobal += dt;
+  cloudOff += dt;
+
+  if (state === 'menu') {
+    // August står mitt på skärmen på menyn
+    playerX += (W / 2 - playerX) * Math.min(1, dt * 4);
+    meter = 35 + Math.sin(timeGlobal * 0.8) * 18;
+    if (Math.random() < dt * 1.5) {
+      const lp = linPos();
+      burst(lp.x + rand(-90, 90), lp.y + rand(-70, 30), ['#ff2e7e','#ffd166','#ff8fb5'], 3, 90);
+    }
+  } else if (state === 'playing') {
+    updatePlaying(dt);
+  }
+  updateParticles(dt);
+  draw();
+}
+playerX = W / 2; targetX = W / 2;
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
