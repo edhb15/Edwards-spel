@@ -4,7 +4,15 @@ Den nya startsidan för Edwards och Johns spel. I stället för en lista med spe
 
 **▶ Spela:** https://edhb15.github.io/edwards-spel/ (när GitHub Pages är påslaget)
 
-Själva spelen ligger kvar i [EoJ-spel](https://github.com/edhb15/EoJ-spel) och länkas därifrån, så de behöver inte flyttas. Undantaget är Skrämma läraren, som ligger i det här repot (se nedan).
+Spelen från [EoJ-spel](https://github.com/edhb15/EoJ-spel) finns som en kopia i `games/` här (plus `shared/` som de behöver), så världen startar sina egna kopior i stället för att länka till EoJ-spel. Förhandsklippen och bilderna hämtas fortfarande från EoJ-spel. Skrämma läraren och Palmera Bay är gjorda i det här repot (se nedan).
+
+**Uppdatera kopian** när ett spel har ändrats i EoJ-spel (med EoJ-spel utcheckat bredvid det här repot):
+
+```sh
+tools/sync-eoj-games.sh            # eller: tools/sync-eoj-games.sh /sökväg/till/EoJ-spel
+```
+
+Skriptet ersätter `games/<spel>/` för spelen från EoJ-spel och `shared/` med det som är incheckat där. Skrämma läraren och Palmera Bay rörs inte.
 
 ## Vad finns i världen?
 
@@ -38,7 +46,7 @@ Allt delat (boss, live-flöde, mysteriet, rum, dueller) sparas i **samma Supabas
 | Board | Betyder |
 |---|---|
 | `u:play:<spel>` | Någon startade ett spel |
-| `u:time:<spel>` | 2 minuters speltid (skickas av spelen själva via `shared/eoj.js` i EoJ-spel; Skrämma läraren från sin `js/leaderboard.js`, Palmera Bay från `js/playtime.js`) → 100 skada |
+| `u:time:<spel>` | 2 minuters speltid (skickas av spelen själva via `shared/eoj.js`; Skrämma läraren från sin `js/leaderboard.js`, Palmera Bay från `js/playtime.js`) → 100 skada |
 | `u:res:<topplista>` | Ett resultat i ett spel (skickas av spelen) → skada och duellresultat |
 | `u:boss-n:<nr>:<start>:<k/w>` | En ny boss har kommit (k = förra dog, w = förra vann) |
 | `u:mystery:<datum>` | Löste dagens mysterium (score = poäng) |
@@ -78,3 +86,6 @@ https://edhb15.github.io/edwards-spel/?admin&code=DIN-KOD
 - `js/features.js` – allt som öppnas i byggnaderna
 - `js/main.js` – start, länkar och hemligheter
 - `js/aifactory.js`, `play.html`, `admin.html`, `js/admin.js`, `ai-games/`, `tools/ai-games/` – Spelfabriken
+- `games/` – spelen (kopierade från EoJ-spel, utom Skrämma läraren och Palmera Bay)
+- `shared/` – topplistor, dela-knappar och bosskada för spelen från EoJ-spel (kopia av `shared/` där)
+- `tools/sync-eoj-games.sh` – uppdaterar kopian av spelen från EoJ-spel

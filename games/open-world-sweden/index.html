@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Open World Sweden</title>
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Open World Sweden – Edwards och Johns spel">
+    <meta property="og:description" content="Kör runt i hela Sverige, tjäna pengar och köp nya bilar. Gratis i webbläsaren.">
+    <meta property="og:url" content="https://edhb15.github.io/EoJ-spel/games/open-world-sweden/index.html">
+    <meta property="og:image" content="https://edhb15.github.io/EoJ-spel/dependencies/previews/open-world-sweden.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#006aa7" />
+  <meta name="description" content="Open World Sweden – en svensk körsimulator i webbläsaren." />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/addons/" } }
+  </script>
+    <!-- Boss damage in the world (edhb15.github.io/edwards-spel) -->
+    <script src="../../shared/config.js"></script>
+    <script src="../../shared/eoj.js"></script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="loading"><div class="ld-title">OPEN WORLD SWEDEN</div><div id="ld-text">Laddar…</div><div class="ld-bar"><span id="ld-fill"></span></div></div>
+  <script type="module" src="src/main.js"></script>
+    <!-- GoatCounter: privacy-friendly visitor stats (no cookies) – https://eoj-spel.goatcounter.com -->
+    <script data-goatcounter="https://eoj-spel.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
