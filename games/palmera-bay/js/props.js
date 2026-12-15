@@ -8,13 +8,14 @@ import * as T from './textures.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ---------------------------------------------------------------- palms
-export function palmGeometry(seed) {
+// lod 1: the same palm with far fewer triangles, for palms far from the camera
+export function palmGeometry(seed, lod = 0) {
   const r = rng(seed);
   const H = r.range(7, 11.5);
   const lean = r.range(0.4, 2.2);
   const curve = new THREE.CatmullRomCurve3([V(0, 0, 0), V(lean * 0.2, H * 0.35, 0), V(lean * 0.65, H * 0.72, 0), V(lean, H, 0)]);
   // tapered tube with a flared foot
-  const segs = 18, ring = 10;
+  const segs = lod ? 5 : 18, ring = lod ? 5 : 10;
   const pos = [], nrm = [], uv = [], idx = [];
   const frames = curve.computeFrenetFrames(segs, false);
   for (let s = 0; s <= segs; s++) {
@@ -53,7 +54,7 @@ export function palmGeometry(seed) {
     const droop = r.range(0.18, 0.3);
     const dir = V(Math.cos(az), 0, Math.sin(az));
     const side = V(-dir.z, 0, dir.x);
-    const steps = 10;
+    const steps = lod ? 4 : 10;
     const base = fp.length / 3;
     for (let s = 0; s <= steps; s++) {
       const t = s / steps;
@@ -300,7 +301,9 @@ export class Instancer {
     this.list = [];
   }
   add(x, y, z, rotY = 0, scale = 1, color) {
-    this.list.push({ x, y, z, rotY, scale, color });
+    const it = { x, y, z, rotY, scale, color };
+    this.list.push(it);
+    return it;
   }
   mesh(geo, mat, { shadow = true, receive = true } = {}) {
     if (!this.list.length) return null;
@@ -311,6 +314,8 @@ export class Instancer {
       _s.setScalar(it.scale);
       m.setMatrixAt(i, _m.compose(_p, _q, _s));
       if (it.color) m.setColorAt(i, new THREE.Color(it.color));
+      // every mesh this item is drawn in (a prop that falls over hides itself in all of them)
+      (it.refs = it.refs || []).push(m, i);
     });
     m.castShadow = shadow;
     m.receiveShadow = receive;

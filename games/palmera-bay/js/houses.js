@@ -79,7 +79,6 @@ export function houseMaterials(city) {
   H.signCells = sa.cells;
   H.reflective = [H.glass, H.glassDark, H.glassLit];
   city.hm = H;
-  city.metal = new GB(true);
   city.units = [];
   city.doors = [];
 }

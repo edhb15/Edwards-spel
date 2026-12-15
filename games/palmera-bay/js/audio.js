@@ -88,6 +88,9 @@ export class Sound {
     this.surf = loop(white, 'bandpass', 1400, 0.4);
     this.wind = loop(pink, 'highpass', 2500);
     this.squeal = loop(white, 'bandpass', 2600, 6);
+    // jets: a deep roar and a high whine
+    this.jetRoar = loop(brown, 'lowpass', 520);
+    this.jetWhine = loop(white, 'bandpass', 2400, 4);
 
     // engine of the player's car
     this.eng = c.createGain();
@@ -265,6 +268,16 @@ export class Sound {
     this.noiseHit(t, 'lowpass', 1800, 0.5, 0.7 * v, 0.35);
     this.tone(t, 'sine', 90, 40, 0.8 * v, 0.3);
     this.noiseHit(t + 0.02, 'highpass', 4000, 0.5, 0.25 * v, 0.25);
+  }
+  // a metal pole (or a bin) hitting the street
+  clang(dist = 0, big = 1) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, v = clamp(1 - dist / 90, 0, 1) * big;
+    if (v <= 0.02) return;
+    this.tone(t, 'triangle', 330, 240, 0.35 * v, 0.5);
+    this.tone(t, 'square', 517, 470, 0.06 * v, 0.35);
+    this.noiseHit(t, 'bandpass', 2200, 1.2, 0.4 * v, 0.2);
+    this.tone(t, 'sine', 110, 50, 0.5 * v, 0.25);
   }
   bump() {
     if (!this.ctx) return;
@@ -538,10 +551,23 @@ export class Sound {
       set(this.engF.frequency, 380 + s.throttle * 900 + v * 15, 0.08);
       set(this.eng.gain, 0.13 + s.throttle * 0.08, 0.08);
       set(this.squeal.g.gain, s.skid ? 0.06 : 0, 0.05);
+    } else if (s.prop !== null && s.prop !== undefined) {
+      // a light aircraft: a steady buzz that rises with the throttle
+      const f = 46 + s.prop * 46;
+      this.engO[0].frequency.setTargetAtTime(f, t, 0.2);
+      this.engO[1].frequency.setTargetAtTime(f * 0.5, t, 0.2);
+      this.engO[2].frequency.setTargetAtTime(f * 2, t, 0.2);
+      set(this.engF.frequency, 500 + s.prop * 1200, 0.2);
+      set(this.eng.gain, 0.11 + s.prop * 0.07, 0.2);
+      set(this.squeal.g.gain, 0, 0.05);
     } else {
       set(this.eng.gain, 0, 0.15);
       set(this.squeal.g.gain, 0, 0.05);
     }
+    const jet = s.jet || 0;
+    set(this.jetRoar.g.gain, jet * 0.6, 0.4);
+    set(this.jetWhine.g.gain, jet * 0.035 * (0.4 + (s.jetPitch || 0)), 0.4);
+    this.jetWhine.f.frequency.setTargetAtTime(1700 + (s.jetPitch || 0) * 1500, t, 0.5);
     set(this.hornG.gain, s.horn ? 0.14 : 0, 0.02);
     // sirens: a slow wail, a fast yelp when they are right behind you
     const sd = s.siren === undefined ? 999 : s.siren;

@@ -112,6 +112,9 @@ body.touch .touchhelp { display: flex; }
   font-weight: 800; font-size: 46px; font-style: italic; text-shadow: 0 0 10px #3df2ff, 0 2px 6px rgba(0,0,0,.6);
 }
 #speed small { font-size: 16px; margin-left: 4px; font-style: normal; }
+#speed .alt { display: block; font-size: 22px; text-align: right; margin-top: -4px; }
+#speed .thr { display: block; margin: 4px 0 0 auto; width: 110px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.25); overflow: hidden; }
+#speed .thr i { display: block; height: 100%; background: #3df2ff; box-shadow: 0 0 8px #3df2ff; }
 #prompt {
   position: absolute; left: 50%; bottom: max(28px, calc(env(safe-area-inset-bottom) + 14px)); transform: translateX(-50%);
   padding: 8px 16px; border-radius: 999px; background: rgba(15, 8, 30, .62); font-weight: 600; font-size: 16px; white-space: nowrap;
@@ -173,6 +176,10 @@ body.touch .touchhelp { display: flex; }
 body:not(.cangrab) #btns .b-grab { display: none; }
 body:not(.driving) #btns .drive { display: none; }
 body.driving #btns .foot { display: none; }
+body:not(.flying) #btns .fly { display: none; }
+body.flying #btns .foot, body.flying #btns .drive { display: none; }
+.b-up { right: 88px; bottom: 4px; }
+.b-down { right: 160px; bottom: 22px; }
 body.touch #radar { width: 120px; height: 120px; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); bottom: auto; }
 body.touch #speed { bottom: auto; top: max(64px, calc(env(safe-area-inset-top) + 56px)); font-size: 34px; }
 body.touch #prompt { bottom: auto; top: max(84px, calc(env(safe-area-inset-top) + 76px)); }
@@ -237,7 +244,7 @@ body.touch #wanted.more ~ #crime { top: max(230px, calc(env(safe-area-inset-top)
 #weapon { position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 #weapon img { width: 104px; height: auto; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
 #weapon .ammo { font-weight: 800; font-size: 20px; text-shadow: 0 2px 6px rgba(0,0,0,.7); font-variant-numeric: tabular-nums; }
-body.driving #weapon, body.driving #crosshair { display: none; }
+body.driving #weapon, body.driving #crosshair, body.flying #weapon, body.flying #crosshair { display: none; }
 #crosshair { --gap: 6px; position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 #crosshair i { position: absolute; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.9); transition: transform .06s; }
 #crosshair i:nth-child(1) { width: 2px; height: 8px; left: -1px; top: calc(-8px - var(--gap)); }

@@ -89,7 +89,20 @@ export class UI {
       return;
     }
     this.el.speed.hidden = false;
+    this._flightHTML = null;
     this.el.speed.innerHTML = `${Math.round(Math.abs(v) * 2.237)}<small>mph</small>`;
+  }
+
+  // in a plane: speed in knots, height in feet and the throttle
+  flight(p) {
+    const el = this.el.speed;
+    el.hidden = false;
+    const n = Math.round(p.throttle * 10);
+    const html = `${Math.round(p.v * 1.944)}<small>kt</small><span class="alt">${Math.max(0, Math.round(p.y * 3.281))} ft</span><span class="thr"><i style="width:${n * 10}%"></i></span>`;
+    if (html !== this._flightHTML) {
+      this._flightHTML = html;
+      el.innerHTML = html;
+    }
   }
 
   update(dt) {
@@ -254,12 +267,12 @@ export class UI {
   }
 
   // round radar that turns with the camera
-  radar(city, px, pz, pdir, camYaw, marks) {
+  radar(city, px, pz, pdir, camYaw, marks, range = 110) {
     const g = this.rctx, c = this.el.radar;
     const W = c.width, R = W / 2;
     const map = city.mapCanvas, box = city.mapBox;
     const k = map.width / box.size;
-    const s = (R / 110) / k; // 110 m radius
+    const s = (R / range) / k; // metres from the middle to the edge
     g.save();
     g.clearRect(0, 0, W, W);
     g.beginPath();
