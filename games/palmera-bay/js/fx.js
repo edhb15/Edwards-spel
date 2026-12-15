@@ -400,8 +400,8 @@ export class FX {
       // the column (tight, bright) and the spray falling off it (wider, softer)
       const core = Math.random() < 0.45;
       const sp = core ? 0.35 : 1.1;
-      this.smoke.add(P({ x: x + R(-0.06, 0.06), y, z: z + R(-0.06, 0.06), vx: R(-sp, sp), vy: R(8, 11) * s, vz: R(-sp, sp), life: R(1.3, 1.9), size: core ? R(0.16, 0.26) : R(0.1, 0.2), grow: 2.6,
-        cell: core ? puffCell() : DOT, r: 1.05, g: 1.14, b: 1.25, a: core ? 0.7 : 0.95, grav: -9.8, drag: 0.3, fout: 0.45, stretch: 0.03, fy }));
+      this.smoke.add(P({ x: x + R(-0.06, 0.06), y, z: z + R(-0.06, 0.06), vx: R(-sp, sp), vy: R(8, 11) * s, vz: R(-sp, sp), life: R(1.3, 1.9), size: core ? R(0.2, 0.32) : R(0.12, 0.22), grow: 2.6,
+        cell: core ? puffCell() : DOT, r: core ? 1.0 : 0.85, g: core ? 1.1 : 0.96, b: core ? 1.3 : 1.15, a: core ? 0.7 : 1, grav: -9.8, drag: 0.3, fout: 0.45, stretch: 0.03, fy }));
     }
     if (Math.random() < dt * 5 * k) this.puff(x + R(-0.5, 0.5), y + R(3, 5) * k, z + R(-0.5, 0.5), R(-0.6, 0.6), R(-0.5, 0.5), R(-0.6, 0.6), 1.5, 0.5, 1.15, 4, -0.6, 1.5, 0.3);
     if (Math.random() < dt * 3) this.smoke.add(P({ x: x + R(-1.5, 1.5), y: fy, z: z + R(-1.5, 1.5), life: 1.2, size: 0.25, grow: 6, cell: RING, flat: 1, r: 1.2, g: 1.25, b: 1.3, a: 0.22, fin: 0.02, fout: 0.4 }));
