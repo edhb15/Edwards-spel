@@ -3,7 +3,8 @@
 (function () {
   'use strict';
 
-  // The games themselves still live on the original site.
+  // The games from EoJ-spel are copied into this repo's games/ folder (tools/sync-eoj-games.sh).
+  // Their preview clips and pictures are still loaded from the original site.
   const OLD = 'https://edhb15.github.io/EoJ-spel/';
   const PREV = OLD + 'dependencies/previews/';
 
@@ -19,44 +20,44 @@
   // x/y = door position on the map (building is drawn above it)
   const GAMES = [
     { id: 'andorra', name: 'The Legend of Andorra', d: 'aventyr', x: 420, y: 960, w: 200, h: 150, kind: 'castle', roof: '#7a5cff',
-      url: OLD + 'games/the-legend-of-andorra/index.html', img: PREV + 'the-legend-of-andorra.jpg', video: PREV + 'the-legend-of-andorra.mp4',
+      url: 'games/the-legend-of-andorra/index.html', img: PREV + 'the-legend-of-andorra.jpg', video: PREV + 'the-legend-of-andorra.mp4',
       tag: '3D • Äventyr', added: '2026-11-22', desc: 'Utforska Andorras riktiga berg i ett öppet fantasyäventyr. Besegra fem monster, samla magiska skärvor och stoppa Zorg innan giftmolnet slukar landet.' },
     { id: 'skyward', name: 'Skyward', d: 'fart', x: 330, y: 360, w: 230, h: 140, kind: 'hangar', roof: '#5ee7ff', desktop: true,
-      url: OLD + 'games/skyward/index.html', img: PREV + 'skyward.jpg', video: PREV + 'skyward.mp4',
+      url: 'games/skyward/index.html', img: PREV + 'skyward.jpg', video: PREV + 'skyward.mp4',
       tag: '3D • Flygsimulator', added: '2026-11-18', desc: 'Flyg passagerarplan, stridsflyg och fraktplan över en hel ö med städer, berg och nio flygplatser. Endast för dator.' },
     { id: 'stunt', name: 'Stunt Rider 3D', d: 'fart', x: 720, y: 330, w: 190, h: 140, kind: 'ramp', roof: '#ff7a3d', hot: true,
-      url: OLD + 'games/stunt-rider-3d/index.html', img: PREV + 'stunt-rider-3d.jpg', video: PREV + 'stunt-rider-3d.mp4', board: 'stunt-rider:stunt',
+      url: 'games/stunt-rider-3d/index.html', img: PREV + 'stunt-rider-3d.jpg', video: PREV + 'stunt-rider-3d.mp4', board: 'stunt-rider:stunt',
       tag: '3D • Motorcykel', added: '2026-11-12', desc: 'Gör volter, wheelies och tailwhips i en öppen värld full av ramper, halfpipe och loop – och lås upp nya motorcyklar!' },
     { id: 'sweden', name: 'Open World Sweden', d: 'fart', x: 540, y: 640, w: 200, h: 130, kind: 'garage', roof: '#ffd23d',
-      url: OLD + 'games/open-world-sweden/index.html', img: PREV + 'open-world-sweden.jpg', video: PREV + 'open-world-sweden.mp4',
+      url: 'games/open-world-sweden/index.html', img: PREV + 'open-world-sweden.jpg', video: PREV + 'open-world-sweden.mp4',
       tag: '3D • Bilspel', desc: 'Kör runt i hela Sverige, tjäna pengar, köp nya bilar och mycket mer!' },
     { id: 'ski', name: 'Ski to Death 3D', d: 'action', x: 1650, y: 380, w: 200, h: 170, kind: 'mountain', roof: '#e8f4ff',
-      url: OLD + 'games/Ski-to-death-3d/index.html', img: PREV + 'Ski-to-death.jpg', video: PREV + 'Ski-to-death.mp4', board: 'ski-to-death:score',
+      url: 'games/Ski-to-death-3d/index.html', img: PREV + 'Ski-to-death.jpg', video: PREV + 'Ski-to-death.mp4', board: 'ski-to-death:score',
       tag: '3D • Action', desc: 'Åk nerför backen och försök att (inte) ta livet av dig!' },
     { id: 'chicago', name: 'Chicago Bois', d: 'action', x: 2010, y: 420, w: 190, h: 230, kind: 'tower', roof: '#e4002b', desktop: true,
       url: 'https://edhb15.github.io/chicago-bois/', img: OLD + 'dependencies/release/chicago-bois/poster.jpg', video: OLD + 'dependencies/release/chicago-bois/trailer.mp4',
       tag: '3D • Öppen värld', added: '2026-11-23', desc: 'Edwards och Johns största spel hittills: en hel stad med polisjakter, gömställen och fem efterlysningsstjärnor. Endast för dator.' },
     { id: 'matchdag', name: 'Matchdag', d: 'sport', x: 2000, y: 1000, w: 260, h: 160, kind: 'stadium', roof: '#3dff8a',
-      url: OLD + 'games/matchdag/docs/index.html', img: PREV + 'matchdag.jpg', video: PREV + 'matchdag.mp4',
+      url: 'games/matchdag/docs/index.html', img: PREV + 'matchdag.jpg', video: PREV + 'matchdag.mp4',
       tag: '2D • Fotboll', desc: 'Spela matcher mot kompisar, köp nya spelare, spela turneringar och bygg ett bättre stadium.' },
     { id: 'smita', name: 'Smita från ledet', d: 'skola', x: 1660, y: 1480, w: 190, h: 140, kind: 'school', roof: '#ffb03d', board: 'smita:sekunder',
-      url: OLD + 'games/smita-fran-ledet/index.html', img: PREV + 'smita-fran-ledet.jpg', video: PREV + 'smita-fran-ledet.mp4',
+      url: 'games/smita-fran-ledet/index.html', img: PREV + 'smita-fran-ledet.jpg', video: PREV + 'smita-fran-ledet.mp4',
       tag: '3D • Action', desc: 'Smit från ledet och håll dig borta från läraren!' },
     { id: 'teacher', name: 'Teacher Meltdown', d: 'skola', x: 2040, y: 1500, w: 200, h: 150, kind: 'school', roof: '#ff3d6e', board: 'teacher-meltdown:fastest', low: true,
-      url: OLD + 'games/teacher-meltdown/index.html', img: PREV + 'teacher-meltdown.jpg', video: PREV + 'teacher-meltdown.mp4',
+      url: 'games/teacher-meltdown/index.html', img: PREV + 'teacher-meltdown.jpg', video: PREV + 'teacher-meltdown.mp4',
       tag: '2D • Kaos', added: '2026-11-12', desc: 'Gör läraren så arg som möjligt – kasta pappersbollar, råma och fråga dumma frågor utan att bli utkastad!' },
-    // Lives in this repo (games/skramma-lararen), not on the old site.
+    // Made in this repo (not copied from EoJ-spel).
     { id: 'skramma', name: 'Skrämma läraren', d: 'skola', x: 1850, y: 1762, w: 240, h: 190, kind: 'bigschool', roof: '#9b6bff', board: 'skramma-lararen',
       url: 'games/skramma-lararen/index.html', img: 'games/skramma-lararen/preview.jpg', video: 'games/skramma-lararen/preview.mp4',
       tag: '3D • Skolkaos', added: '2026-12-03', desc: 'Smyg runt i en hel skola på fyra våningar, hoppa ut ur skåp och skräm lärarna tills du är 5 stjärnor efterlyst – men bli inte fångad, då försvinner pengarna. Uppdrag, kombos, guldkritor och nya kläder att låsa upp. Fungerar på mobil och dator.' },
     { id: 'rooms', name: 'Impossible Rooms 3D', d: 'hjarna', x: 380, y: 1480, w: 190, h: 160, kind: 'cube', roof: '#a970ff', board: 'impossible-rooms:full', low: true,
-      url: OLD + 'games/impossible-rooms-3d/index.html', img: PREV + 'Impossible-rooms-3d.jpg', video: PREV + 'Impossible-rooms-3d.mp4',
+      url: 'games/impossible-rooms-3d/index.html', img: PREV + 'Impossible-rooms-3d.jpg', video: PREV + 'Impossible-rooms-3d.mp4',
       tag: '3D • Pussel', desc: 'Försök att ta dig ut ur förvridna rum i 3D. Lycka till – det kommer du att behöva!' },
     { id: 'world', name: 'World Domination', d: 'hjarna', x: 760, y: 1440, w: 200, h: 150, kind: 'globe', roof: '#3d9bff',
-      url: OLD + 'games/world-domination/index.html', img: PREV + 'world-domination.jpg', video: PREV + 'world-domination.mp4',
+      url: 'games/world-domination/index.html', img: PREV + 'world-domination.jpg', video: PREV + 'world-domination.mp4',
       tag: '2D • Strategi', added: '2026-11-16', desc: 'Styr ett av världens länder och ta över planeten – med krig, allianser, spioner och diplomati.' },
     { id: 'tvattbert', name: 'TVÄTTBERT: RED ZONE', d: 'action', x: 1840, y: 650, w: 210, h: 160, kind: 'hospital', roof: '#c8161d',
-      url: OLD + 'games/tvattbert-red-zone/index.html', img: PREV + 'tvattbert-red-zone.jpg', video: PREV + 'tvattbert-red-zone.mp4',
+      url: 'games/tvattbert-red-zone/index.html', img: PREV + 'tvattbert-red-zone.jpg', video: PREV + 'tvattbert-red-zone.mp4',
       tag: '3D • FPS • Överlevnad', added: '2026-11-27', desc: 'Överlev zombieapokalypsen i ett ödelagt Göteborg byggt från en 3D-modell av staden. Blir du biten har du fem minuter på dig att hitta motgiftet på Sahlgrenska – till fots eller i en stulen bil. Fungerar på dator och mobil.' },
   ];
 
