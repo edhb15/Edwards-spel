@@ -9,13 +9,14 @@
     "text": "Skapa ett 3D-racingspel där spelaren kör gokart mot 3 datorstyrda motståndare på en realistisk Formel 1-bana med tydliga väggar runt hela banan. Varje race är 3 varv och först i mål vinner. En motståndare ska alltid ha ungefär samma hastighet som spelaren. Det finns 5 fordonsgenerationer, från enkla gokarts till en Formel 1-bil. Spelaren kan uppgradera sin bil, men motståndarna blir också snabbare och bättre när spelaren uppgraderar eller vinner race. Lägg till boosts som gör bilen 50 % snabbare under en kort stund. Spelet ska även ha en turnering där man tävlar på olika banor i flera städer."
    },
    "title": "Grand prix gokart",
-   "status": "review",
+   "status": "approved",
    "emoji": "🏎️",
    "color": "#ff7a1a",
    "tag": "3D • Racingturnering",
    "desc": "Tävla i en turnering genom fem städer med 3 varv per race, kör över boostpilar för +50% fart och uppgradera från gokart till mästerbil!",
    "how": "Kör med WASD/pilar eller pedalerna på skärmen. Mellanslag bromsar och R sätter dig tillbaka på banan.",
-   "built": "2026-12-14T19:37:23.227Z"
+   "built": "2026-12-14T19:37:23.227Z",
+   "approved": "2026-12-15T07:27:28.756Z"
   },
   {
    "id": "d73xk0",
@@ -26,13 +27,14 @@
     "text": "Olika naturkatastrofer händer i en stad och man ska ta skydd  samtidigt som man kör med CPU"
    },
    "title": "Spring för livet",
-   "status": "review",
+   "status": "rejected",
    "emoji": "🏃",
    "color": "#ff6b35",
    "tag": "2D • Äventyr",
    "desc": "Spring mellan stadens skyddsrum när tornado, översvämning och jordbävning slår till — och tävla mot CPU-roboten om vem som hinner först!",
    "how": "WASD/pilar eller joystick, Mellanslag för att spurta till rätt skyddsrum!",
-   "built": "2026-12-14T19:29:39.127Z"
+   "built": "2026-12-14T19:29:39.127Z",
+   "decided": "2026-12-15T07:27:28.735Z"
   },
   {
    "id": "wwiplr",
@@ -327,8 +329,8 @@
  ],
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
-  "date": "2026-12-14",
-  "built": 2,
+  "date": "2026-12-15",
+  "built": 0,
   "limit": 10
  }
 }
