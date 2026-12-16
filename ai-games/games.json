@@ -9,13 +9,14 @@
     "text": "Man kan välja olika yrken och man åldras man känar olika pengar kan gifta sig och när man dör kan man fortsätta som sitt barn. Man väljar namn kan inte röra sig väljar stora beslut i sin ekonomi inte små. 3D och låg grafik."
    },
    "title": "Bygg ditt liv",
-   "status": "review",
+   "status": "rejected",
    "emoji": "🏡",
    "color": "#7c5cff",
    "tag": "3D • Livssimulering",
    "desc": "Välj yrke, tjäna pengar, gifta dig och skaffa barn. När livet tar slut fortsätter du som ditt barn i nästa generation!",
    "how": "Dra för att titta runt i 3D. Tryck på Nästa år och välj stora beslut för att leva vidare.",
-   "built": "2026-12-15T13:54:13.090Z"
+   "built": "2026-12-15T13:54:13.090Z",
+   "decided": "2026-12-16T03:04:39.291Z"
   },
   {
    "id": "rqa7q9",
@@ -35,13 +36,14 @@
     "text": "Man ska vara en person och så ska man rizza upp lin Pekka som August"
    },
    "title": "Lin pekka",
-   "status": "review",
+   "status": "rejected",
    "emoji": "💖",
    "color": "#ff5a8a",
    "tag": "2D • Fånga & Quiz",
    "desc": "Hjälp August att charma Lin Pekka med hjärtan, blommor och snälla komplimanger innan tiden tar slut!",
    "how": "Rör på dig med tangenter, mus eller finger. Fånga gulliga saker och välj rätt komplimang i quizet!",
-   "built": "2026-12-15T13:52:03.188Z"
+   "built": "2026-12-15T13:52:03.188Z",
+   "decided": "2026-12-16T03:04:39.309Z"
   },
   {
    "id": "1yqoav",
@@ -399,8 +401,8 @@
  ],
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
-  "date": "2026-12-15",
-  "built": 2,
+  "date": "2026-12-16",
+  "built": 0,
   "limit": 10
  }
 }
