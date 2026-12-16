@@ -6,6 +6,7 @@ import * as THREE from '../lib/three.min.js';
 import { GB, col } from './geo.js';
 import { rng, clamp, lerp } from './util.js';
 import { glowify, PART_T } from './houses.js';
+import { gunInto, gunExtent } from './guns.js';
 
 // ------------------------------------------------------------------ what people say inside
 const LINES = {
@@ -25,6 +26,7 @@ const LINES = {
   pharmacy: ['Don\'t forget your sunscreen!', 'Stay hydrated out there!', 'Need some band-aids?'],
   electronics: ['That TV is 100 inches!', 'Have you tried turning it off and on again?', 'New phones just arrived!'],
   salon: ['Haircut or just a trim?', 'You have great hair, by the way.', 'Take a seat, I\'ll be right with you.'],
+  guns: ['Looking for something with a little more bang?', 'Cash only, friend.', 'That minigun? Go on, you can look.', 'Body armor is half the fun.', 'Everything in here is legal. Mostly.', 'No touching the rocket launcher!'],
   hotel: ['Welcome to the hotel!', 'Checking in?', 'The pool is open until ten.', 'Enjoy your stay in Palmera Bay!', 'Room service? Of course!'],
   office: ['Do you have an appointment?', 'Please sign in at the desk.', 'The elevators are on the left.', 'Welcome! How can I help?'],
   lobby: ['Oh hi, are you new in the building?', 'The elevator is slow, take the stairs!', 'Did you get your mail?'],
@@ -1103,6 +1105,80 @@ LAYOUT.salon = (k, U, r) => {
   if (us.length) {
     k.at(us[0], U.v0 + 0.6, 'b');
     Pc.sofa(k, 1.6, '#2a2a2a', { seat: { patron: true } });
+  }
+};
+// a gun on a wall, in a case or on a stand: at (x, y, z) of the kit, its muzzle along `along`,
+// lying on its side (lie) or standing on its butt (stand)
+const _gm = new THREE.Matrix4(), _gq = new THREE.Quaternion(), _ge = new THREE.Euler(), _gp = new THREE.Vector3(), _gs = new THREE.Vector3();
+function gunAt(k, kind, x, y, z, { along = [1, 0], lie = false, stand = false, s = 1 } = {}) {
+  const [wx, wz] = k.wp(x, z);
+  _ge.set(stand ? -Math.PI / 2 : 0, k.yaw(along[0], along[1]), lie ? Math.PI / 2 : 0, 'YXZ');
+  _gm.compose(_gp.set(wx, k.y + y, wz), _gq.setFromEuler(_ge), _gs.set(s, s, s));
+  gunInto(k.s, kind, _gm);
+}
+PAL.ammo = ['#4c5530', '#7a1f1f', '#c8a040', '#2a2a2a', '#d06a1f', '#3a4a6a', '#e8e0c8'];
+LAYOUT.guns = (k, U, r) => {
+  // the counter is a glass case full of handguns, the clerk behind it, guns all over the wall behind
+  const b = shopBase(k, U, r, { counterLen: 3.4, reg: false });
+  k.at(b.cu, b.cv, b.face);
+  Pc.displayCase(k, b.L, 1.0, (kk, x0, x1, h) => {
+    const list = ['pistol', 'revolver', 'pistol', 'revolver', 'smg', 'pistol'];
+    let i = 0;
+    for (let x = x0 + 0.15; x < x1 - 0.4; x += 0.45) gunAt(kk, list[i++ % list.length], x, h + 0.035, (i % 2 ? -0.08 : 0.08), { along: [1, 0], lie: true, s: 1.1 });
+  });
+  Pc.register(k, b.L / 2 - 0.35, 0.05, 1.42);
+  // the back wall: a dark pegboard with three rows of guns
+  const W = b.W, top = Math.min(U.h - 0.25, 3.3);
+  k.at((U.u0 + U.u1) / 2, U.v1 - 0.02, 'f');
+  k.box(-W / 2 + 0.25, 1.15, -0.04, W / 2 - 0.25, top, 0, C('#3a3f3a'));
+  k.box(-W / 2 + 0.25, top, -0.06, W / 2 - 0.25, top + 0.08, 0, C('#7b4a26'));
+  const rows = [[top - 0.35, ['rifle', 'shotgun', 'sniper', 'launcher', 'rifle', 'shotgun', 'sniper', 'smg']], [top - 0.95, ['shotgun', 'smg', 'rifle', 'smg', 'shotgun', 'rifle', 'launcher']], [1.55, ['pistol', 'revolver', 'smg', 'pistol', 'revolver', 'pistol', 'smg', 'revolver', 'pistol']]];
+  rows.forEach(([y, list], ri) => {
+    const step = ri === 2 ? 0.5 : 1.25;
+    const n = Math.max(1, Math.floor((W - 0.8) / step));
+    for (let i = 0; i < n; i++) {
+      const kind = list[(i + ri) % list.length], e = gunExtent(kind);
+      const x = -((n - 1) * step) / 2 + i * step - (e.z0 + e.z1) / 2;
+      gunAt(k, kind, x, y, -0.09, { along: [1, 0] });
+      k.box(x - 0.02, y - 0.12, -0.06, x + 0.02, y - 0.06, -0.04, C('#9aa1a8'), k.s); // the peg
+    }
+  });
+  // a rocket launcher over the top of it all
+  if (W > 4) gunAt(k, 'rpg', 0, top + 0.28, -0.12, { along: [1, 0], s: 1.1 });
+  // side walls: shelves of ammo boxes on one side, a rack of long guns on their butts on the other
+  const leftCase = b.cu < (U.u0 + U.u1) / 2;
+  const sv0 = U.v0 + 1.7, sv1 = b.cv - 0.75;
+  if (sv1 - sv0 > 1.2) {
+    const len = sv1 - sv0, mid = (sv0 + sv1) / 2;
+    k.at(leftCase ? U.u1 - 0.22 : U.u0 + 0.22, mid, leftCase ? 'l' : 'r');
+    Pc.wallShelf(k, len, 1.9, r, PAL.ammo, { frame: '#5a3a28' });
+    k.at(leftCase ? U.u0 + 0.2 : U.u1 - 0.2, mid, leftCase ? 'r' : 'l');
+    const wood = C('#7b4a26');
+    k.box(-len / 2, 0, -0.16, len / 2, 0.42, 0.14, wood);
+    k.box(-len / 2, 1.18, 0.02, len / 2, 1.24, 0.14, wood);
+    k.box(-len / 2, 0.42, 0.1, -len / 2 + 0.05, 1.24, 0.14, wood);
+    k.box(len / 2 - 0.05, 0.42, 0.1, len / 2, 1.24, 0.14, wood);
+    const tall = ['rifle', 'shotgun', 'sniper', 'rifle', 'launcher', 'shotgun', 'smg'];
+    let i = 0;
+    for (let x = -len / 2 + 0.25; x < len / 2 - 0.15; x += 0.32) {
+      const kind = tall[i++ % tall.length];
+      gunAt(k, kind, x, 0.43 - gunExtent(kind).z0, 0.02, { along: [1, 0], stand: true });
+    }
+    k.solidR(-len / 2, -0.16, len / 2, 0.14, 1.6);
+  }
+  // in the middle: a table with the big stuff (the minigun!) and body armor on a stand
+  const tv = (U.v0 + b.cv) / 2 + 0.2, dz = doorZone(U);
+  if (b.W > 5.5 && b.cv - U.v0 > 5.2) {
+    k.at((U.u0 + U.u1) / 2, tv, 'f');
+    Pc.table(k, 1.7, 0.8, '#2a2a2a', 0.82);
+    gunAt(k, 'minigun', -0.45, 0.82 + 0.08, 0.05, { along: [1, 0], lie: true });
+    k.box(0.35, 0.82, -0.2, 0.75, 0.97, 0.2, C('#4c5530'));
+    k.box(0.37, 0.97, -0.18, 0.73, 0.99, 0.18, C('#c8a040'));
+  }
+  const mu = leftCase ? U.u1 - 0.7 : U.u0 + 0.7;
+  if (mu + 0.3 < dz[0] || mu - 0.3 > dz[1]) {
+    k.at(mu, U.v0 + 0.7, 'f');
+    Pc.mannequin(k, '#2c5aa8');
   }
 };
 // the other shop names fall back to these

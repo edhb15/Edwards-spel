@@ -317,8 +317,8 @@ export class People {
     let inside = 0;
     for (const n of this.all) if (n.unit) inside++;
     const people = [];
-    const put = (spot, state, pref) => {
-      if (inside >= cap || this.taken.has(spot)) return false;
+    const put = (spot, state, pref, always = false) => {
+      if ((inside >= cap && !always) || this.taken.has(spot)) return false;
       const n = this.grab(pref);
       if (!n) return false;
       this.placeInside(n, spot, state, U);
@@ -327,7 +327,8 @@ export class People {
       return true;
     };
     const biz = U.kind === 'office' || U.kind === 'hotel';
-    for (const s of b.staff) put(s, 'vendor', biz ? 'business' : 'city');
+    // (a gun shop always has somebody behind the counter: you have to be able to buy – or rob)
+    for (const s of b.staff) put(s, 'vendor', biz ? 'business' : 'city', U.sub === 'guns');
     const res = b.seats.find((s) => s.resident);
     if (res) put(res, 'sit', 'city');
     const guests = b.seats.filter((s) => s.patron && !s.lie);
@@ -748,7 +749,7 @@ export class People {
       n.partner.partner = null;
       n.partner = null;
     }
-    if (n.state === 'vendor') n.wasVendor = true;
+    if (n.state === 'vendor' || n.state === 'handsup') n.wasVendor = true;
     if (n.seat && release) {
       this.taken.delete(n.seat);
       n.seat = null;
@@ -760,7 +761,7 @@ export class People {
     let k = 0;
     for (const n of this.hash.query(x, z, r, this._pan || (this._pan = []))) {
       const s = n.state;
-      if (n.kind === 'police' || s === 'ko' || s === 'swim' || s === 'off' || s === 'flee' || s === 'cower' || s === 'stumble' || s === 'down') continue;
+      if (n.kind === 'police' || s === 'ko' || s === 'swim' || s === 'off' || s === 'flee' || s === 'cower' || s === 'stumble' || s === 'down' || s === 'handsup') continue;
       const d = Math.hypot(n.x - x, n.z - z);
       if ((n.unit || null) !== (unit || null) && d > r * 0.35) continue; // walls muffle it
       const duck = !!n.unit || s === 'vendor' || (n.seat && n.seat.indoor);
@@ -1093,6 +1094,26 @@ export class People {
         }
         break;
       }
+      case 'handsup': {
+        // a shop clerk being held up: hands in the air behind the counter, eyes on you
+        n.vx = n.vz = n.speed = 0;
+        if (n.seat) {
+          n.x = damp(n.x, n.seat.x, 6, dt);
+          n.z = damp(n.z, n.seat.z, 6, dt);
+        }
+        if (!n.unit) gy();
+        st.arms = 'hands';
+        if (ctx.player) {
+          this.face(n, Math.atan2(ctx.player.x - n.x, ctx.player.z - n.z), dt, 6);
+          wantLook = this.lookAt(n, ctx.player.x, ctx.player.y + 1.6, ctx.player.z);
+        }
+        if (n.t <= 0) {
+          n.state = 'cower';
+          n.scared = true;
+          n.t = 5 + Math.random() * 4;
+        }
+        break;
+      }
       case 'dance': {
         n.speed = 0;
         gy();
@@ -1393,7 +1414,7 @@ export class People {
         }
         p.x -= (dx / d) * push * 0.4;
         p.z -= (dz / d) * push * 0.4;
-        if (ps > 3.6 && n.state !== 'stumble' && n.state !== 'down' && (!n.seat || n.state === 'toSeat') && n.state !== 'vendor' && n.kind !== 'police') {
+        if (ps > 3.6 && n.state !== 'stumble' && n.state !== 'down' && (!n.seat || n.state === 'toSeat') && n.state !== 'vendor' && n.state !== 'handsup' && n.kind !== 'police') {
           n.state = 'stumble';
           n.t = 0.75;
           n.vx = (p.vx || 0) * 0.5 + (dx / d) * 1.2;

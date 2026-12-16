@@ -103,6 +103,7 @@ const DECO_WALLS = ['#f7b9c8', '#a9e5d0', '#a9d5f3', '#fff0a8', '#dac8f3', '#ffd
 const STUCCO = ['#eadcc2', '#e3b892', '#f0eee6', '#bfdac9', '#f3d8b6', '#d8c3a5', '#f1e1c9'];
 
 const REG = 336; // metres per drawing square (three blocks)
+const GUN_BLOCKS = ['7,4', '5,1', '2,4', '6,6', '1,3']; // where the gun shops are (block column, row)
 const INSTANCED = ['lamp', 'bench', 'bin', 'hydrant', 'signal', 'cafe', 'lounger', 'tree', 'palm0', 'palm1', 'palm2', 'palm3'];
 
 export class City {
@@ -506,7 +507,7 @@ export class City {
     // in town the shops on the main street side are real shops you can walk into
     const enter = shops && street.length && (kind === 'M' || kind === 'D');
     this.prism(x0, z0, x1, z1, base, top, mat, { shops, shopMat, shopTop, r, skip: enter ? [street[0]] : null });
-    const band = enter ? Hs.shopsOnFront(this, L, r, { shopTop, lobby: r() < 0.4 }) : null;
+    const band = enter ? Hs.shopsOnFront(this, L, r, { shopTop, lobby: r() < 0.4, guns: this.gunShopHere(L) }) : null;
     const wallTone = mat.userData.family === 'office' ? '#bdb8ae' : '#e8e2d6';
     this.roofTop(x0, z0, x1, z1, top, wallTone, r);
     if (shops) {
@@ -518,6 +519,15 @@ export class City {
     else this.addBox(x0, z0, x1, z1, top + 1);
     this.footprints.push([x0, z0, x1, z1, top]);
     return top;
+  }
+
+  // a few gun shops around town: one in each of these blocks, in the first row of shops built there
+  gunShopHere(L) {
+    const k = Math.floor(gridX((L.x0 + L.x1) / 2)) + ',' + Math.floor(gridZ((L.z0 + L.z1) / 2));
+    this.gunBlocks = this.gunBlocks || new Set();
+    if (!GUN_BLOCKS.includes(k) || this.gunBlocks.has(k)) return false;
+    this.gunBlocks.add(k);
+    return true;
   }
 
   cornice(L, f, y, r, color = '#efe9dd') {

@@ -14,6 +14,7 @@ export class UI {
       radar: $('radar'), prompt: $('prompt'), toast: $('toast'), bubbles: $('bubbles'), speed: $('speed'), pause: $('pause'), touch: $('touch'),
       joy: $('joy'), knob: $('knob'), fps: $('fps'), wanted: $('wanted'), crime: $('crime'), bustbar: $('bustbar'), busted: $('busted'),
       cross: $('crosshair'), lift: $('lift'), hp: $('hpbox'), weapon: $('weapon'), hurt: $('hurt'), dead: $('dead'), fade: $('fade'), weapBtn: $('weapBtn'), fireBtn: $('fireBtn'),
+      cash: $('cash'), robbar: $('robbar'), shop: $('shop'), scope: $('scope'), grabBtn: document.querySelector('[data-btn="grab"]'),
     };
     // the title when you go down: one letter at a time
     const w = this.el.dead.querySelector('.wasted');
@@ -189,8 +190,117 @@ export class UI {
       this.wImg.src = icon;
       if (this.el.weapBtn) this.el.weapBtn.querySelector('img').src = icon;
     }
-    this.wAmmo.textContent = kind === 'fists' ? '' : '∞';
-    if (this.el.fireBtn) this.el.fireBtn.textContent = kind === 'fists' ? '👊' : '💥';
+    const melee = kind === 'fists' || kind === 'bat';
+    this.wAmmo.textContent = melee ? '' : '∞';
+    if (this.el.fireBtn) this.el.fireBtn.textContent = melee ? '👊' : '💥';
+  }
+  // your money (it pops when it changes)
+  cash(n) {
+    if (this._hud.cash === n) return;
+    const before = this._hud.cash;
+    this._hud.cash = n;
+    const el = this.el.cash;
+    el.textContent = '$' + n.toLocaleString('en-US');
+    if (before === undefined) return;
+    el.classList.remove('pop');
+    el.classList.toggle('down', n < before);
+    void el.offsetWidth;
+    el.classList.add('pop');
+  }
+  // the grab button in shops turns into a gun when you can rob the place
+  grabIcon(rob) {
+    const b = this.el.grabBtn;
+    if (!b || this._hud.rob === rob) return;
+    this._hud.rob = rob;
+    b.textContent = rob ? '🔫' : '✋';
+    b.setAttribute('aria-label', rob ? 'Rob the shop' : 'Grab something');
+  }
+  // the till being emptied in a robbery (f: 0..1; 0 hides it)
+  robbery(f, text) {
+    const el = this.el.robbar, show = f > 0.001 || !!text;
+    if (el.hidden === show) el.hidden = !show;
+    if (!show) return;
+    if (text && this._hud.robText !== text) {
+      this._hud.robText = text;
+      el.querySelector('span').textContent = text;
+    }
+    el.querySelector('i').style.width = Math.round(clamp(f, 0, 1) * 100) + '%';
+  }
+  scope(on) {
+    if (this._hud.scope === on) return;
+    this._hud.scope = on;
+    this.el.scope.hidden = !on;
+    document.body.classList.toggle('scoped', on);
+  }
+  // the gun shop's menu: what they sell, with prices (null closes it)
+  shop(st, buy, close, owned, cash) {
+    const el = this.el.shop;
+    document.body.classList.toggle('shopping', !!st);
+    if (!st) {
+      el.hidden = true;
+      return;
+    }
+    this.shopOwned = owned;
+    this.shopList = st.list;
+    const box = el.querySelector('.slist');
+    box.innerHTML = '';
+    const tap = (b, fn) => {
+      const h = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        fn();
+      };
+      b.addEventListener('touchstart', h, { passive: false });
+      b.addEventListener('mousedown', h);
+    };
+    st.list.forEach((it, i) => {
+      const b = document.createElement('button');
+      b.className = 'sitem';
+      if (it.icon && !it.emoji) {
+        const img = document.createElement('img');
+        img.src = it.icon;
+        img.alt = '';
+        b.appendChild(img);
+      } else {
+        const e = document.createElement('span');
+        e.className = 'em';
+        e.textContent = it.emoji || it.icon;
+        b.appendChild(e);
+      }
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = it.name;
+      const pr = document.createElement('span');
+      pr.className = 'pr';
+      b.append(nm, pr);
+      b.setAttribute('aria-label', `${it.name}, $${it.price}`);
+      tap(b, () => buy(i));
+      box.appendChild(b);
+    });
+    el.querySelector('.sname').textContent = st.U.name || 'Gun shop';
+    const x = el.querySelector('.sclose');
+    if (!x.dataset.bound) {
+      x.dataset.bound = '1';
+      tap(x, () => this.onShopClose && this.onShopClose());
+    }
+    this.onShopClose = close;
+    el.hidden = false;
+    this.shopRefresh(cash);
+    this.shopSel(st.sel);
+  }
+  shopRefresh(cash) {
+    const el = this.el.shop;
+    el.querySelector('.scash').textContent = '$' + cash.toLocaleString('en-US');
+    el.querySelectorAll('.sitem').forEach((b, i) => {
+      const it = this.shopList[i], own = this.shopOwned(it);
+      b.classList.toggle('own', own);
+      b.classList.toggle('poor', !own && cash < it.price);
+      b.querySelector('.pr').textContent = own ? (it.id === 'armor' || it.id === 'health' ? 'Full ✓' : 'Owned ✓') : '$' + it.price.toLocaleString('en-US');
+    });
+  }
+  shopSel(i) {
+    const bs = this.el.shop.querySelectorAll('.sitem');
+    bs.forEach((b, k) => b.classList.toggle('sel', k === i));
   }
   // crosshair: opens up with spread, flashes when you hit something; only a dot while the gun is down
   crosshair(show, spreadPx, hit, aiming) {
@@ -307,6 +417,7 @@ export class UI {
         continue;
       }
       if (d > R - 12) {
+        if (m.local) continue; // (only shown when it is on the map)
         mx *= (R - 12) / d;
         mz *= (R - 12) / d;
       }

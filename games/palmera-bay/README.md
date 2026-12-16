@@ -10,13 +10,14 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 | Shift | » | springa |
 | Mellanslag | ⤒ | hoppa (handbroms i bil) |
 | Mus (klicka först) | höger tumme | titta runt |
-| Höger musknapp (håll) | – | sikta över axeln |
-| Vänster musknapp | 💥 | skjuta (slå med knytnävarna) |
-| 1–5 / Q | vapenknappen | byta vapen |
-| E | 💬 | prata med någon / öppna en dörr / sätta dig (bänk, stol, soffa, säng) / ta hissen eller trappan |
+| Höger musknapp (håll) | – | sikta över axeln (med prickskyttegeväret: titta i kikarsiktet) |
+| Vänster musknapp | 💥 / 👊 | skjuta (slå med knytnävarna eller basebollträet) |
+| 1–8 / Q | vapenknappen | byta vapen (tryck på samma siffra igen för det andra vapnet på samma plats) |
+| E | 💬 | prata med någon / öppna en dörr / sätta dig (bänk, stol, soffa, säng) / ta hissen eller trappan / köpa vapen av expediten i en vapenaffär |
+| W / S och E | tryck på en vara | välja och köpa i vapenaffären (Q eller ✕ stänger) |
 | W / S och E (eller 0–9) | tryck på en knapp | välja våning i hissen (Q stänger) |
 | F | 🚗 | köra en parkerad bil, sno en bil från någon som kör, sno ett flygplan / gå ur |
-| G | ✋ | sno något i en affär |
+| G | ✋ / 🔫 | sno något i en affär, eller råna affären om du håller ett vapen (sikta på expediten går också) |
 | H | 📯 | tuta (sirenen på och av i en polisbil) |
 | Esc | ❚❚ | meny: tid på dygnet, volym, grafik |
 
@@ -54,22 +55,25 @@ Ge full gas, styr ut på landningsbanan och dra nosen uppåt när farten räcker
 Allt är tecknat och utan blod. Den som blir träffad för många gånger ramlar ihop och blir liggande en stund ("knockad"), och försvinner sedan.
 
 - **Sno bilar:** gå fram till en bil som står still eller kör sakta i trafiken och tryck F. Föraren hoppar ur och skriker efter dig. Parkerade bilar kan få larmet att tjuta, och en polisbil är det allra värsta att sno.
-- **Andra brott:** att skjuta (även i luften när folk hör det), slå folk, knocka någon, spränga bilar, sno flygplan, välta gatlyktor och trafikljus, köra omkull folk, knuffa folk när du springer, krocka med polisbilar, köra för fort förbi en polisbil, sno saker i affärer (G) och att stanna kvar i någons hus när de ber dig gå. Att ge sig på en polis är värst av allt.
+- **Andra brott:** att skjuta (även i luften när folk hör det), slå folk, knocka någon, spränga bilar, sno flygplan, välta gatlyktor och trafikljus, köra omkull folk, knuffa folk när du springer, krocka med polisbilar, köra för fort förbi en polisbil, sno saker i affärer (G), råna affärer och att stanna kvar i någons hus när de ber dig gå. Att ge sig på en polis är värst av allt.
 - **Stjärnor (1–10):** varje brott gör polisen mer intresserad. Stjärnorna syns uppe till höger (under kartan på mobilen). En lång jakt ger också fler stjärnor. Efter fem stjärnor kommer en rad röda stjärnor till: fler polisbilar, poliser som skjuter oftare och bättre, och från sju stjärnor en prickskytt i helikoptern.
 - **Polisen:** två polisbilar patrullerar staden. När du är efterlyst kommer polisbilar med blåljus och sirener, lika många som stjärnorna. De kör efter dig genom gatunätet. Om du är till fots stannar de, och poliser hoppar ur och springer efter dig. Från tre stjärnor (tidigare om du har skjutit eller gett dig på någon) drar poliserna sina pistoler, håller avstånd och skjuter tillbaka. Då försöker de inte längre gripa dig. Från fyra stjärnor kommer en helikopter med strålkastare. Skjuter du tillräckligt på den flyger den rykande därifrån en stund. Polisbilarna och helikoptern syns som blinkande prickar på kartan.
 - **Polisen går in efter dig:** poliser öppnar dörrar (även dörrar du har stängt efter dig) och springer genom rummen. Tar du hissen eller trappan följer poliserna som var nära efter en liten stund, och poliser nere på gatan går in i trapphuset och tar hissen upp till din våning. Har de tappat bort dig delar de upp sig och letar igenom lägenheterna eller husen runt omkring, en i taget.
+- **Råna en affär:** håll en pistol eller ett annat vapen (inte knytnävarna eller basebollträet), gå fram till expediten bakom disken och tryck G, eller sikta på expediten en liten stund. Expediten räcker upp händerna, larmet ringer, de andra i affären hukar sig och du får stjärnor direkt (en vapenaffär ger flest). Håll vapnet riktat mot expediten och stanna nära medan kassan töms (stapeln på skärmen). Springer du därifrån, sänker vapnet för länge eller om expediten blir knockad blir det inga pengar. Lyckas du får du pengar, och i en vapenaffär även ett vapen du inte har. Efter ett rån är kassan tom en stund.
 - **Komma undan:** när ingen polis ser dig blinkar stjärnorna. Håll dig undan tillräckligt länge (längre ju fler stjärnor du har), så ger polisen upp. Inne i ett hus ser helikoptern dig inte, men poliserna letar längre där och kan hitta dig.
-- **BUSTED!** Om en polis får tag i dig, eller om polisbilarna stänger in dig när du står still i en bil, åker du fast. Du kommer ut från polisstationen (🚓 på kartan) utan stjärnor, och du har kvar alla dina vapen.
+- **BUSTED!** Om en polis får tag i dig, eller om polisbilarna stänger in dig när du står still i en bil, åker du fast. Du kommer ut från polisstationen (🚓 på kartan) utan stjärnor, och du har kvar alla dina vapen och pengar.
 
 ## Vapen, hälsa och sjukhuset
 
-- **Vapen:** knytnävar, pistol, kulsprutepistol, hagelgevär och gevär. Du börjar med en pistol. Skotten tar aldrig slut, så du behöver aldrig ladda om. Fler vapen, hälsa (❤️) och skyddsväst (🛡️) snurrar på marken på stranden, piren och gatorna. De syns som små prickar på kartan och kommer tillbaka efter en stund.
+- **Vapen (siffran är tangenten):** 1 knytnävar och basebollträ, 2 pistol och revolver, 3 kulsprutepistol, 4 hagelgevär, 5 gevär, 6 prickskyttegevär med kikarsikte, 7 minigun (pipan måste snurra upp innan den skjuter, och den är tung att bära) och 8 granatkastare och raketgevär. Granaterna studsar och smäller efter en stund, raketerna flyger rakt fram med en rökstrimma efter sig och smäller när de träffar något. Explosionerna knockar folk, spränger bilar och skadar polishelikoptern. Du börjar med en pistol. Skotten tar aldrig slut, så du behöver aldrig ladda om. Vapen, pengar (💵), hälsa (❤️) och skyddsväst (🛡️) snurrar på marken på stranden, piren och gatorna. De syns som små prickar på kartan och kommer tillbaka efter en stund.
+- **Pengar:** du börjar med $250. Pengarna syns nere till höger (uppe till höger på mobilen). Du får mer genom att plocka upp sedelbuntar på marken eller genom att råna affärer.
+- **Vapenaffärer:** det finns fem vapenaffärer i staden (Bayside Arms, Guns & Ammo och Palm Armory). De syns med 🔫 på kartan (den närmaste även när den är långt bort). Inne finns en glasdisk med pistoler, en vägg full av vapen, ett ställ med gevär och en minigun på ett bord. Prata med expediten (E) för att öppna menyn och köpa vapen, skyddsväst eller ett förbandskit. Vapnet du köper hamnar direkt i handen. Är du efterlyst eller har du nyss rånat affären vill expediten inte sälja något till dig.
 - **Sikta och skjuta:** håll höger musknapp för att sikta över axeln och klicka för att skjuta. Klickar du utan att sikta skjuter du från höften, mindre träffsäkert. På iPhone och iPad trycker du på 💥: spelet hjälper dig att sikta på den som är närmast mitt i bilden. Med de långa vapnen står du lite på snedden, med kolven mot axeln.
 - **Folk reagerar:** när det smäller springer folk därifrån, och de som är inne i ett hus hukar sig. Den som träffas vacklar till, och efter några träffar blir hen knockad.
 - **Bilar:** en bil som blir beskjuten eller krockar hårt börjar ryka, sedan brinner den och till slut exploderar den. Explosionen är stor: ett eldklot, en tryckvåg som river upp damm, glödande gnistor, delar av bilen som flyger iväg (en del brinner), en hög pelare av svart rök som driver iväg med vinden, eld som brinner kvar på marken och ett svart brännmärke. Bilen kastas upp i luften och landar som ett utbränt vrak, som bärgas bort efter en stund. På natten lyser elden upp gatan. Den som står nära blir knuffad bakåt. Den som kör en bil som börjar brinna hoppar ur och springer.
 - **Skott:** mynningsflammor som lyser upp omgivningen på natten, krutrök, lysspår, damm och stenflisor där kulorna slår ner, gnistor från metall och stänk i vattnet.
 - **Hälsa:** den gröna stapeln är din hälsa, och den blå (när du har en) är skyddsvästen, som tar en stor del av skadan. Hälsan fylls på av sig själv om du klarar dig en stund utan att bli träffad.
-- **WASTED!** När hälsan tar slut blir det som i en film: allt går i slow motion, bilden blir röd och nästan svartvit med svarta filmband upptill och nertill, ljudet blir dovt och du hör ett hjärta slå, och kameran lyfter och snurrar långsamt runt dig medan WASTED tonar fram bokstav för bokstav. Sedan blir allt svart, och du vaknar utanför Palmera General Hospital (🏥 på kartan), utan stjärnor och med alla dina vapen kvar. Vapnen sparas i webbläsaren, så de finns kvar nästa gång du spelar.
+- **WASTED!** När hälsan tar slut blir det som i en film: allt går i slow motion, bilden blir röd och nästan svartvit med svarta filmband upptill och nertill, ljudet blir dovt och du hör ett hjärta slå, och kameran lyfter och snurrar långsamt runt dig medan WASTED tonar fram bokstav för bokstav. Sedan blir allt svart, och du vaknar utanför Palmera General Hospital (🏥 på kartan), utan stjärnor och med alla dina vapen och pengar kvar. Vapnen och pengarna sparas i webbläsaren, så de finns kvar nästa gång du spelar.
 
 ## Filer
 
@@ -86,7 +90,9 @@ Allt är tecknat och utan blod. Den som blir träffad för många gånger ramlar
 - `js/planes.js` – flygplanen: modeller, flygtrafiken (avgångar och landningar) och att flyga själv
 - `js/topple.js` – gatlyktor, trafikljus, brandposter och papperskorgar som välter
 - `js/police.js` – stjärnor, brott, polisjakter, poliser till fots (som kan skjuta, öppna dörrar, leta igenom hus och ta hissen efter dig), helikoptern och polisstationen
-- `js/weapons.js` – vapnen: modeller, att sikta och skjuta, träffar, saker att plocka upp och sjukhuset
+- `js/guns.js` – alla vapens namn, egenskaper, priser och modeller (byggda av lådor, rör och koner), och bilderna av dem i menyn
+- `js/weapons.js` – vapnen: att sikta och skjuta, basebollträet, granater och raketer, träffar, pengarna, saker att plocka upp och sjukhuset
+- `js/shop.js` – vapenaffärerna: köpmenyn och rånen
 - `js/fx.js` – effekter: mynningsflammor, kulor, gnistor, damm, stänk, rök, eld och explosioner (mjuka partiklar som alltid är vända mot kameran, med texturer som ritas när spelet startar)
 - `js/env.js` – himmel, sol, måne, dimma och hav
 - `js/player.js` – du (hälsa, att sikta) och kameran
@@ -98,7 +104,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=9`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=10`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

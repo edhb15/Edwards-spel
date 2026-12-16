@@ -12,7 +12,8 @@ import { Floors } from './floors.js';
 import { Cars } from './cars.js';
 import { Police } from './police.js';
 import { FX } from './fx.js';
-import { Arsenal, ORDER } from './weapons.js';
+import { Arsenal } from './weapons.js';
+import { Shops } from './shop.js';
 import { Player, CameraRig } from './player.js';
 import { Input } from './input.js';
 import { UI } from './ui.js';
@@ -157,7 +158,7 @@ env.speed = settings.timeSpeed;
 const city = new City(scene, q);
 const airport = new Airport(city);
 const people = new People(scene, city, q);
-let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple;
+let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops;
 let state = 'loading';
 let time = 0;
 let car = null; // the car you are driving
@@ -247,6 +248,12 @@ async function boot() {
     police.crime('vandal', p.x, p.z);
   };
   MARKS.push({ x: arsenal.hospital.x, z: arsenal.hospital.z, icon: '🏥' });
+  // the gun shops (buy guns there – or rob them)
+  shops = new Shops({ arsenal, people, police, sound, ui });
+  for (const U of Shops.gunShops(city)) {
+    const p = U.F.p(U.door.dc, -2);
+    GUN_MARKS.push({ x: p[0], z: p[1], icon: '🔫', local: true });
+  }
   hookEvents();
   hookPolice();
   hookWeapons();
@@ -322,8 +329,12 @@ function play() {
     store('palmera:seenHelp', 1);
   }
   if (!store('palmera:seenGunHelp')) {
-    setTimeout(() => ui.toast(touch ? '💥 shoot · tap your weapon to switch' : 'Right mouse: aim · Left mouse: shoot · 1–5 or Q: weapons', 5), store('palmera:seenHelp') ? 5600 : 300);
+    setTimeout(() => ui.toast(touch ? '💥 shoot · tap your weapon to switch' : 'Right mouse: aim · Left mouse: shoot · 1–8 or Q: weapons', 5), store('palmera:seenHelp') ? 5600 : 300);
     store('palmera:seenGunHelp', 1);
+  }
+  if (!store('palmera:seenShopHelp')) {
+    setTimeout(() => ui.toast('💵 You have $' + arsenal.cash + '. Buy guns in the gun shops (🔫 on the map) – or rob them!', 6), store('palmera:seenGunHelp') ? 11000 : 6000);
+    store('palmera:seenShopHelp', 1);
   }
 }
 function pause() {
@@ -411,6 +422,7 @@ const ITEMS = {
   pizza: ['a slice of pizza', '🍕'], gelato: ['a gelato', '🍨'], books: ['a comic book', '📘'], flowers: ['a sunflower', '🌻'],
   arcade: ['a teddy bear', '🧸'], surf: ['some board wax', '🏄'], toys: ['a bouncy ball', '⚽'], pharmacy: ['a bottle of sunscreen', '🧴'],
   diner: ['a milkshake', '🥤'], juice: ['a smoothie', '🥤'], electronics: ['some headphones', '🎧'], salon: ['a hairbrush', '💇'],
+  guns: ['a box of bullets', '📦'],
 };
 const SHOP_YELL = ['Hey! You have to pay for that!', 'Thief! I\'m calling the police!', 'Stop! Come back here!', 'That\'s not free!'];
 const HOME_WARN = ['Um... who are you?', 'Excuse me, this is MY house!', 'Hello?! You can\'t just walk in here!'];
@@ -433,6 +445,8 @@ function hookPolice() {
   };
   police.onBusted = (phase) => {
     if (phase === 'start') {
+      shops.closeMenu();
+      if (shops.rob) shops.endRobbery(false);
       ui.busted(true);
       sound.busted();
       if (car) car.siren = false;
@@ -480,6 +494,10 @@ function hookWeapons() {
   };
   arsenal.onPlayerHit = (dmg) => hurtPlayer(dmg);
   arsenal.onPickup = (msg) => ui.toast(msg, 2.4);
+  // a grenade or a rocket of your own (too close and it gets you too)
+  arsenal.onBlast = (x, y, z, power) => {
+    if (Math.abs(y - player.y) < 6) blastHits(x, z, power);
+  };
   cars.onExplode = (c) => {
     arsenal.explode(c, { camera, rig });
     const d = Math.hypot(c.x - player.x, c.z - player.z);
@@ -487,15 +505,7 @@ function hookWeapons() {
     if (car === c) {
       exitCar(true);
       hurtPlayer(500);
-    } else if (!car && d < 14 && !player.seat) {
-      // the blast throws you back
-      const k = 1 - d / 14, dx = (player.x - c.x) / (d || 1), dz = (player.z - c.z) / (d || 1);
-      player.stumbleT = Math.max(player.stumbleT, 0.5 + k * 0.6);
-      player.vx += dx * k * 12;
-      player.vz += dz * k * 12;
-      player.vy = Math.max(player.vy || 0, k * 4);
-      if (d < 8.5) hurtPlayer(130 * (1 - d / 8.5) + 10);
-    } else if (car && d < 7) cars.damage(car, 40 * (1 - d / 7));
+    } else blastHits(c.x, c.z, 1);
   };
   cars.onDamage = (c, before) => {
     // whoever drives a burning car jumps out and runs
@@ -510,6 +520,18 @@ function hookWeapons() {
     if (c === car && c.hp < 25 && before >= 25) ui.toast('Your car is on fire! Get out! 🔥', 3);
   };
 }
+// an explosion close to you: it throws you back and hurts (in a car, the car takes it)
+function blastHits(x, z, power) {
+  const d = Math.hypot(x - player.x, z - player.z);
+  if (!car && !plane && d < 14 * power && !player.seat && !player.dead) {
+    const k = 1 - d / (14 * power), dx = (player.x - x) / (d || 1), dz = (player.z - z) / (d || 1);
+    player.stumbleT = Math.max(player.stumbleT, 0.5 + k * 0.6);
+    player.vx += dx * k * 12;
+    player.vz += dz * k * 12;
+    player.vy = Math.max(player.vy || 0, k * 4);
+    if (d < 8.5 * power) hurtPlayer(130 * (1 - d / (8.5 * power)) + 10);
+  } else if (car && d < 7 * power) cars.damage(car, 40 * (1 - d / (7 * power)));
+}
 function hurtPlayer(dmg) {
   if (player.dead || state === 'loading') return;
   const a = Math.min(player.armor, dmg * 0.66);
@@ -522,6 +544,8 @@ function hurtPlayer(dmg) {
   if (player.hp <= 0) die();
 }
 function die() {
+  shops.closeMenu();
+  if (shops.rob) shops.endRobbery(false);
   player.hp = 0;
   player.dead = true;
   deadT = 0;
@@ -952,7 +976,9 @@ function frame(now) {
   travelStep(playing ? dt : 0);
   if (lift && (!live || car)) closeLift();
   if (lift) liftKeys();
-  const free = live && !travel && !lift;
+  if (shops.menu && (car || plane)) shops.closeMenu();
+  if (shops.menu && live) shops.menuKeys(input);
+  const free = live && !travel && !lift && !shops.menu;
   if (plane) {
     if (playing && !player.dead) {
       flyPlane(wdt, caught);
@@ -973,24 +999,36 @@ function frame(now) {
       const nearPlane = !near && player.level == null && !player.unit && !player.seat ? planes.nearest(player.x, player.z, player.y) : null;
       const stealable = near && near.state !== 'parked' && Math.abs(near.v) < 7;
       const shop = player.unit && player.unit.kind === 'shop' && !player.seat ? player.unit : null;
+      // the person behind the counter: in a gun shop you can buy from them, in any shop you can rob them
+      const clerk = shop ? shops.clerkOf(shop) : null;
+      const seller = clerk && shop.sub === 'guns' && talkTo === clerk && clerk.state === 'vendor' ? clerk : null;
+      const robbable = !!(clerk && !shops.rob && shops.robbable(shop, clerk) && Math.hypot(clerk.x - player.x, clerk.z - player.z) < 7.5);
       const k = touch ? '' : '<b>E</b> ';
       const f = touch ? '' : '<b>F</b> ';
       if (player.seat) prompt = k + 'Stand up';
       else if (vert) prompt = k + (vert.kind === 'lift' ? 'Take the elevator' : vert.kind === 'up' ? 'Go upstairs' : 'Go downstairs');
       else if (doorFirst) prompt = k + (door.target > 0.5 ? 'Close the door' : 'Open the door');
-      else if (talkTo) prompt = k + 'Talk';
+      else if (seller) prompt = k + 'Buy guns 🛒';
+      else if (talkTo && !shops.rob) prompt = k + 'Talk';
       else if (city.benches.some((s) => Math.abs(s.x - player.x) + Math.abs(s.z - player.z) < 1.8 && Math.abs(s.y - player.y) < 1 && !people.taken.has(s))) prompt = k + 'Sit down';
       const add = (t) => (prompt = (prompt ? prompt + '&nbsp;&nbsp; ' : '') + t);
       if (near && !player.seat && (near.state === 'parked' || stealable)) add(f + (near.police ? 'Steal the police car' : near.state === 'parked' ? 'Drive' : 'Steal the car'));
       if (nearPlane) add(f + (nearPlane.owner === 'left' ? 'Fly the plane' : 'Steal the ' + nearPlane.spec.crew) + ' ✈️');
-      if (shop) add((touch ? '' : '<b>G</b> ') + 'Grab something');
-      document.body.classList.toggle('cangrab', !!shop);
-      if (shop && input.hit('KeyG', 'btn:grab')) grab(shop);
+      if (shop && !shops.rob) add((touch ? '' : '<b>G</b> ') + (robbable ? 'Rob the shop 🔫' : 'Grab something'));
+      document.body.classList.toggle('cangrab', !!shop && !shops.rob);
+      ui.grabIcon(robbable);
+      if (shop && !shops.rob && input.hit('KeyG', 'btn:grab')) {
+        if (robbable) shops.startRobbery(shop, clerk, player);
+        else grab(shop);
+      }
       if (input.hit('KeyE', 'btn:act')) {
         if (player.seat) player.standUp({ people });
         else if (vert) useVertical(vert);
         else if (doorFirst) interiors.toggle(door);
-        else if (!people.talk(player.x, player.z, player.dir, { hour: env.hour, player })) player.trySit(people);
+        else if (seller) shops.openMenu(shop, seller, player);
+        else if (shops.rob) {
+          // (no chatting in the middle of a hold-up)
+        } else if (!people.talk(player.x, player.z, player.dir, { hour: env.hour, player })) player.trySit(people);
       }
       if (input.hit('KeyF', 'btn:car') && !player.seat) {
         if (nearPlane) enterPlane(nearPlane);
@@ -1002,7 +1040,7 @@ function frame(now) {
       trespass(wdt);
       // weapons: switch
       if (input.hit('KeyQ', 'btn:weap')) arsenal.next(1);
-      for (let i = 0; i < ORDER.length; i++) if (input.hit('Digit' + (i + 1), 'Numpad' + (i + 1))) arsenal.select(ORDER[i]);
+      for (let i = 1; i <= 8; i++) if (input.hit('Digit' + i, 'Numpad' + i)) arsenal.slot(i);
     }
     const aim = arsenal.aim(wdt, {
       camera, player, touch, car, wantAim: free && input.down('Mouse2'), fireHit: free && input.hit('Mouse0', 'btn:fire'), fireHeld: free && input.down('Mouse0', 'btn:fire'),
@@ -1046,6 +1084,7 @@ function frame(now) {
     prompt = Math.abs(car.v) < 2.5 ? (touch ? 'Get out' : '<b>F</b> Get out') : null;
     if (input.hit('KeyF', 'btn:car')) exitCar();
   }
+  if (state !== 'loading') shops.update(wdt, { player, live: live && !travel, aiming: arsenal.aiming && free && !car && !plane, aimTarget: arsenal.aimTarget });
   if (state === 'title') {
     // slow orbit around you on the title screen
     rig.yaw += dt * 0.08;
@@ -1066,7 +1105,11 @@ function frame(now) {
   planes.update(wdt, { hour: env.hour, camPos: camera.position, focus: focusVec(), night });
   topple.update(wdt, camera.position);
   interiors.update(wdt, player, !!(car || plane));
-  arsenal.update(wdt, { player, car: car || plane, camera, rig, inView, live, touch, wantAim: live && input.down('Mouse2'), fireHeld: live && !car && !plane && input.down('Mouse0', 'btn:fire') });
+  // the sniper rifle's scope (right mouse button)
+  const scoped = live && !car && !plane && !touch && !shops.menu && arsenal.gun.scope && arsenal.aiming && input.down('Mouse2');
+  const inScope = rig.scopeW > 0.5;
+  if (player.h && player.h.pose) player.h.pose.visible = !inScope;
+  arsenal.update(wdt, { player, car: car || plane, camera, rig, inView, live, touch, scoped: inScope, wantAim: live && input.down('Mouse2'), fireHeld: live && !car && !plane && !shops.menu && input.down('Mouse0', 'btn:fire') });
   fx.update(wdt);
   // health comes back slowly when nothing has hit you for a while; knocked out: off to hospital
   hurtT += wdt;
@@ -1078,7 +1121,7 @@ function frame(now) {
     player.z = ride.z;
     player.y = ride.y;
   }
-  rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, plane ? { plane } : car ? { car } : { player, aim: arsenal.aiming && !player.dead, deathT: deadT }, settings, time);
+  rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, plane ? { plane } : car ? { car } : { player, aim: arsenal.aiming && !player.dead, scope: scoped, deathT: deadT }, settings, time);
   // high up you see further, through less haze
   const camY = camera.position.y;
   if (camY > 30) scene.fog.density *= lerp(1, 0.4, clamp((camY - 30) / 500, 0, 1));
@@ -1098,11 +1141,14 @@ function frame(now) {
     ui.clock(env.hour);
     const f = focusVec();
     ui.setPlace(!car && interiors.inside ? interiors.inside.name : placeName(f.x, f.z));
-    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(police.blips()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
+    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(gunMarks(f.x, f.z), arsenal.radarDots(f.x, f.z), police.blips()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
     if (plane) ui.flight(plane);
     else ui.speed(car ? car.v : null);
     ui.prompt(live ? prompt : null);
     ui.health(player.hp, player.armor);
+    ui.cash(arsenal.cash);
+    ui.scope(rig.scopeW > 0.85 && !car && !plane);
+    if (!shops.rob) ui.robbery(0);
     const G = arsenal.gun;
     ui.weapon(arsenal.cur, arsenal.icons[arsenal.cur]);
     const focal = innerHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
@@ -1178,6 +1224,19 @@ const MARKS = [
   { x: 296, z: 22, icon: '🍹' },
   { x: 410, z: 0, icon: '🎣' },
 ];
+// the gun shops on the map: the nearest one always (at the edge when it is far away), the others when they are close
+const GUN_MARKS = [];
+function gunMarks(x, z) {
+  let best = null, bd = 1e9;
+  for (const m of GUN_MARKS) {
+    const d = Math.hypot(m.x - x, m.z - z);
+    if (d < bd) {
+      bd = d;
+      best = m;
+    }
+  }
+  return GUN_MARKS.map((m) => (m === best ? { x: m.x, z: m.z, icon: m.icon } : m));
+}
 function talkingTo() {
   for (const n of people.active) if (n.state === 'talk' && Math.hypot(n.x - player.x, n.z - player.z) < 3.5) return n;
   return null;
@@ -1206,4 +1265,4 @@ function sim(n, dt = 0.05) {
     fx.update(dt);
   }
 }
-window.palmera = { sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, settings, play, enterCar, exitCar };
+window.palmera = { get shops() { return shops; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, settings, play, enterCar, exitCar };
