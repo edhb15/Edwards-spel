@@ -34,7 +34,7 @@
  },
  "tries": {
   "tzsa2n": 4,
-  "0izcme": 1
+  "0izcme": 2
  },
  "usedTokens": [
   "oVbIwE0DQDvSKZ96XfxmEMIwgiMy9wP5",
@@ -99,7 +99,7 @@
  ],
  "daily": {
   "date": "2026-12-17",
-  "count": 5,
+  "count": 6,
   "names": {},
   "games": []
  }
