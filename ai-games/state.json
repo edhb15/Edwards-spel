@@ -29,10 +29,11 @@
   "iuyoha": "dropped",
   "mtsi3d": "dropped",
   "81zysz": "dropped",
-  "wyajp1": "dropped"
+  "wyajp1": "dropped",
+  "tzsa2n": "error"
  },
  "tries": {
-  "tzsa2n": 3
+  "tzsa2n": 4
  },
  "usedTokens": [
   "oVbIwE0DQDvSKZ96XfxmEMIwgiMy9wP5",
@@ -89,7 +90,6 @@
   "_epV1OTKQX9Rh5tqpHYYzkctvoH6GorY"
  ],
  "rebuilds": [
-  "tzsa2n",
   "0izcme",
   "nol3yh",
   "zzq1cn",
@@ -97,7 +97,7 @@
  ],
  "daily": {
   "date": "2026-12-17",
-  "count": 3,
+  "count": 4,
   "names": {},
   "games": []
  }

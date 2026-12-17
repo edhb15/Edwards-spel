@@ -98,7 +98,8 @@
     "text": "Man ska surfa ungefär som ett flygplans simulator och 3d och realistisk"
    },
    "title": "Glide surfer",
-   "status": "queued"
+   "status": "failed",
+   "note": "Det blev tekniskt fel när spelet skulle byggas. Försök igen!"
   },
   {
    "id": "sm9975",
@@ -502,7 +503,7 @@
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
   "date": "2026-12-17",
-  "built": 3,
+  "built": 4,
   "limit": 10
  },
  "reviewIdeas": false
