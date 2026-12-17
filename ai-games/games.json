@@ -1,6 +1,106 @@
 {
  "games": [
   {
+   "id": "wyajp1",
+   "by": "Henry",
+   "requested": "2026-12-16T13:08:44.127442+00:00",
+   "title": "Borttagen idé",
+   "emoji": "🗑️",
+   "status": "dropped",
+   "decided": "2026-12-17T01:01:56.765Z"
+  },
+  {
+   "id": "6qp9dt",
+   "by": "Henry",
+   "requested": "2026-12-16T13:05:48.548532+00:00",
+   "idea": {
+    "title": "The cops are coming",
+    "text": "Skapa ett enkelt, fartfyllt och roligt 3D-bilspel sett uppifrån (top-down) anpassat för mobilskärmar.\nSpelidé:\nSpelaren styr en flyktbil och målet är att överleva så länge som möjligt medan allt fler polisbilar jagar en. Spelet ska vara lätt att förstå direkt (\"easy to learn, hard to master\") med fokus på arkadkänsla och sladdar.\nKontroller (Mobilanpassade):\n• Bilen gasar automatiskt framåt.\n• Spelaren styr genom att hålla ner fingret på vänster eller höger halva av skärmen för att svänga.\n• Ju längre man håller in svängen, desto mer sladdar (driftar) bilen.\nSpelmekanik & Funktioner:\n• Polis-A"
+   },
+   "title": "The cops are coming",
+   "status": "queued"
+  },
+  {
+   "id": "81zysz",
+   "by": "Elcher",
+   "requested": "2026-12-16T13:04:41.519651+00:00",
+   "title": "Borttagen idé",
+   "emoji": "🗑️",
+   "status": "dropped",
+   "decided": "2026-12-17T01:01:56.727Z"
+  },
+  {
+   "id": "mtsi3d",
+   "by": "Philip Gais",
+   "requested": "2026-12-16T13:00:29.521375+00:00",
+   "title": "Borttagen idé",
+   "emoji": "🗑️",
+   "status": "dropped",
+   "decided": "2026-12-17T01:01:56.709Z"
+  },
+  {
+   "id": "iuyoha",
+   "by": "Elcher",
+   "requested": "2026-12-16T12:59:30.125308+00:00",
+   "title": "Borttagen idé",
+   "emoji": "🗑️",
+   "status": "dropped",
+   "decided": "2026-12-17T01:01:56.690Z"
+  },
+  {
+   "id": "zzq1cn",
+   "by": "Henry",
+   "requested": "2026-12-16T12:57:57.647711+00:00",
+   "idea": {
+    "title": "Upp och ner",
+    "text": "• Vad det är: Ett oändligt arkadspel med enknappskontroll i stående mobilformat (porträttläge).\n• Så funkar det: En liten kvadrat glider automatiskt framåt längs ett golv. Varje gång du pekar var som helst på skärmen vänds gravitationen, så att kvadraten faller uppåt och landar i taket istället. Du ska hoppa mellan golv och tak för att undvika hål och taggar som kommer emot dig.\n• Varför det passar perfekt på telefon: Kräver inga svepningar eller styrkors, bara snabba tryck med tummen i rätt ögonblick."
+   },
+   "title": "Upp och ner",
+   "status": "queued"
+  },
+  {
+   "id": "nol3yh",
+   "by": "August",
+   "requested": "2026-12-16T12:57:24.998894+00:00",
+   "idea": {
+    "title": "Be a Hockeyplayer",
+    "text": "Ett realistiskt Roblox-hockeyspel där spelaren skapar sitt eget hockeylag. Designa en snygg arena med fullsatta läktare, hockeyrink, resultattavla och spelare i egna matchtröjor. Visa en meny där man kan välja lagnamn, logga, färger, spelare och nummer. 3D Roblox-grafik, professionell NHL-känsla, snygg belysning och detaljerat gränssnitt."
+   },
+   "title": "Be a Hockeyplayer",
+   "status": "queued"
+  },
+  {
+   "id": "cj0bfc",
+   "by": "Elcher",
+   "requested": "2026-12-15T20:20:03.381553+00:00",
+   "title": "Borttagen idé",
+   "emoji": "🗑️",
+   "status": "dropped",
+   "decided": "2026-12-17T01:01:56.633Z"
+  },
+  {
+   "id": "0izcme",
+   "by": "Loa",
+   "requested": "2026-12-15T17:50:57.71257+00:00",
+   "idea": {
+    "title": "basketball bros",
+    "text": "man spelar en basket match två i varje lag när man skjuter så kommer det upp en meter hur hårt man kan skjuta man vinner genom att få mest poäng inom 3 min och man kan göra olika karaktärer och det ska finnas en kod högst upp i loading screenen och om man trycker inden i. En ruta så kan man köra mot en kompis"
+   },
+   "title": "basketball bros",
+   "status": "queued"
+  },
+  {
+   "id": "tzsa2n",
+   "by": "Philip Gais",
+   "requested": "2026-12-15T15:33:12.335356+00:00",
+   "idea": {
+    "title": "Glide surfer",
+    "text": "Man ska surfa ungefär som ett flygplans simulator och 3d och realistisk"
+   },
+   "title": "Glide surfer",
+   "status": "queued"
+  },
+  {
    "id": "sm9975",
    "by": "Henry",
    "requested": "2026-12-15T13:39:51.663809+00:00",
@@ -401,8 +501,9 @@
  ],
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
-  "date": "2026-12-16",
-  "built": 0,
+  "date": "2026-12-17",
+  "built": 1,
   "limit": 10
- }
+ },
+ "reviewIdeas": false
 }
