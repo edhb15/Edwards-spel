@@ -8,13 +8,41 @@ const CYL = {};
 const SPHERE = (seg) => SPH[seg] || (SPH[seg] = new THREE.SphereGeometry(1, seg, Math.max(3, seg - 2)).toNonIndexed());
 const tmpC = new THREE.Color();
 
+// A list of numbers that grows like an array (push, length) but stores them as 32-bit numbers:
+// half the memory of a plain array while a whole district is built (phones run out of memory).
+class Grow {
+  constructor(T) {
+    this.T = T;
+    this.a = new T(96);
+    this.length = 0;
+  }
+  push() {
+    const k = arguments.length;
+    let o = this.length;
+    if (o + k > this.a.length) {
+      let m = this.a.length * 2;
+      while (m < o + k) m *= 2;
+      const b = new this.T(m);
+      b.set(this.a.subarray(0, o));
+      this.a = b;
+    }
+    const a = this.a;
+    for (let i = 0; i < k; i++) a[o++] = arguments[i];
+    this.length = o;
+  }
+  // a copy of exactly the right size
+  take(T = this.T) {
+    return T === this.T ? this.a.slice(0, this.length) : T.from(this.a.subarray(0, this.length));
+  }
+}
+
 export class GB {
   constructor(colors = false) {
-    this.p = [];
-    this.n = [];
-    this.u = [];
-    this.c = colors ? [] : null;
-    this.i = [];
+    this.p = new Grow(Float32Array);
+    this.n = new Grow(Float32Array);
+    this.u = new Grow(Float32Array);
+    this.c = colors ? new Grow(Float32Array) : null;
+    this.i = new Grow(Uint32Array);
   }
   get count() {
     return this.p.length / 3;
@@ -163,15 +191,27 @@ export class GB {
   }
   geometry() {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
-    if (this.c) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(this.p.take(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.n.take(), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.u.take(), 2));
+    if (this.c) g.setAttribute('color', new THREE.BufferAttribute(this.c.take(), 3));
+    g.setIndex(new THREE.BufferAttribute(this.count > 65535 ? this.i.take() : this.i.take(Uint16Array), 1));
     g.computeBoundingSphere();
     g.computeBoundingBox();
     return g;
   }
+}
+
+// Once a mesh is on the graphics chip, its copy in JavaScript is dead weight. lean(geometry) lets it
+// go after the upload: only for meshes that are never changed or read again (the town's walls, floors
+// and trim), and never for a geometry that is shared with something built later.
+function drop() {
+  this.array = null;
+}
+export function lean(g) {
+  for (const k in g.attributes) g.attributes[k].onUpload(drop);
+  if (g.index) g.index.onUpload(drop);
+  return g;
 }
 
 export function col(hex, jitter = 0, r) {

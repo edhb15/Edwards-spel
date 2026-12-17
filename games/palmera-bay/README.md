@@ -100,11 +100,13 @@ Allt är tecknat och utan blod. Den som blir träffad för många gånger ramlar
 - `js/main.js` – startar allt och kör spelet
 - `lib/three.min.js` – three.js r186 (MIT, se `lib/three-LICENSE.txt`)
 
+**Minnet på mobilen:** en iPhone får slut på minne långt innan den blir för långsam, och då stänger Safari av grafiken ("The graphics took a little break") eller hela fliken ("Ett problem uppstod flera gånger"). Därför målas texturerna i halv storlek på mobiler och surfplattor, varje canvas töms så fort bilden ligger på grafikkortet (`tex()` i `js/textures.js`, alla texturer laddas upp medan spelet startar), och stadens stora former släpper sin kopia i JavaScript när de ligger på grafikkortet (`lean()` i `js/geo.js`). En canvas som ritas om medan man spelar (som avgångstavlan) skapas med `tex(c, { dynamic: true })`.
+
 Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/index.html`. Lägg till `?fps` i adressen för att se bilder per sekund, eller `?simple` för de enkla människorna utan kroppsmodellen.
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=10`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=11`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

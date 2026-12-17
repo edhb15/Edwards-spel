@@ -20,7 +20,7 @@ import { UI } from './ui.js';
 import { Sound } from './audio.js';
 import * as Human from './human.js';
 import { loadBodyTemplate } from './body.js';
-import { setAniso } from './textures.js';
+import { setAniso, setTexScale } from './textures.js';
 import { clamp, lerp, smoothstep, store, nextFrame } from './util.js';
 import { tickPlayTime } from './playtime.js';
 
@@ -39,6 +39,9 @@ const settings = Object.assign(
 if (params.get('q')) settings.quality = params.get('q');
 const save = () => store('palmera:settings', settings);
 const q = QUALITY[settings.quality] || QUALITY.high;
+// phones and tablets (and the low setting) get the textures at half size: a quarter of the memory.
+// Memory is what runs out on an iPhone, whatever the graphics setting.
+setTexScale(touch || q.low ? 0.5 : 1);
 
 // ------------------------------------------------------------------ renderer
 const canvas = document.getElementById('c');
@@ -268,6 +271,7 @@ async function boot() {
   people.update(0.016, peopleCtx(true));
   for (let i = 0; i < 20; i++) people.update(0.05, peopleCtx(false));
   interiors.warm(player);
+  uploadTextures();
   // compile the shaders before the curtain goes up
   try {
     renderer.compile(scene, camera);
@@ -280,6 +284,26 @@ async function boot() {
   ui.show('title', true);
   if (params.has('auto')) play();
   requestAnimationFrame(frame);
+}
+
+// Put every texture in the world on the graphics chip now, so that each canvas it was painted on can
+// give its memory back at once (instead of whenever that corner of the city first comes into view).
+function uploadTextures() {
+  const seen = new Set();
+  scene.traverse((o) => {
+    const ms = !o.material ? [] : Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of ms)
+      for (const k in m) {
+        const t = m[k];
+        if (!t || !t.isTexture || t.isRenderTargetTexture || seen.has(t)) continue;
+        seen.add(t);
+        try {
+          renderer.initTexture(t);
+        } catch (e) {
+          /* it is uploaded when it is first drawn instead */
+        }
+      }
+  });
 }
 
 const _focus = new THREE.Vector3();

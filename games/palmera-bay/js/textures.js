@@ -15,7 +15,37 @@ export function canvas(w, h) {
   return c;
 }
 
-export function tex(c, { srgb = true, repeat = true, mip = true } = {}) {
+// Phones run out of memory long before they run out of speed (iOS then throws away the 3D graphics or
+// the whole tab). There every big texture is painted at full size and then shrunk (0.5 = half as wide,
+// a quarter of the memory).
+let texScale = 1;
+export function setTexScale(s) {
+  texScale = s;
+}
+const shrunk = new WeakMap(); // big canvas -> its small copy (if a canvas is made into two textures)
+function shrink(c) {
+  if (shrunk.has(c)) return shrunk.get(c);
+  if (texScale >= 1 || c.width * c.height <= 256 * 256) return c;
+  const s = canvas(Math.max(1, Math.round(c.width * texScale)), Math.max(1, Math.round(c.height * texScale)));
+  const g = s.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(c, 0, 0, s.width, s.height);
+  shrunk.set(c, s);
+  release(c);
+  return s;
+}
+// A canvas keeps its own copy of the picture even after it has been copied to the graphics chip.
+// Emptying it gives that memory back (the texture on the GPU is not touched).
+function release(c) {
+  c.width = 1;
+  c.height = 1;
+}
+const waiting = new WeakMap(); // canvas -> how many of its textures have not been uploaded yet
+
+// dynamic: the canvas is drawn on again later (it keeps its size and its pixels)
+export function tex(c, { srgb = true, repeat = true, mip = true, dynamic = false } = {}) {
+  if (!dynamic) c = shrink(c);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -23,6 +53,15 @@ export function tex(c, { srgb = true, repeat = true, mip = true } = {}) {
   t.generateMipmaps = mip;
   t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
   t.needsUpdate = true;
+  if (!dynamic) {
+    waiting.set(c, (waiting.get(c) || 0) + 1);
+    t.onUpdate = () => {
+      t.onUpdate = null;
+      const n = waiting.get(c) - 1;
+      waiting.set(c, n);
+      if (n === 0) release(c);
+    };
+  }
   return t;
 }
 

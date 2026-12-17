@@ -4,7 +4,7 @@
 import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
 import * as P from './props.js';
-import { GB, col } from './geo.js';
+import { GB, col, lean } from './geo.js';
 import { rng, clamp, lerp, nextFrame } from './util.js';
 import * as Hs from './houses.js';
 
@@ -1100,7 +1100,7 @@ export class City {
       }
     // the airport road: from the town's west edge to the terminal
     for (let x = roadX(0) - 10.5; x > AIRPORT.x1 - 40; x -= 6) strip(x - 3, -0.1, x, 0.1, white);
-    const m = new THREE.Mesh(gb.geometry(), this.mats.marking);
+    const m = new THREE.Mesh(lean(gb.geometry()), this.mats.marking);
     m.receiveShadow = true;
     this.scene.add(m);
   }
@@ -1174,7 +1174,7 @@ export class City {
       gb.addGeometry(g, new THREE.Matrix4().makeTranslation(x, 40, z), c.setRGB(0.47, 0.53, 0.36).offsetHSL(0, 0, r.range(-0.05, 0.05)));
     }
     this.mats.land = new THREE.MeshStandardMaterial({ vertexColors: true, map: this.mats.grass.map, roughness: 1 });
-    const m = new THREE.Mesh(gb.geometry(), this.mats.land);
+    const m = new THREE.Mesh(lean(gb.geometry()), this.mats.land);
     m.receiveShadow = true;
     this.scene.add(m);
   }
@@ -1342,7 +1342,7 @@ export class City {
       }
     }
     for (let x = PIER.ramp; x < x1; x += 6) gb.box(x - 0.2, sandH(x) - 0.5, -0.2, x + 0.2, PIER.deck, 0.2, dark);
-    const m = new THREE.Mesh(gb.geometry(), this.mats.wood);
+    const m = new THREE.Mesh(lean(gb.geometry()), this.mats.wood);
     m.castShadow = m.receiveShadow = true;
     this.scene.add(m);
     // rails block the sides
@@ -1523,7 +1523,7 @@ export class City {
     // ------- walls and floors: one mesh per material
     for (const [mat, gb] of this.buckets) {
       if (!gb.count) continue;
-      const m = new THREE.Mesh(gb.geometry(), mat);
+      const m = new THREE.Mesh(lean(gb.geometry()), mat);
       m.castShadow = mat !== this.mats.sidewalk && mat !== this.mats.grass && !mat.userData.noShadow;
       m.receiveShadow = true;
       this.scene.add(m);
@@ -1552,13 +1552,13 @@ export class City {
         G.add(m);
       };
       if (R.trim.count) {
-        const trim = new THREE.Mesh(R.trim.geometry(), this.mats.trim);
+        const trim = new THREE.Mesh(lean(R.trim.geometry()), this.mats.trim);
         trim.castShadow = trim.receiveShadow = true;
         G.add(trim);
       }
-      if (R.neon.count) G.add(new THREE.Mesh(R.neon.geometry(), this.mats.neonTube));
+      if (R.neon.count) G.add(new THREE.Mesh(lean(R.neon.geometry()), this.mats.neonTube));
       if (R.metal.count) {
-        const metal = new THREE.Mesh(R.metal.geometry(), this.mats.metal);
+        const metal = new THREE.Mesh(lean(R.metal.geometry()), this.mats.metal);
         // fire escapes and railings: thin shadows are a luxury on phones
         metal.castShadow = !this.q.low;
         metal.receiveShadow = true;
