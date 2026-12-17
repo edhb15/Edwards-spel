@@ -426,7 +426,7 @@ export class Airport {
   // the departures board: redrawn by planes.js when the schedule changes
   boardMesh(x, y, z) {
     const c = T.canvas(1024, 512);
-    const tex = T.tex(c, { repeat: false });
+    const tex = T.tex(c, { repeat: false, dynamic: true });
     const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
     const geo = new THREE.PlaneGeometry(8, 4);
     for (const s of [1, -1]) {
