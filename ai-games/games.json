@@ -87,7 +87,8 @@
     "text": "man spelar en basket match två i varje lag när man skjuter så kommer det upp en meter hur hårt man kan skjuta man vinner genom att få mest poäng inom 3 min och man kan göra olika karaktärer och det ska finnas en kod högst upp i loading screenen och om man trycker inden i. En ruta så kan man köra mot en kompis"
    },
    "title": "basketball bros",
-   "status": "queued"
+   "status": "failed",
+   "note": "Det blev tekniskt fel när spelet skulle byggas. Försök igen!"
   },
   {
    "id": "tzsa2n",
@@ -502,8 +503,8 @@
  ],
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
-  "date": "2026-12-17",
-  "built": 7,
+  "date": "2026-12-18",
+  "built": 1,
   "limit": 10
  },
  "reviewIdeas": true
