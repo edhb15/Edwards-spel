@@ -308,3 +308,73 @@ body.dying #lift { display: none !important; }
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 50; }
 body.dying #topbar, body.dying #radar, body.dying #speed, body.dying #prompt, body.dying #toast, body.dying #bubbles, body.dying #wanted, body.dying #crime,
 body.dying #bustbar, body.dying #busted, body.dying #crosshair, body.dying #hpbox, body.dying #weapon, body.dying #hurt, body.dying #pauseBtn, body.dying #touch { display: none !important; }
+
+/* ---------------------------------------------------------------- money, robberies, the gun shop and the scope */
+#cash {
+  position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: max(98px, calc(env(safe-area-inset-bottom) + 84px));
+  font-weight: 800; font-size: 26px; color: #7dff9a; letter-spacing: .02em; font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 8px rgba(40, 200, 90, .55), 0 2px 5px rgba(0,0,0,.8);
+}
+#cash.pop { animation: cashPop .5s ease; }
+#cash.down { color: #ffd166; }
+@keyframes cashPop { 30% { transform: scale(1.22); } }
+body.driving #cash, body.flying #cash { bottom: max(108px, calc(env(safe-area-inset-bottom) + 94px)); }
+body.touch #cash { bottom: auto; top: max(76px, calc(env(safe-area-inset-top) + 70px)); right: max(98px, calc(env(safe-area-inset-right) + 86px)); font-size: 22px; }
+body.touch.driving #cash, body.touch.flying #cash { top: max(64px, calc(env(safe-area-inset-top) + 58px)); right: max(14px, env(safe-area-inset-right)); }
+/* the buy menu covers the middle of a phone: the action buttons step aside until it closes */
+body.touch.shopping #btns { display: none; }
+body.dying #cash, body.dying #robbar, body.dying #shop, body.dying #scope { display: none !important; }
+
+#robbar { position: absolute; left: 50%; bottom: max(84px, calc(env(safe-area-inset-bottom) + 70px)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#robbar span { font-weight: 800; font-size: 20px; text-shadow: 0 0 10px #2fd46b, 0 2px 6px rgba(0,0,0,.7); }
+#robbar .track { width: 240px; height: 10px; border-radius: 6px; border: 2px solid rgba(255,255,255,.8); background: rgba(0,0,0,.45); overflow: hidden; }
+#robbar i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #2fd46b, #ffe14d); }
+body.touch #robbar { bottom: auto; top: max(132px, calc(env(safe-area-inset-top) + 124px)); }
+
+#shop {
+  position: absolute; right: max(26px, calc(env(safe-area-inset-right) + 18px)); top: 50%; transform: translateY(-50%);
+  padding: 12px 14px 10px; border-radius: 16px; pointer-events: auto; text-align: center;
+  background: linear-gradient(165deg, rgba(40, 34, 28, .95), rgba(22, 18, 16, .95)); border: 2px solid #c8a040;
+  box-shadow: 0 10px 30px rgba(0,0,0,.5);
+  animation: liftIn .25s ease;
+}
+#shop .shead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 0 2px 9px; }
+#shop .sname { font-weight: 800; font-size: 14px; letter-spacing: .16em; text-transform: uppercase; color: #ffcc33; }
+#shop .scash { font-weight: 800; font-size: 18px; color: #7dff9a; font-variant-numeric: tabular-nums; }
+#shop .slist { display: grid; grid-template-columns: repeat(4, 108px); gap: 7px; }
+#shop .sitem {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px 5px; border-radius: 10px; touch-action: none;
+  border: 2px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #fff;
+}
+#shop .sitem img { width: 84px; height: 34px; object-fit: contain; pointer-events: none; }
+#shop .sitem .em { font-size: 24px; line-height: 34px; height: 34px; pointer-events: none; }
+#shop .sitem .nm { font-weight: 700; font-size: 12px; white-space: nowrap; pointer-events: none; }
+#shop .sitem .pr { font-weight: 800; font-size: 13px; color: #7dff9a; pointer-events: none; }
+#shop .sitem.poor .pr { color: #ff8a7a; }
+#shop .sitem.own { opacity: .5; }
+#shop .sitem.own .pr { color: #d8d4cc; }
+#shop .sitem.sel { border-color: #ffcc33; background: rgba(255, 204, 51, .16); box-shadow: 0 0 12px rgba(255, 190, 40, .55); }
+#shop .shint { margin-top: 9px; font-size: 12px; font-weight: 600; color: #eee6d8; white-space: nowrap; }
+#shop .shint b { display: inline-block; min-width: 16px; padding: 0 4px; margin: 0 1px; border-radius: 4px; background: #fff; color: #2b2f33; }
+#shop .shint .t, body.touch #shop .shint .k { display: none; }
+body.touch #shop .shint .t { display: inline; }
+#shop .sclose {
+  position: absolute; top: -12px; right: -12px; width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer;
+  background: #c8a040; color: #1c1c1c; font-size: 15px; font-weight: 800; box-shadow: 0 2px 6px rgba(0,0,0,.4); touch-action: none;
+}
+body.touch #shop { right: auto; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); animation: liftInT .25s ease; }
+@media (max-width: 560px) { #shop .slist { grid-template-columns: repeat(3, 100px); } }
+@media (max-height: 430px) {
+  #shop .sitem { padding: 3px 3px 3px; }
+  #shop .sitem img, #shop .sitem .em { height: 24px; line-height: 24px; font-size: 18px; }
+  #shop .shint { display: none; }
+}
+
+/* looking through the sniper scope */
+#scope { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, transparent 0, transparent min(36vh, 36vw), rgba(0,0,0,.92) calc(min(36vh, 36vw) + 2px), #000 100%); }
+#scope::before, #scope::after { content: ''; position: absolute; left: 50%; top: 50%; background: rgba(0,0,0,.85); }
+#scope::before { width: min(72vh, 72vw); height: 1.5px; transform: translate(-50%, -50%); }
+#scope::after { height: min(72vh, 72vw); width: 1.5px; transform: translate(-50%, -50%); }
+#scope i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #ff3d3d; box-shadow: 0 0 6px #ff3d3d; }
+body.scoped #crosshair { display: none !important; }

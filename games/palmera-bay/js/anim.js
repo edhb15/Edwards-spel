@@ -5,7 +5,7 @@ import { clamp, lerp, smoothstep, damp } from './util.js';
 
 const N = 19;
 const FULL = ['sit', 'lie', 'lieFront', 'swim', 'tread', 'dance', 'cower', 'stumble', 'jump', 'ground', 'drive', 'ko'];
-const ARMS = ['phone', 'call', 'talk', 'wave', 'clap', 'film', 'angry', 'point', 'drink', 'read', 'shrug'];
+const ARMS = ['phone', 'call', 'talk', 'wave', 'clap', 'film', 'angry', 'point', 'drink', 'read', 'shrug', 'hands'];
 const frac = (x) => x - Math.floor(x);
 const set = (a, b, x, y, z) => {
   a[b * 3] = x;
@@ -469,6 +469,18 @@ export class Animator {
     set(o, B.farmL, -1.45, -0.2, 0);
     set(o, B.farmR, -1.45, 0.2, 0);
     o[B.head * 3] += 0.38;
+  }
+  // hands up! (a shop clerk with a gun pointed at them), shaking a little
+  hands(o) {
+    const s = Math.sin(this.t * 17) * 0.04;
+    set(o, B.uarmL, -0.35, 0, 1.75 + s);
+    set(o, B.uarmR, -0.35, 0, -1.75 - s);
+    set(o, B.farmL, 0, 0, 1.25);
+    set(o, B.farmR, 0, 0, -1.25);
+    set(o, B.handL, 0, 0, 0.2);
+    set(o, B.handR, 0, 0, -0.2);
+    o[B.head * 3] += 0.08;
+    o[B.spine * 3] -= 0.06;
   }
   shrug(o) {
     set(o, B.shL, 0, 0, 0.15);

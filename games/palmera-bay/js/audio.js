@@ -364,6 +364,30 @@ export class Sound {
     } else if (kind === 'smg') {
       this.noiseHit(t, 'bandpass', far ? 700 : 1700, 0.7, 0.42 * v, 0.08);
       this.tone(t, 'sine', 150, 60, 0.35 * v, 0.07, this.sfx, 0.002);
+    } else if (kind === 'minigun') {
+      this.noiseHit(t, 'bandpass', far ? 650 : 1500, 0.8, 0.36 * v, 0.06);
+      this.tone(t, 'square', 110, 55, 0.08 * v, 0.04, this.sfx, 0.002);
+    } else if (kind === 'revolver') {
+      // a heavy bang that rolls on
+      if (!far) this.noiseHit(t, 'highpass', 2600, 0.6, 0.4 * v, 0.07);
+      this.noiseHit(t, 'bandpass', far ? 550 : 1300, 0.5, 0.8 * v, 0.3);
+      this.tone(t, 'sine', 110, 36, 0.85 * v, 0.3, this.sfx, 0.002);
+    } else if (kind === 'sniper') {
+      // a sharp crack and a long echo down the streets
+      this.noiseHit(t, 'highpass', 3200, 0.7, 0.6 * v, 0.06);
+      this.noiseHit(t, 'bandpass', far ? 500 : 1100, 0.5, 0.85 * v, 0.35);
+      this.tone(t, 'sine', 100, 30, 0.9 * v, 0.4, this.sfx, 0.002);
+      for (let i = 1; i < 4; i++) this.noiseHit(t + 0.18 * i + Math.random() * 0.05, 'lowpass', 900 - i * 180, 0.6, (0.3 / i) * v, 0.3);
+    } else if (kind === 'launcher') {
+      // a hollow thunk
+      this.tone(t, 'sine', 220, 70, 0.7 * v, 0.16, this.sfx, 0.002);
+      this.noiseHit(t, 'lowpass', 900, 0.8, 0.4 * v, 0.12);
+    } else if (kind === 'rpg') {
+      // the launch, then the rocket motor hissing away
+      this.noiseHit(t, 'lowpass', far ? 600 : 1400, 0.5, 0.9 * v, 0.35);
+      this.tone(t, 'sine', 80, 40, 0.7 * v, 0.3, this.sfx, 0.002);
+      const f = this.noiseHit(t + 0.05, 'bandpass', 2400, 0.9, 0.35 * v, 1.1);
+      f.frequency.exponentialRampToValueAtTime(700, t + 1.1);
     } else {
       this.noiseHit(t, 'bandpass', far ? 650 : 1900, 0.6, 0.55 * v, 0.13);
       this.noiseHit(t, 'lowpass', 700, 0.6, 0.45 * v, 0.2);
@@ -384,6 +408,68 @@ export class Sound {
     if (!this.ctx) return;
     const f = this.noiseHit(this.ctx.currentTime, 'bandpass', 600, 1.2, 0.12, 0.14);
     f.frequency.exponentialRampToValueAtTime(1800, this.ctx.currentTime + 0.12);
+  }
+  // the bat: a wooden bonk (a clang off a car)
+  bonk(metal = false) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (metal) {
+      this.tone(t, 'triangle', 620, 380, 0.3, 0.25);
+      this.noiseHit(t, 'bandpass', 2400, 2, 0.25, 0.12);
+    } else {
+      this.tone(t, 'sine', 420, 160, 0.5, 0.12);
+      this.tone(t, 'triangle', 900, 500, 0.12, 0.06);
+      this.noiseHit(t, 'lowpass', 1600, 0.7, 0.3, 0.07);
+    }
+  }
+  // a grenade bouncing on the street
+  clink(dist = 0) {
+    if (!this.ctx) return;
+    const v = clamp(1 - dist / 50, 0, 1);
+    if (v <= 0) return;
+    this.tone(this.ctx.currentTime, 'triangle', 1800 + Math.random() * 600, 1200, 0.08 * v, 0.06);
+  }
+  // the minigun's barrels winding up and down (v: 0..1)
+  spin(v) {
+    if (!this.ctx) return;
+    if (!this.spinO) {
+      if (v <= 0.01) return;
+      const c = this.ctx;
+      this.spinO = c.createOscillator();
+      this.spinO.type = 'sawtooth';
+      const f = c.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 900;
+      f.Q.value = 1.2;
+      this.spinG = c.createGain();
+      this.spinG.gain.value = 0;
+      this.spinO.connect(f).connect(this.spinG).connect(this.sfx);
+      this.spinO.start();
+    }
+    const t = this.ctx.currentTime;
+    this.spinO.frequency.setTargetAtTime(40 + v * 150, t, 0.05);
+    this.spinG.gain.setTargetAtTime(v * 0.09, t, 0.05);
+  }
+  // ka-ching: the till (buying something, or the money from a robbery)
+  cash() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.noiseHit(t, 'highpass', 4000, 0.8, 0.12, 0.05);
+    this.tone(t + 0.05, 'triangle', 1568, 1568, 0.12, 0.08);
+    this.tone(t + 0.12, 'triangle', 2093, 2093, 0.14, 0.35);
+    this.tone(t + 0.12, 'sine', 3136, 3136, 0.05, 0.3);
+  }
+  // the shop's alarm bell
+  bell(secs = 6) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < secs * 14; i++) this.tone(t + i / 14, 'square', 1900, 1900, 0.035, 0.05, this.sfx, 0.002);
+  }
+  // no money: a dull buzz
+  nope() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'square', 180, 150, 0.06, 0.18);
   }
   punch() {
     if (!this.ctx) return;

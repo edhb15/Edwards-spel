@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&family=Inter:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
   <canvas id="c"></canvas>
@@ -35,10 +35,19 @@
     <div id="wanted" hidden aria-label="Wanted level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span class="x">★</span><span class="x">★</span><span class="x">★</span><span class="x">★</span><span class="x">★</span></div>
     <div id="crime" hidden></div>
     <div id="bustbar" hidden><span>Get away!</span><div class="track"><i></i></div></div>
+    <div id="robbar" hidden><span></span><div class="track"><i></i></div></div>
     <div id="busted" hidden><div class="stamp">BUSTED!</div><p>The police caught you.</p></div>
     <div id="crosshair" hidden><i></i><i></i><i></i><i></i><b></b></div>
     <div id="hpbox"><div class="bar hp"><i></i></div><div class="bar ar" hidden><i></i></div></div>
     <div id="weapon"><img alt=""><span class="ammo"></span></div>
+    <div id="cash" aria-label="Money">$0</div>
+    <div id="scope" hidden><i></i></div>
+    <div id="shop" hidden>
+      <div class="shead"><span class="sname">Gun shop</span><span class="scash"></span></div>
+      <div class="slist"></div>
+      <div class="shint"><span class="k"><b>W</b><b>S</b> choose &nbsp;<b>E</b> buy &nbsp;<b>Q</b> close</span><span class="t">Tap something to buy it</span></div>
+      <button class="sclose" aria-label="Close">✕</button>
+    </div>
     <div id="hurt"></div>
     <div id="dead" hidden><div class="wasted" aria-label="Wasted"></div><p>You'll wake up at the hospital…</p></div>
     <div id="fade"></div>
@@ -92,12 +101,12 @@
       </div>
       <div class="help keys">
         <span><b>WASD</b> walk</span><span><b>Shift</b> run</span><span><b>Space</b> jump</span><span><b>Mouse</b> look</span>
-        <span><b>E</b> talk / sit / doors</span><span><b>F</b> drive or steal a car</span><span><b>G</b> grab (in shops)</span>
+        <span><b>E</b> talk / sit / doors / buy</span><span><b>F</b> drive or steal a car</span><span><b>G</b> grab or rob (in shops)</span>
         <span><b>Right mouse</b> aim</span><span><b>Left mouse</b> shoot / punch</span>
-        <span><b>1–5</b> / <b>Q</b> weapons</span><span><b>H</b> horn / siren</span><span><b>Esc</b> menu</span>
+        <span><b>1–8</b> / <b>Q</b> weapons</span><span><b>H</b> horn / siren</span><span><b>Esc</b> menu</span>
       </div>
       <div class="help touchhelp">
-        <span>Left thumb: walk / drive</span><span>Right thumb: look</span><span>💬 talk / sit</span><span>🚗 drive or steal a car</span><span>✋ grab in shops</span><span>💥 shoot / 👊 punch</span><span>Weapon button: switch</span>
+        <span>Left thumb: walk / drive</span><span>Right thumb: look</span><span>💬 talk / sit</span><span>🚗 drive or steal a car</span><span>✋ grab in shops · 🔫 rob them</span><span>💥 shoot / 👊 punch</span><span>Weapon button: switch</span>
       </div>
       <a class="back" href="../../">← Edwards och Johns spel</a>
     </div>
@@ -146,36 +155,38 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/airport.js": "./js/airport.js?v=9",
-      "./js/anim.js": "./js/anim.js?v=9",
-      "./js/audio.js": "./js/audio.js?v=9",
-      "./js/body.js": "./js/body.js?v=9",
-      "./js/cars.js": "./js/cars.js?v=9",
-      "./js/city.js": "./js/city.js?v=9",
-      "./js/env.js": "./js/env.js?v=9",
-      "./js/floors.js": "./js/floors.js?v=9",
-      "./js/fx.js": "./js/fx.js?v=9",
-      "./js/geo.js": "./js/geo.js?v=9",
-      "./js/houses.js": "./js/houses.js?v=9",
-      "./js/human.js": "./js/human.js?v=9",
-      "./js/input.js": "./js/input.js?v=9",
-      "./js/interiors.js": "./js/interiors.js?v=9",
-      "./js/main.js": "./js/main.js?v=9",
-      "./js/npc.js": "./js/npc.js?v=9",
-      "./js/player.js": "./js/player.js?v=9",
-      "./js/playtime.js": "./js/playtime.js?v=9",
-      "./js/planes.js": "./js/planes.js?v=9",
-      "./js/topple.js": "./js/topple.js?v=9",
-      "./js/police.js": "./js/police.js?v=9",
-      "./js/props.js": "./js/props.js?v=9",
-      "./js/textures.js": "./js/textures.js?v=9",
-      "./js/ui.js": "./js/ui.js?v=9",
-      "./js/util.js": "./js/util.js?v=9",
-      "./js/weapons.js": "./js/weapons.js?v=9"
+      "./js/airport.js": "./js/airport.js?v=10",
+      "./js/anim.js": "./js/anim.js?v=10",
+      "./js/audio.js": "./js/audio.js?v=10",
+      "./js/body.js": "./js/body.js?v=10",
+      "./js/cars.js": "./js/cars.js?v=10",
+      "./js/city.js": "./js/city.js?v=10",
+      "./js/env.js": "./js/env.js?v=10",
+      "./js/floors.js": "./js/floors.js?v=10",
+      "./js/fx.js": "./js/fx.js?v=10",
+      "./js/geo.js": "./js/geo.js?v=10",
+      "./js/guns.js": "./js/guns.js?v=10",
+      "./js/houses.js": "./js/houses.js?v=10",
+      "./js/human.js": "./js/human.js?v=10",
+      "./js/input.js": "./js/input.js?v=10",
+      "./js/interiors.js": "./js/interiors.js?v=10",
+      "./js/main.js": "./js/main.js?v=10",
+      "./js/npc.js": "./js/npc.js?v=10",
+      "./js/player.js": "./js/player.js?v=10",
+      "./js/playtime.js": "./js/playtime.js?v=10",
+      "./js/planes.js": "./js/planes.js?v=10",
+      "./js/topple.js": "./js/topple.js?v=10",
+      "./js/police.js": "./js/police.js?v=10",
+      "./js/props.js": "./js/props.js?v=10",
+      "./js/shop.js": "./js/shop.js?v=10",
+      "./js/textures.js": "./js/textures.js?v=10",
+      "./js/ui.js": "./js/ui.js?v=10",
+      "./js/util.js": "./js/util.js?v=10",
+      "./js/weapons.js": "./js/weapons.js?v=10"
     }
   }
   </script>
-  <script src="js/config.js?v=9"></script>
-  <script type="module" src="js/main.js?v=9"></script>
+  <script src="js/config.js?v=10"></script>
+  <script type="module" src="js/main.js?v=10"></script>
 </body>
 </html>

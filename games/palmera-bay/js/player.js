@@ -313,8 +313,9 @@ export class CameraRig {
     const sens = settings.sens || 1;
     const invert = settings.invert ? -1 : 1;
     const manual = input.lookX !== 0 || input.lookY !== 0;
-    this.yaw -= input.lookX * 0.0024 * sens;
-    this.pitch = clamp(this.pitch + input.lookY * 0.0024 * sens * invert, -0.55, 1.15);
+    const zoom = clamp(this.fov / 55, 0.2, 1); // slower to turn while looking through a scope
+    this.yaw -= input.lookX * 0.0024 * sens * zoom;
+    this.pitch = clamp(this.pitch + input.lookY * 0.0024 * sens * invert * zoom, -0.55, 1.15);
     if (manual) this.lastManual = time;
     if (input.wheel) {
       if (target.plane) this.planeZoom = clamp((this.planeZoom || 1) + input.wheel * 0.06, 0.5, 2);
@@ -368,28 +369,31 @@ export class CameraRig {
       const sitting = !!p.seat;
       // aiming: in close over the right shoulder
       this.aimW = damp(this.aimW, target.aim ? 1 : 0, 10, dt);
-      const aw = this.aimW;
-      _t.set(p.x, p.y + (sitting ? 1.0 : p.swimming ? 0.35 : p.dead ? 0.6 : p.eye + 0.05 - 0.05 * aw), p.z);
+      // the sniper rifle's scope: the camera goes to your eye and zooms right in
+      this.scopeW = damp(this.scopeW || 0, target.scope ? 1 : 0, 12, dt);
+      if (this.scopeW < 0.002) this.scopeW = 0;
+      const aw = this.aimW, sw = this.scopeW;
+      _t.set(p.x, p.y + (sitting ? 1.0 : p.swimming ? 0.35 : p.dead ? 0.6 : p.eye + 0.05 - 0.05 * aw * (1 - sw)), p.z);
       // look over the right shoulder a little
       const rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
-      _t.x += rx * lerp(0.35, 0.62, aw);
-      _t.z += rz * lerp(0.35, 0.62, aw);
+      _t.x += rx * lerp(0.35, 0.62, aw) * (1 - sw);
+      _t.z += rz * lerp(0.35, 0.62, aw) * (1 - sw);
       // closer in small rooms
-      dist = lerp(p.unit ? Math.min(this.dist, 2.7) : this.dist, 1.9, aw);
-      fov = lerp(60 + Math.min(Math.hypot(p.vx, p.vz) * 0.9, 6), 50, aw);
+      dist = lerp(lerp(p.unit ? Math.min(this.dist, 2.7) : this.dist, 1.9, aw), 0.1, sw);
+      fov = lerp(lerp(60 + Math.min(Math.hypot(p.vx, p.vz) * 0.9, 6), 50, aw), 15, sw);
       this.pivot.lerp(_t, 1 - Math.exp(-(p.grounded ? 18 : 10) * dt));
       if (this.pivotJump) {
         this.pivot.copy(_t);
         this.pivotJump = false;
       }
     }
-    this.fov = damp(this.fov, fov, this.dying ? 0.7 : 3, dt);
+    this.fov = damp(this.fov, fov, this.dying ? 0.7 : this.scopeW > 0 ? 14 : 3, dt);
     const cp = Math.cos(this.pitch), sp2 = Math.sin(this.pitch);
     _d.set(-Math.sin(this.yaw) * cp, sp2, -Math.cos(this.yaw) * cp); // from pivot towards the camera
     // keep the camera out of buildings
     _o.copy(this.pivot);
     const hit = this.city.raycast(_o, _d, dist + 0.3);
-    const want = Math.max(0.6, Math.min(dist, hit - 0.35));
+    const want = Math.max(lerp(0.6, 0.08, this.scopeW || 0), Math.min(dist, hit - 0.35));
     this.cur = want < this.cur ? damp(this.cur, want, 25, dt) : damp(this.cur, want, 3, dt);
     const cam = this.camera;
     cam.position.copy(this.pivot).addScaledVector(_d, this.cur);
@@ -412,6 +416,7 @@ export class CameraRig {
   // back on your feet: a normal camera straight away
   endDeath() {
     this.dying = false;
+    this.scopeW = 0;
     this.fov = 60;
     this.cur = this.dist;
   }
