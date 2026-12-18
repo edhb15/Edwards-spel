@@ -1,20 +1,53 @@
-// Shopping and robbing. In a gun shop you can buy guns, body armor and first aid with your cash – the
-// legal way (they don't sell to anybody the police are after). Or pull a gun on the person behind the
-// counter: their hands go up, the alarm bell rings, the police are called, and if you keep your gun on
-// them until the till is empty you get the money (and in a gun shop a gun as well). Any shop with
-// somebody behind the counter can be held up like that. A shop you robbed stays closed to you for a while.
+// Shopping, owning businesses and robbing. Talk to anybody behind a counter and they show you what they
+// sell: guns, body armor and first aid in the gun shops, food and drinks in the cafés, bakeries, diners,
+// pizzerias, ice cream and juice bars, the corner shops and the food trucks (food makes you feel better),
+// clothes in the boutiques, a new haircut in the salons and a room for the night in the hotels. And you
+// can buy the place itself: a business of yours pays you money every minute, and in a gun shop of your
+// own everything is half price. Or pull a gun on the person behind the counter: their hands go up, the
+// alarm bell rings, the police are called, and if you keep your gun on them until the till is empty you
+// get the money (and in a gun shop a gun as well). A shop you robbed stays closed to you for a while.
 import { GUNS, PRICES, ORDER, SLOT } from './guns.js';
+import { store } from './util.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
 export const EXTRAS = {
   armor: { name: 'Body armor', price: 250, icon: '🛡️' },
   health: { name: 'First aid kit', price: 60, icon: '❤️' },
 };
+// food and drink: [id, name, emoji, price, health]
+const FOOD = {
+  cafe: [['coffee', 'Iced coffee', '🧋', 4, 10], ['pastry', 'Guava pastry', '🥐', 6, 20], ['sandwich', 'Cuban sandwich', '🥪', 9, 35], ['brunch', 'Big brunch', '🍳', 16, 70]],
+  bakery: [['bread', 'Fresh bread', '🍞', 4, 15], ['roll', 'Cinnamon roll', '🥐', 5, 20], ['donut', 'Donut', '🍩', 3, 12], ['cake', 'A whole cake', '🎂', 25, 100]],
+  pizza: [['slice', 'Pizza slice', '🍕', 5, 25], ['soda', 'Soda', '🥤', 2, 8], ['pie', 'Whole pizza', '🍕', 18, 100]],
+  diner: [['shake', 'Milkshake', '🥤', 6, 20], ['pancakes', 'Pancakes', '🥞', 8, 35], ['taco', 'Tacos', '🌮', 7, 30], ['burger', 'Burger & fries', '🍔', 11, 55]],
+  gelato: [['cone', 'Gelato cone', '🍦', 4, 15], ['cup', 'Coconut cup', '🥥', 5, 20], ['sundae', 'Giant sundae', '🍨', 12, 50]],
+  juice: [['green', 'Green juice', '🥬', 5, 20], ['smoothie', 'Mango smoothie', '🥭', 6, 25], ['bowl', 'Açaí bowl', '🫐', 10, 45]],
+  grocery: [['water', 'Water bottle', '💧', 1, 5], ['mango', 'Mango', '🥭', 2, 10], ['sandwich', 'Sandwich', '🥪', 6, 25], ['energy', 'Energy drink', '⚡', 4, 15]],
+  pharmacy: [['bandaid', 'Band-aids', '🩹', 12, 25], ['vitamins', 'Vitamins', '💊', 20, 45], ['medkit', 'First aid kit', '❤️', 60, 100]],
+  truck: [['soda', 'Soda', '🥤', 2, 8], ['taco', 'Taco', '🌮', 4, 20], ['burrito', 'Burrito', '🌯', 8, 45]],
+};
+// what a business costs (it earns about 4% of that every minute)
+const BIZ = {
+  cafe: 3000, bakery: 2500, pizza: 3500, diner: 4000, gelato: 2000, juice: 2000, grocery: 4500, books: 2500, flowers: 2000, arcade: 6000,
+  surf: 3500, toys: 3000, pharmacy: 5000, electronics: 7500, salon: 2500, boutique: 5000, guns: 12000, hotel: 40000, office: 90000,
+};
+const RATE = 0.04;
+const PAYDAY = 60; // seconds between paydays
+const HAIRCUTS = { male: ['short', 'buzz', 'side', 'curly', 'afro', 'long', 'bald'], female: ['long', 'ponytail', 'bun', 'bob', 'afro', 'curlylong', 'short'] };
+const DYES = ['black', 'dark', 'brown', 'light', 'blonde', 'platinum', 'red', 'pink', 'blue'];
+const CAPS = ['#ff3d6e', '#26c6da', '#ffca28', '#7c4dff', '#00e676', '#ff7043', '#1f3b63', '#222222', '#c62828', '#ffffff'];
+
 const SAY = {
-  hello: ['Welcome to the gun shop! Take a look.', 'What can I get you?', 'Cash only, friend.'],
-  bought: ['Pleasure doing business!', 'Good choice!', 'Enjoy! Safely, please.', 'Come back soon!'],
+  hello: ['Welcome! Take a look.', 'What can I get you?', 'Cash only, friend.', 'Hi there! Have a look around.'],
+  helloGuns: ['Welcome to the gun shop! Take a look.', 'What can I get you?', 'Cash only, friend.'],
+  nervous: ['Make it quick, I can hear sirens…', 'I didn\'t see you, okay? What do you want?', 'Cops are looking for you, huh? Fine. Be quick.'],
+  bought: ['Pleasure doing business!', 'Good choice!', 'Enjoy!', 'Come back soon!', 'Thank you!'],
+  eat: ['Enjoy your meal!', 'Bon appétit!', 'Fresh and hot!', 'Enjoy!'],
+  style: ['Looking good!', 'Wow, that really suits you!', 'Fabulous!', 'Brand new you!'],
   broke: ['You can\'t afford that, pal.', 'Come back with more cash.', 'Nice try. That costs more.'],
-  wanted: ['I don\'t sell to people the cops are after!', 'Not while the police are looking for you!', 'Get out, I don\'t want any trouble!'],
+  owner: ['Welcome back, boss!', 'Hi boss! Business is good!', 'The boss is here! Everybody look busy!'],
+  sold: ['It\'s all yours, boss!', 'Congratulations! You own the place now!', 'Here are the keys, boss.'],
   start: ['Okay, okay! Don\'t shoot!', 'Please! Take the money!', 'Whoa, whoa! Easy with that thing!', 'Don\'t hurt me!'],
   during: ['Here, take it all!', 'I\'m hurrying, I\'m hurrying!', 'Please don\'t shoot!', 'It\'s all yours!', 'My hands are shaking!'],
   done: ['That\'s everything, I swear!', 'Just go! Please!', 'Take it and leave!'],
@@ -26,12 +59,20 @@ const CLOSED = 150; // seconds a shop you robbed stays closed to you
 
 export class Shops {
   constructor(ctx) {
-    Object.assign(this, ctx); // arsenal, people, police, sound, ui
+    Object.assign(this, ctx); // arsenal, people, police, sound, ui, city
     this.time = 0;
-    this.menu = null; // { U, clerk, list, sel }
+    this.menu = null; // { U, clerk, list, sel, player, kind }
     this.rob = null; // { U, clerk, gun, t, need, lineT, away }
     this.aimT = 0; // how long you have pointed your gun at a clerk
-    this.onDone = null;
+    this.onDone = this.onSleep = this.onStyle = this.onOpen = this.onClose = this.onPayday = null;
+    this.payT = PAYDAY;
+    // the businesses you own (by their place in the city's list, checked by name; kept in the browser)
+    this.owned = new Set();
+    const saved = store('palmera:biz');
+    if (Array.isArray(saved)) for (const b of saved) {
+      const U = this.city && this.city.units[b && b.i];
+      if (U && U.name === b.name) this.owned.add(U);
+    }
   }
 
   // the person behind the counter of a shop (if they are there and awake)
@@ -44,49 +85,107 @@ export class Shops {
   closed(U) {
     return U && U.robbedT > this.time;
   }
+  mine(U) {
+    return !!U && this.owned.has(U);
+  }
   // can you hold up this shop right now (with the gun in your hand)?
   robbable(U, clerk) {
-    return !!(U && clerk && !this.rob && !this.closed(U) && !this.arsenal.gun.melee);
+    return !!(U && clerk && !this.rob && !this.closed(U) && !this.mine(U) && !this.arsenal.gun.melee);
+  }
+  // somebody you can buy from: the person behind a counter (shops, hotels, offices) or at a food truck.
+  // Returns what they sell ('guns', 'food', 'style', 'hotel', 'biz') or null.
+  seller(n, player) {
+    if (!n || n.state !== 'vendor') return null;
+    if (n.unit) {
+      const U = n.unit;
+      if (U !== player.unit || this.clerkOf(U) !== n) return null;
+      if (U.kind === 'shop') return U.sub === 'guns' ? 'guns' : FOOD[U.sub] ? 'food' : U.sub === 'boutique' || U.sub === 'salon' ? 'style' : BIZ[U.sub] ? 'biz' : null;
+      if (U.kind === 'hotel') return 'hotel';
+      if (U.kind === 'office') return 'biz';
+      return null;
+    }
+    // a food truck
+    return !player.unit && this.city && this.city.vendors && this.city.vendors.includes(n.seat) ? 'food' : null;
+  }
+  static promptFor(kind, U) {
+    if (kind === 'guns') return 'Buy guns 🛒';
+    if (kind === 'food') return U && U.sub === 'pharmacy' ? 'Buy medicine 💊' : 'Order food 🍔';
+    if (kind === 'style') return U.sub === 'salon' ? 'Get a haircut 💇' : 'Buy clothes 👕';
+    if (kind === 'hotel') return 'Reception 🛎️';
+    return 'Talk to the owner 💼';
   }
 
-  // ------------------------------------------------------------------ buying
-  items() {
-    const list = ORDER.filter((k) => PRICES[k]).sort((a, b) => PRICES[a] - PRICES[b]).map((k) => ({ id: k, name: GUNS[k].name, price: PRICES[k], icon: this.arsenal.icons[k], key: SLOT[k] }));
-    for (const id in EXTRAS) list.push({ id, ...EXTRAS[id], emoji: EXTRAS[id].icon });
+  // ------------------------------------------------------------------ what they sell
+  items(U, kind) {
+    const list = [];
+    const off = this.mine(U) ? 0.5 : 1; // your own shop: half price
+    if (kind === 'guns') {
+      for (const k of ORDER.filter((k) => PRICES[k]).sort((a, b) => PRICES[a] - PRICES[b]))
+        list.push({ id: k, type: 'gun', name: GUNS[k].name, price: Math.round(PRICES[k] * off), icon: this.arsenal.icons[k], key: SLOT[k] });
+      list.push({ id: 'armor', type: 'armor', ...EXTRAS.armor, price: Math.round(EXTRAS.armor.price * off), emoji: EXTRAS.armor.icon });
+      list.push({ id: 'health', type: 'heal', hp: 100, med: true, ...EXTRAS.health, price: Math.round(EXTRAS.health.price * off), emoji: EXTRAS.health.icon });
+    } else if (kind === 'food') {
+      const med = U && U.sub === 'pharmacy';
+      for (const [id, name, emoji, price, hp] of FOOD[U ? U.sub : 'truck']) list.push({ id, type: 'heal', name, emoji, price: Math.max(1, Math.round(price * off)), hp, med, desc: `+${hp} ❤️` });
+    } else if (kind === 'style' && U.sub === 'boutique') {
+      list.push({ id: 'outfit', type: 'look', name: 'Summer outfit', emoji: '👕', price: 120, desc: 'new clothes' });
+      list.push({ id: 'beach', type: 'look', name: 'Beachwear', emoji: '🩳', price: 90, desc: 'for the beach' });
+      list.push({ id: 'shades', type: 'look', name: 'Sunglasses', emoji: '🕶️', price: 40 });
+      list.push({ id: 'cap', type: 'look', name: 'Cap', emoji: '🧢', price: 30, desc: 'new colour' });
+    } else if (kind === 'style') {
+      list.push({ id: 'haircut', type: 'look', name: 'New haircut', emoji: '💇', price: 35 });
+      list.push({ id: 'dye', type: 'look', name: 'Hair colour', emoji: '🎨', price: 50 });
+      list.push({ id: 'nocap', type: 'look', name: 'Lose the hat', emoji: '🙅', price: 0, desc: 'free' });
+    } else if (kind === 'hotel') {
+      list.push({ id: 'room', type: 'room', name: 'Room for the night', emoji: '🛏️', price: 80, desc: 'sleep & heal' });
+    }
+    const base = U && (U.kind === 'shop' ? BIZ[U.sub] : BIZ[U.kind]);
+    if (base) list.push({ id: 'biz', type: 'biz', name: U.kind === 'shop' ? 'Buy the business' : U.kind === 'hotel' ? 'Buy the hotel' : 'Buy the building', emoji: U.kind === 'shop' ? '🏪' : '🏨', price: base, desc: `earns ${money(base * RATE)}/min` });
     return list;
   }
-  owned(it, player) {
-    if (EXTRAS[it.id]) return it.id === 'armor' ? player.armor >= 100 : player.hp >= 100;
-    return this.arsenal.has(it.id);
+  // what to show instead of the price (null: it is for sale)
+  state(it, P) {
+    if (it.type === 'gun') return this.arsenal.has(it.id) ? 'Owned ✓' : null;
+    if (it.type === 'armor') return P.armor >= 100 ? 'Full ✓' : null;
+    if (it.type === 'heal') return P.hp >= 100 ? 'Full ✓' : null;
+    if (it.type === 'biz') return this.mine(this.menu && this.menu.U) ? 'Yours ✓' : null;
+    if (it.type === 'look' && P.spec) {
+      if (it.id === 'shades' && P.spec.sunglasses) return 'Wearing ✓';
+      if (it.id === 'nocap' && !P.spec.cap && !P.spec.sunhat) return '–';
+    }
+    return null;
   }
-  // talk to the clerk of a gun shop: the menu (unless they won't serve you)
-  openMenu(U, clerk, player) {
-    if (this.closed(U)) {
+
+  // talk to somebody behind a counter: the menu (unless they won't serve you)
+  openMenu(U, clerk, player, kind) {
+    if (U && this.closed(U)) {
       this.people.say(clerk, pick(SAY.again), 3);
+      this.ui.toast('They won\'t sell you anything – you just robbed them! Come back later.', 3);
       this.sound.nope();
       return false;
     }
-    if (this.police.stars > 0) {
-      this.people.say(clerk, pick(SAY.wanted), 3.2);
-      this.ui.toast('Lose the cops first – then you can shop here. ⭐', 3);
-      this.sound.nope();
-      return false;
-    }
-    const list = this.items();
-    // start on the cheapest gun you don't have yet
-    let sel = list.findIndex((it) => !this.owned(it, player) && !EXTRAS[it.id]);
-    this.menu = { U, clerk, list, sel: Math.max(0, sel), player };
-    this.people.say(clerk, pick(SAY.hello), 2.6);
-    clerk.lookT = 6;
+    const list = this.items(U, kind);
+    if (!list.length) return false;
+    // start on the cheapest gun you don't have yet (or the first thing you can buy)
+    const sel = list.findIndex((it) => !this.state(it, player) && it.type !== 'armor' && it.type !== 'biz');
+    this.menu = { U, clerk, list, sel: Math.max(0, sel), player, kind };
+    const own = this.mine(U);
+    const say = own ? SAY.owner : this.police.stars > 0 ? SAY.nervous : kind === 'guns' ? SAY.helloGuns : null;
+    this.people.say(clerk, say ? pick(say) : this.people.contextLine ? this.people.contextLine(clerk, {}) : pick(SAY.hello), 2.8);
+    clerk.lookT = 8;
     clerk.lookAt = player;
-    this.ui.shop(this.menu, (i) => this.buy(i), () => this.closeMenu(), (it) => this.owned(it, player), this.arsenal.cash);
+    const title = U ? U.name : 'Food truck';
+    this.ui.shop({ ...this.menu, title, own }, (i) => this.buy(i), () => this.closeMenu(), (it) => this.state(it, player), this.arsenal.cash);
+    this.ui.shopMsg(own ? 'This place is yours – everything is half price! 💼' : kind === 'guns' && this.police.stars > 0 ? 'The clerk looks nervous… but sells.' : '');
     this.sound.click(0.6);
+    if (this.onOpen) this.onOpen();
     return true;
   }
   closeMenu() {
     if (!this.menu) return;
     this.menu = null;
     this.ui.shop(null);
+    if (this.onClose) this.onClose();
   }
   buy(i) {
     const M = this.menu;
@@ -94,39 +193,108 @@ export class Shops {
     M.sel = i;
     const it = M.list[i], P = M.player;
     this.ui.shopSel(i);
-    if (this.owned(it, P)) {
-      this.ui.toast(EXTRAS[it.id] ? (it.id === 'armor' ? 'Your armor is fine.' : 'You are fit as a fiddle.') : `You already have a ${it.name}.`, 1.8);
+    const st = this.state(it, P);
+    if (st) {
+      const msg = it.type === 'gun' ? `You already have a ${it.name}.` : it.type === 'armor' ? 'Your armor is fine.' : it.type === 'heal' ? 'You\'re as healthy as can be! 💪' : it.type === 'biz' ? 'You already own this place, boss.' : it.id === 'shades' ? 'You\'re already wearing sunglasses. 😎' : 'Nothing to take off.';
+      this.ui.shopMsg(msg, 'warn');
+      this.sound.nope();
+      return;
+    }
+    if (it.type === 'room' && this.police.stars > 0) {
+      this.people.say(M.clerk, 'Not with the police after you! Lose them first.', 3);
+      this.ui.shopMsg('Lose the cops first – then you can get a room. ⭐', 'warn');
       this.sound.nope();
       return;
     }
     if (!this.arsenal.spend(it.price)) {
       this.people.say(M.clerk, pick(SAY.broke), 2.6);
-      this.ui.toast(`Not enough cash – the ${it.name} costs $${it.price.toLocaleString('en-US')}. 💵`, 2.4);
+      this.ui.shopMsg(`Not enough cash! The ${it.name.toLowerCase()} costs ${money(it.price)} – you need ${money(it.price - this.arsenal.cash)} more. 💵`, 'warn');
       this.sound.nope();
       return;
     }
-    if (it.id === 'armor') P.armor = 100;
-    else if (it.id === 'health') P.hp = 100;
-    else this.arsenal.give(it.id);
+    let msg, say = SAY.bought;
+    if (it.type === 'gun') {
+      this.arsenal.give(it.id);
+      msg = `You bought a ${it.name}! It's in your hand (${it.key}). ${it.id === 'bat' ? '⚾' : '🔫'}`;
+    } else if (it.type === 'armor') {
+      P.armor = 100;
+      msg = 'Body armor on! 🛡️';
+    } else if (it.type === 'heal') {
+      P.hp = Math.min(100, P.hp + it.hp);
+      msg = it.med ? `${it.name} ${it.emoji} – you feel better! +${it.hp} health` : `${it.name} ${it.emoji} – yum! +${it.hp} health`;
+      if (!it.med) {
+        say = SAY.eat;
+        if (this.sound.eat) this.sound.eat();
+      }
+    } else if (it.type === 'look') {
+      if (this.onStyle) this.onStyle(it.id);
+      msg = it.id === 'nocap' ? 'Hat off! 🙂' : `${it.name} ${it.emoji} – looking good!`;
+      say = SAY.style;
+    } else if (it.type === 'room') {
+      msg = 'Sweet dreams… 😴';
+      this.closeMenu();
+      if (this.onSleep) this.onSleep();
+    } else if (it.type === 'biz') {
+      this.owned.add(M.U);
+      this.saveBiz();
+      msg = `You own ${M.U.name} now! It earns you ${money(it.price * RATE)} every minute. 💼`;
+      say = SAY.sold;
+      // your own shop: everything is half price from now on
+      const keep = M.sel;
+      M.list = this.items(M.U, M.kind);
+      this.ui.shop({ ...M, title: M.U.name, own: true }, (k) => this.buy(k), () => this.closeMenu(), (x) => this.state(x, P), this.arsenal.cash);
+      M.sel = keep;
+      this.ui.shopSel(keep);
+    }
     this.arsenal.save();
     this.sound.cash();
-    this.people.say(M.clerk, pick(SAY.bought), 2.4);
-    this.ui.toast(EXTRAS[it.id] ? `${it.name} ${it.icon}` : `You bought a ${it.name}! (${it.key}) ${it.id === 'bat' ? '⚾' : '🔫'}`, 2.2);
-    this.ui.shopRefresh(this.arsenal.cash);
+    this.people.say(M.clerk, pick(say), 2.4);
+    this.ui.toast(msg, 2.6);
+    if (this.menu) {
+      this.ui.shopMsg(msg, 'ok');
+      this.ui.shopRefresh(this.arsenal.cash);
+    }
   }
   // keys while the menu is open (touch and mouse use the buttons)
   menuKeys(input) {
-    const M = this.menu, n = M.list.length;
-    if (input.hit('KeyW', 'ArrowUp')) M.sel = (M.sel + n - 1) % n;
-    if (input.hit('KeyS', 'ArrowDown')) M.sel = (M.sel + 1) % n;
+    const M = this.menu, n = M.list.length, cols = this.ui.shopCols || 4;
+    if (input.hit('KeyW', 'ArrowUp')) M.sel = (M.sel - cols + n * cols) % n;
+    if (input.hit('KeyS', 'ArrowDown')) M.sel = (M.sel + cols) % n;
+    if (input.hit('KeyA', 'ArrowLeft')) M.sel = (M.sel + n - 1) % n;
+    if (input.hit('KeyD', 'ArrowRight')) M.sel = (M.sel + 1) % n;
     this.ui.shopSel(M.sel);
     if (input.hit('KeyE', 'Enter', 'Space')) return this.buy(M.sel);
-    if (input.hit('KeyQ', 'Backspace', 'btn:weap')) this.closeMenu();
+    if (input.hit('KeyQ', 'Backspace', 'Escape', 'btn:weap')) this.closeMenu();
+  }
+
+  // ------------------------------------------------------------------ the businesses you own
+  saveBiz() {
+    const units = this.city.units;
+    store('palmera:biz', [...this.owned].map((U) => ({ i: units.indexOf(U), name: U.name })));
+  }
+  income() {
+    let n = 0;
+    for (const U of this.owned) n += (U.kind === 'shop' ? BIZ[U.sub] : BIZ[U.kind]) * RATE;
+    return Math.round(n);
+  }
+  // where they are (for the map)
+  marks() {
+    const out = [];
+    for (const U of this.owned) {
+      if (!U.F || !U.door) continue;
+      const p = U.F.p(U.door.dc, -2);
+      out.push({ x: p[0], z: p[1], icon: '💼', local: true });
+    }
+    return out;
   }
 
   // ------------------------------------------------------------------ robbing
   startRobbery(U, clerk, player) {
     if (this.rob) return;
+    if (this.mine(U)) {
+      this.people.say(clerk, 'Boss?! You can\'t rob your own shop!', 3);
+      return;
+    }
     if (this.closed(U)) {
       this.people.say(clerk, pick(SAY.again), 3);
       this.ui.toast('This till is empty. Come back later.', 2.2);
@@ -208,17 +376,29 @@ export class Shops {
     if (this.onDone) this.onDone(R.U, cash, got);
   }
 
-  // every frame: the robbery, and holding a gun on a clerk long enough starts one
+  // every frame: the robbery, paydays, and holding a gun on a clerk long enough starts one
   update(dt, { player, live, aiming, aimTarget }) {
     this.time += dt;
-    if (this.menu && (!live || player.unit !== this.menu.U || !this.menu.clerk.active || this.menu.clerk.state === 'ko')) this.closeMenu();
+    const M = this.menu;
+    if (M && (!live || (M.U ? player.unit !== M.U : !!player.unit) || !M.clerk.active || M.clerk.state === 'ko' || M.clerk.state === 'handsup' || Math.hypot(M.clerk.x - player.x, M.clerk.z - player.z) > 5)) this.closeMenu();
+    // payday: your businesses pay you every minute you play
+    if (live && this.owned.size) {
+      this.payT -= dt;
+      if (this.payT <= 0) {
+        this.payT = PAYDAY;
+        const n = this.income();
+        this.arsenal.addCash(n);
+        this.arsenal.save();
+        if (this.onPayday) this.onPayday(n, this.owned.size);
+      }
+    }
     if (this.rob) {
       if (live) this.stepRobbery(dt, player);
       return;
     }
     const n = aimTarget;
     const U = player.unit;
-    if (live && aiming && n && U && U.kind === 'shop' && n.unit === U && !this.arsenal.gun.melee && this.clerkOf(U) === n && !this.closed(U)) {
+    if (live && aiming && n && U && U.kind === 'shop' && n.unit === U && !this.arsenal.gun.melee && this.clerkOf(U) === n && !this.closed(U) && !this.mine(U)) {
       this.aimT += dt;
       if (this.aimT > 0.45) {
         this.aimT = 0;

@@ -31,7 +31,7 @@ export class Input {
 
     // mouse
     canvas.addEventListener('mousedown', (e) => {
-      if (!this.enabled || this.touch) return;
+      if (!this.enabled || this.touch || this.menu) return; // (a menu is open: the mouse is for clicking in it)
       // mouse buttons shoot and aim (not the click that grabs the mouse)
       if (this.locked || this.noLock) {
         const k = 'Mouse' + e.button;
@@ -128,6 +128,7 @@ export class Input {
 
   // on-screen buttons: <button data-btn="jump">
   bindButtons(root) {
+    this.btnRoot = root;
     for (const b of root.querySelectorAll('[data-btn]')) {
       const name = b.dataset.btn;
       const down = (e) => {
@@ -149,6 +150,12 @@ export class Input {
       b.addEventListener('mouseup', up);
       b.addEventListener('mouseleave', up);
     }
+  }
+
+  // let go of every on-screen button (when they are hidden under a menu their finger-up can get lost)
+  release() {
+    this.held.clear();
+    if (this.btnRoot) for (const b of this.btnRoot.querySelectorAll('[data-btn].on')) b.classList.remove('on');
   }
 
   down(...codes) {

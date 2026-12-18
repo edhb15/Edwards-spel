@@ -5,6 +5,30 @@ import * as THREE from '../lib/three.min.js';
 import { clamp } from './util.js';
 
 const $ = (id) => document.getElementById(id);
+// a button you tap or click: it fires when the finger comes up without having slid (so a list can scroll)
+function tapOn(b, fn) {
+  let t0 = null;
+  b.addEventListener('touchstart', (e) => {
+    e.stopPropagation();
+    const t = e.changedTouches[0];
+    t0 = { x: t.clientX, y: t.clientY, id: t.identifier };
+  }, { passive: true });
+  b.addEventListener('touchend', (e) => {
+    e.stopPropagation();
+    const t = [...e.changedTouches].find((k) => t0 && k.identifier === t0.id);
+    if (!t) return;
+    const moved = Math.hypot(t.clientX - t0.x, t.clientY - t0.y);
+    t0 = null;
+    if (e.cancelable) e.preventDefault(); // (no extra mouse click afterwards)
+    if (moved < 14) fn();
+  }, { passive: false });
+  b.addEventListener('touchcancel', () => (t0 = null));
+  b.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    fn();
+  });
+}
 const _v = new THREE.Vector3();
 
 export class UI {
@@ -232,27 +256,23 @@ export class UI {
     this.el.scope.hidden = !on;
     document.body.classList.toggle('scoped', on);
   }
-  // the gun shop's menu: what they sell, with prices (null closes it)
-  shop(st, buy, close, owned, cash) {
+  // a shop's menu: what they sell, with prices (null closes it). state(it) says what to show instead of
+  // the price (owned, full ...). A tap buys (a finger that slides scrolls the list instead).
+  shop(st, buy, close, state, cash) {
     const el = this.el.shop;
     document.body.classList.toggle('shopping', !!st);
     if (!st) {
       el.hidden = true;
       return;
     }
-    this.shopOwned = owned;
+    this.shopState = state;
     this.shopList = st.list;
     const box = el.querySelector('.slist');
     box.innerHTML = '';
-    const tap = (b, fn) => {
-      const h = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        fn();
-      };
-      b.addEventListener('touchstart', h, { passive: false });
-      b.addEventListener('mousedown', h);
-    };
+    const n = st.list.length;
+    const narrow = innerWidth < 560;
+    this.shopCols = narrow ? Math.min(3, n) : n <= 4 ? n : n <= 8 ? 4 : 5;
+    box.style.setProperty('--cols', this.shopCols);
     st.list.forEach((it, i) => {
       const b = document.createElement('button');
       b.className = 'sitem';
@@ -270,20 +290,29 @@ export class UI {
       const nm = document.createElement('span');
       nm.className = 'nm';
       nm.textContent = it.name;
+      b.appendChild(nm);
+      if (it.desc) {
+        const ds = document.createElement('span');
+        ds.className = 'ds';
+        ds.textContent = it.desc;
+        b.appendChild(ds);
+      }
       const pr = document.createElement('span');
       pr.className = 'pr';
-      b.append(nm, pr);
+      b.appendChild(pr);
       b.setAttribute('aria-label', `${it.name}, $${it.price}`);
-      tap(b, () => buy(i));
+      tapOn(b, () => buy(i));
       box.appendChild(b);
     });
-    el.querySelector('.sname').textContent = st.U.name || 'Gun shop';
+    el.querySelector('.sname').textContent = st.title || (st.U && st.U.name) || 'Shop';
+    el.classList.toggle('mine', !!st.own);
     const x = el.querySelector('.sclose');
     if (!x.dataset.bound) {
       x.dataset.bound = '1';
-      tap(x, () => this.onShopClose && this.onShopClose());
+      tapOn(x, () => this.onShopClose && this.onShopClose());
     }
     this.onShopClose = close;
+    this.shopMsg('');
     el.hidden = false;
     this.shopRefresh(cash);
     this.shopSel(st.sel);
@@ -292,15 +321,30 @@ export class UI {
     const el = this.el.shop;
     el.querySelector('.scash').textContent = '$' + cash.toLocaleString('en-US');
     el.querySelectorAll('.sitem').forEach((b, i) => {
-      const it = this.shopList[i], own = this.shopOwned(it);
-      b.classList.toggle('own', own);
-      b.classList.toggle('poor', !own && cash < it.price);
-      b.querySelector('.pr').textContent = own ? (it.id === 'armor' || it.id === 'health' ? 'Full ✓' : 'Owned ✓') : '$' + it.price.toLocaleString('en-US');
+      const it = this.shopList[i], st = this.shopState(it);
+      b.classList.toggle('own', !!st);
+      b.classList.toggle('poor', !st && cash < it.price);
+      b.querySelector('.pr').textContent = st || (it.price ? '$' + it.price.toLocaleString('en-US') : 'Free');
     });
   }
   shopSel(i) {
     const bs = this.el.shop.querySelectorAll('.sitem');
     bs.forEach((b, k) => b.classList.toggle('sel', k === i));
+    const b = bs[i];
+    if (b && b.scrollIntoView && this._shopSel !== i) b.scrollIntoView({ block: 'nearest' });
+    this._shopSel = i;
+  }
+  // a line in the menu itself (what happened when you tapped something)
+  shopMsg(text, kind) {
+    const m = this.el.shop.querySelector('.smsg');
+    if (!m) return;
+    m.textContent = text || '';
+    m.className = 'smsg' + (kind ? ' ' + kind : '');
+    if (text) {
+      m.classList.remove('pop');
+      void m.offsetWidth;
+      m.classList.add('pop');
+    }
   }
   // crosshair: opens up with spread, flashes when you hit something; only a dot while the gun is down
   crosshair(show, spreadPx, hit, aiming) {
@@ -330,15 +374,7 @@ export class UI {
     }
     const box = el.querySelector('.lbtns');
     box.innerHTML = '';
-    const tap = (b, fn) => {
-      const h = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        fn();
-      };
-      b.addEventListener('touchstart', h, { passive: false });
-      b.addEventListener('mousedown', h);
-    };
+    const tap = tapOn;
     for (const li of st.list) {
       const b = document.createElement('button');
       b.textContent = li === 0 ? 'L' : String(li);
