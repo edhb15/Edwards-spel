@@ -14,10 +14,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&family=Inter:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=11">
+  <link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
   <canvas id="c"></canvas>
+  <div id="vignette"></div>
+  <div id="flash"></div>
   <div id="touchArea"></div>
 
   <!-- heads-up display -->
@@ -35,6 +37,8 @@
     <div id="wanted" hidden aria-label="Wanted level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span class="x">★</span><span class="x">★</span><span class="x">★</span><span class="x">★</span><span class="x">★</span></div>
     <div id="crime" hidden></div>
     <div id="bustbar" hidden><span>Get away!</span><div class="track"><i></i></div></div>
+    <div id="race" hidden></div>
+    <div id="raceBig" hidden></div>
     <div id="robbar" hidden><span></span><div class="track"><i></i></div></div>
     <div id="busted" hidden><div class="stamp">BUSTED!</div><p>The police caught you.</p></div>
     <div id="crosshair" hidden><i></i><i></i><i></i><i></i><b></b></div>
@@ -45,7 +49,8 @@
     <div id="shop" hidden>
       <div class="shead"><span class="sname">Gun shop</span><span class="scash"></span></div>
       <div class="slist"></div>
-      <div class="shint"><span class="k"><b>W</b><b>S</b> choose &nbsp;<b>E</b> buy &nbsp;<b>Q</b> close</span><span class="t">Tap something to buy it</span></div>
+      <div class="smsg"></div>
+      <div class="shint"><span class="k"><b>W</b><b>A</b><b>S</b><b>D</b> choose &nbsp;<b>E</b> buy &nbsp;<b>Q</b> close</span><span class="t">Tap something to buy it</span></div>
       <button class="sclose" aria-label="Close">✕</button>
     </div>
     <div id="hurt"></div>
@@ -135,6 +140,15 @@
           <option value="6">4 minutes</option>
         </select>
       </label>
+      <label>Weather
+        <select id="weather">
+          <option value="auto">Changes by itself</option>
+          <option value="clear">☀️ Sunny</option>
+          <option value="cloudy">☁️ Cloudy</option>
+          <option value="rain">🌧️ Rain</option>
+          <option value="storm">⛈️ Thunderstorm</option>
+        </select>
+      </label>
       <label>Graphics
         <select id="quality">
           <option value="high">High</option>
@@ -155,38 +169,41 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/airport.js": "./js/airport.js?v=11",
-      "./js/anim.js": "./js/anim.js?v=11",
-      "./js/audio.js": "./js/audio.js?v=11",
-      "./js/body.js": "./js/body.js?v=11",
-      "./js/cars.js": "./js/cars.js?v=11",
-      "./js/city.js": "./js/city.js?v=11",
-      "./js/env.js": "./js/env.js?v=11",
-      "./js/floors.js": "./js/floors.js?v=11",
-      "./js/fx.js": "./js/fx.js?v=11",
-      "./js/geo.js": "./js/geo.js?v=11",
-      "./js/guns.js": "./js/guns.js?v=11",
-      "./js/houses.js": "./js/houses.js?v=11",
-      "./js/human.js": "./js/human.js?v=11",
-      "./js/input.js": "./js/input.js?v=11",
-      "./js/interiors.js": "./js/interiors.js?v=11",
-      "./js/main.js": "./js/main.js?v=11",
-      "./js/npc.js": "./js/npc.js?v=11",
-      "./js/player.js": "./js/player.js?v=11",
-      "./js/playtime.js": "./js/playtime.js?v=11",
-      "./js/planes.js": "./js/planes.js?v=11",
-      "./js/topple.js": "./js/topple.js?v=11",
-      "./js/police.js": "./js/police.js?v=11",
-      "./js/props.js": "./js/props.js?v=11",
-      "./js/shop.js": "./js/shop.js?v=11",
-      "./js/textures.js": "./js/textures.js?v=11",
-      "./js/ui.js": "./js/ui.js?v=11",
-      "./js/util.js": "./js/util.js?v=11",
-      "./js/weapons.js": "./js/weapons.js?v=11"
+      "./js/airport.js": "./js/airport.js?v=12",
+      "./js/anim.js": "./js/anim.js?v=12",
+      "./js/audio.js": "./js/audio.js?v=12",
+      "./js/body.js": "./js/body.js?v=12",
+      "./js/cars.js": "./js/cars.js?v=12",
+      "./js/city.js": "./js/city.js?v=12",
+      "./js/env.js": "./js/env.js?v=12",
+      "./js/floors.js": "./js/floors.js?v=12",
+      "./js/fx.js": "./js/fx.js?v=12",
+      "./js/geo.js": "./js/geo.js?v=12",
+      "./js/guns.js": "./js/guns.js?v=12",
+      "./js/houses.js": "./js/houses.js?v=12",
+      "./js/human.js": "./js/human.js?v=12",
+      "./js/input.js": "./js/input.js?v=12",
+      "./js/interiors.js": "./js/interiors.js?v=12",
+      "./js/look.js": "./js/look.js?v=12",
+      "./js/main.js": "./js/main.js?v=12",
+      "./js/npc.js": "./js/npc.js?v=12",
+      "./js/player.js": "./js/player.js?v=12",
+      "./js/playtime.js": "./js/playtime.js?v=12",
+      "./js/planes.js": "./js/planes.js?v=12",
+      "./js/topple.js": "./js/topple.js?v=12",
+      "./js/police.js": "./js/police.js?v=12",
+      "./js/props.js": "./js/props.js?v=12",
+      "./js/shop.js": "./js/shop.js?v=12",
+      "./js/textures.js": "./js/textures.js?v=12",
+      "./js/ui.js": "./js/ui.js?v=12",
+      "./js/util.js": "./js/util.js?v=12",
+      "./js/weather.js": "./js/weather.js?v=12",
+      "./js/races.js": "./js/races.js?v=12",
+      "./js/weapons.js": "./js/weapons.js?v=12"
     }
   }
   </script>
-  <script src="js/config.js?v=11"></script>
-  <script type="module" src="js/main.js?v=11"></script>
+  <script src="js/config.js?v=12"></script>
+  <script type="module" src="js/main.js?v=12"></script>
 </body>
 </html>

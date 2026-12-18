@@ -32,16 +32,20 @@ export class Player {
   }
 
   setLook(seed) {
-    if (this.h) {
-      this.scene.remove(this.h.root);
-      this.h.mesh.geometry.dispose();
-    }
     const r = rng(seed);
     const kind = r() < 0.3 ? 'beach' : 'city';
     const spec = randomLook(r, kind);
     if (spec.age === 'kid' || spec.age === 'old') spec.age = 'adult';
     spec.seed = r();
     spec.height = clamp(spec.height, 1.6, 1.88);
+    this.setSpec(spec);
+  }
+  // a look from the shops (or a saved one): the same person, new clothes or hair
+  setSpec(spec) {
+    if (this.h) {
+      this.scene.remove(this.h.root);
+      this.h.mesh.geometry.dispose();
+    }
     this.spec = spec;
     this.h = createHuman(spec);
     this.h.mesh.castShadow = true;
@@ -50,6 +54,41 @@ export class Player {
     this.anim = new Animator(this.h);
     this.anim.onStep = (side, s) => this.onStep && this.onStep(side, s, this);
     this.sync();
+  }
+  // shopping: new clothes ('outfit', 'beach'), sunglasses, a cap, a haircut, a new hair colour
+  restyle(what, seed = Math.random() * 1e6) {
+    const old = this.spec;
+    const r = rng(Math.floor(seed));
+    let spec = JSON.parse(JSON.stringify(old));
+    if (what === 'outfit' || what === 'beach') {
+      const fresh = randomLook(r, what === 'beach' ? 'beach' : 'city');
+      // the same body, face and hair: only the clothes (and what goes with them) are new
+      for (const k of ['age', 'male', 'tone', 'height', 'build', 'hair', 'hairColor', 'face', 'seed']) fresh[k] = old[k];
+      fresh.sunglasses = old.sunglasses;
+      if (fresh.age === 'kid' || fresh.age === 'old') fresh.age = 'adult';
+      spec = fresh;
+    } else if (what === 'shades') spec.sunglasses = true;
+    else if (what === 'cap') {
+      const caps = ['#ff3d6e', '#26c6da', '#ffca28', '#7c4dff', '#00e676', '#ff7043', '#1f3b63', '#222222', '#c62828', '#ffffff'].filter((c) => c !== old.cap);
+      spec.cap = caps[Math.floor(r() * caps.length)];
+      spec.capBack = r() < 0.4;
+      spec.sunhat = null;
+    } else if (what === 'nocap') {
+      spec.cap = null;
+      spec.sunhat = null;
+    } else if (what === 'haircut') {
+      const list = (old.male ? ['short', 'buzz', 'side', 'curly', 'afro', 'long', 'bald'] : ['long', 'ponytail', 'bun', 'bob', 'afro', 'curlylong', 'short']).filter((h) => h !== old.hair);
+      spec.hair = list[Math.floor(r() * list.length)];
+      spec.cap = null; // (you take the cap off at the hairdresser's)
+    } else if (what === 'dye') {
+      const list = ['black', 'dark', 'brown', 'light', 'blonde', 'platinum', 'red', 'pink', 'blue'].filter((c) => c !== old.hairColor);
+      spec.hairColor = list[Math.floor(r() * list.length)];
+      if (spec.hair === 'bald') spec.hair = old.male ? 'buzz' : 'bob';
+    }
+    const vis = this.h ? this.h.root.visible : true;
+    this.setSpec(spec);
+    this.h.root.visible = vis;
+    return spec;
   }
 
   get eye() {

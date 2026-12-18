@@ -13,13 +13,13 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 | Höger musknapp (håll) | – | sikta över axeln (med prickskyttegeväret: titta i kikarsiktet) |
 | Vänster musknapp | 💥 / 👊 | skjuta (slå med knytnävarna eller basebollträet) |
 | 1–8 / Q | vapenknappen | byta vapen (tryck på samma siffra igen för det andra vapnet på samma plats) |
-| E | 💬 | prata med någon / öppna en dörr / sätta dig (bänk, stol, soffa, säng) / ta hissen eller trappan / köpa vapen av expediten i en vapenaffär |
-| W / S och E | tryck på en vara | välja och köpa i vapenaffären (Q eller ✕ stänger) |
+| E | 💬 | prata med någon / öppna en dörr / sätta dig (bänk, stol, soffa, säng) / ta hissen eller trappan / handla av den som står bakom disken (vapen, mat, kläder, frisör, hotellrum) |
+| W A S D och E | tryck på en vara | välja och köpa i en affär (Q eller ✕ stänger) |
 | W / S och E (eller 0–9) | tryck på en knapp | välja våning i hissen (Q stänger) |
 | F | 🚗 | köra en parkerad bil, sno en bil från någon som kör, sno ett flygplan / gå ur |
 | G | ✋ / 🔫 | sno något i en affär, eller råna affären om du håller ett vapen (sikta på expediten går också) |
 | H | 📯 | tuta (sirenen på och av i en polisbil) |
-| Esc | ❚❚ | meny: tid på dygnet, volym, grafik |
+| Esc | ❚❚ | meny: tid på dygnet, väder, volym, grafik |
 
 ### Flyga
 
@@ -66,14 +66,31 @@ Allt är tecknat och utan blod. Den som blir träffad för många gånger ramlar
 ## Vapen, hälsa och sjukhuset
 
 - **Vapen (siffran är tangenten):** 1 knytnävar och basebollträ, 2 pistol och revolver, 3 kulsprutepistol, 4 hagelgevär, 5 gevär, 6 prickskyttegevär med kikarsikte, 7 minigun (pipan måste snurra upp innan den skjuter, och den är tung att bära) och 8 granatkastare och raketgevär. Granaterna studsar och smäller efter en stund, raketerna flyger rakt fram med en rökstrimma efter sig och smäller när de träffar något. Explosionerna knockar folk, spränger bilar och skadar polishelikoptern. Du börjar med en pistol. Skotten tar aldrig slut, så du behöver aldrig ladda om. Vapen, pengar (💵), hälsa (❤️) och skyddsväst (🛡️) snurrar på marken på stranden, piren och gatorna. De syns som små prickar på kartan och kommer tillbaka efter en stund.
-- **Pengar:** du börjar med $250. Pengarna syns nere till höger (uppe till höger på mobilen). Du får mer genom att plocka upp sedelbuntar på marken eller genom att råna affärer.
-- **Vapenaffärer:** det finns fem vapenaffärer i staden (Bayside Arms, Guns & Ammo och Palm Armory). De syns med 🔫 på kartan (den närmaste även när den är långt bort). Inne finns en glasdisk med pistoler, en vägg full av vapen, ett ställ med gevär och en minigun på ett bord. Prata med expediten (E) för att öppna menyn och köpa vapen, skyddsväst eller ett förbandskit. Vapnet du köper hamnar direkt i handen. Är du efterlyst eller har du nyss rånat affären vill expediten inte sälja något till dig.
+- **Pengar:** du börjar med $250. Pengarna syns nere till höger (uppe till höger på mobilen). Du får mer genom att plocka upp sedelbuntar på marken, köra gatulopp, äga företag eller råna affärer. Läs mer under *Vad kan man göra med pengarna?* nedan.
+- **Vapenaffärer:** det finns fem vapenaffärer i staden (Bayside Arms, Guns & Ammo och Palm Armory). De syns med 🔫 på kartan (den närmaste även när den är långt bort). Inne finns en glasdisk med pistoler, en vägg full av vapen, ett ställ med gevär och en minigun på ett bord. Prata med expediten (E) för att öppna menyn och köpa vapen, skyddsväst eller ett förbandskit. Tryck på en vara (eller välj med W A S D och tryck E) för att köpa den. Vapnet du köper hamnar direkt i handen, och i menyn står det vad som hände (köpt, har redan, för lite pengar). Är du efterlyst blir expediten nervös men säljer ändå. Har du nyss rånat affären säljer expediten ingenting till dig på en stund.
 - **Sikta och skjuta:** håll höger musknapp för att sikta över axeln och klicka för att skjuta. Klickar du utan att sikta skjuter du från höften, mindre träffsäkert. På iPhone och iPad trycker du på 💥: spelet hjälper dig att sikta på den som är närmast mitt i bilden. Med de långa vapnen står du lite på snedden, med kolven mot axeln.
 - **Folk reagerar:** när det smäller springer folk därifrån, och de som är inne i ett hus hukar sig. Den som träffas vacklar till, och efter några träffar blir hen knockad.
 - **Bilar:** en bil som blir beskjuten eller krockar hårt börjar ryka, sedan brinner den och till slut exploderar den. Explosionen är stor: ett eldklot, en tryckvåg som river upp damm, glödande gnistor, delar av bilen som flyger iväg (en del brinner), en hög pelare av svart rök som driver iväg med vinden, eld som brinner kvar på marken och ett svart brännmärke. Bilen kastas upp i luften och landar som ett utbränt vrak, som bärgas bort efter en stund. På natten lyser elden upp gatan. Den som står nära blir knuffad bakåt. Den som kör en bil som börjar brinna hoppar ur och springer.
 - **Skott:** mynningsflammor som lyser upp omgivningen på natten, krutrök, lysspår, damm och stenflisor där kulorna slår ner, gnistor från metall och stänk i vattnet.
 - **Hälsa:** den gröna stapeln är din hälsa, och den blå (när du har en) är skyddsvästen, som tar en stor del av skadan. Hälsan fylls på av sig själv om du klarar dig en stund utan att bli träffad.
 - **WASTED!** När hälsan tar slut blir det som i en film: allt går i slow motion, bilden blir röd och nästan svartvit med svarta filmband upptill och nertill, ljudet blir dovt och du hör ett hjärta slå, och kameran lyfter och snurrar långsamt runt dig medan WASTED tonar fram bokstav för bokstav. Sedan blir allt svart, och du vaknar utanför Palmera General Hospital (🏥 på kartan), utan stjärnor och med alla dina vapen och pengar kvar. Vapnen och pengarna sparas i webbläsaren, så de finns kvar nästa gång du spelar.
+
+## Vad kan man göra med pengarna?
+
+- **Mat och dryck:** prata med den som står bakom disken på kaféer, bagerier, pizzerior, diners, glassbarer, juicebarer, livsmedelsbutiker och apotek, eller vid foodtruckarna på Sunset Plaza. Maten kostar några dollar och ger hälsa (❤️): en kaffe lite, en hel tårta eller pizza fyller på allt.
+- **Kläder och frisör:** i klädbutiken köper du en ny sommaroutfit, strandkläder, solglasögon eller en keps. Hos frisören får du en ny frisyr eller en ny hårfärg, eller blir av med kepsen. Din nya stil sparas, så du ser likadan ut nästa gång du spelar.
+- **Hotellrum:** i receptionen på ett hotell hyr du ett rum för $80. Du sover till nästa morgon och vaknar med full hälsa. Är du efterlyst får du inget rum.
+- **Köp företaget:** längst ner i varje affärs meny kan du köpa hela affären (från $2 000 för en glassbar till $12 000 för en vapenaffär), ett hotell ($40 000) eller ett kontorshus ($90 000). Varje minut du spelar får du betalt från dina företag (💼 Payday!), 4 % av priset per minut, alltså $120 i minuten för ett kafé och $3 600 för ett kontorshus. I en affär du äger är allt till halva priset, och personalen kallar dig "boss". Dina företag syns med 💼 på kartan och sparas i webbläsaren. Din egen affär kan du inte råna.
+
+## Gatulopp
+
+Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon Mile. Starten är en rosa ljuspelare mitt på gatan (🏁 på kartan, den närmaste syns alltid). Kör in i den med en bil och stanna. Bilen ställer in sig mot första kontrollen, och efter 3-2-1-GO! kör du mot klockan genom gula ljuspelare i korsningarna. Den blå pelaren visar kontrollen efter, och målet är grönt. Uppe på skärmen ser du kontrollerna, tiden, vilken medalj du fortfarande kan få och en pil mot nästa kontroll. Guld ger mest pengar ($360–$510 beroende på loppet), silver och brons mindre, och den som bara tar sig i mål får $40. Dina bästa tider sparas. Går du ur bilen eller tar det för lång tid är loppet slut, men du kan köra igen direkt (kör ut ur ljuspelaren och in igen).
+
+## Grafik och väder
+
+- **Färger och ljus:** en egen färgsättning (lite mer mättade färger, mjukare kontrast, svala skuggor och varmt solljus), en mörk kant runt bilden, molnskuggor som driver över staden och mjuka skuggor där husväggar möter marken. Det mesta görs i de vanliga skuggningsprogrammen och kostar nästan ingenting, så det är på även på iPhone.
+- **Väder:** klart, molnigt, regn och åska. Vädret byter av sig själv då och då (ändra det i menyn under Väder). När det regnar blir himlen grå, solen svag, gatorna blöta och blanka, och det hörs regn (dovare inomhus). Vid åska blixtrar det, och åskan mullrar en stund efteråt. Efter regnet torkar gatorna långsamt.
+- **Testa:** `?weather=rain` (eller `clear`, `cloudy`, `storm`) i adressen väljer vädret, `?look=0` stänger av den nya färgsättningen, `?clouds=0` molnskuggorna och `?ao=0` skuggorna vid husväggarna.
 
 ## Filer
 
@@ -92,11 +109,14 @@ Allt är tecknat och utan blod. Den som blir träffad för många gånger ramlar
 - `js/police.js` – stjärnor, brott, polisjakter, poliser till fots (som kan skjuta, öppna dörrar, leta igenom hus och ta hissen efter dig), helikoptern och polisstationen
 - `js/guns.js` – alla vapens namn, egenskaper, priser och modeller (byggda av lådor, rör och koner), och bilderna av dem i menyn
 - `js/weapons.js` – vapnen: att sikta och skjuta, basebollträet, granater och raketer, träffar, pengarna, saker att plocka upp och sjukhuset
-- `js/shop.js` – vapenaffärerna: köpmenyn och rånen
+- `js/shop.js` – allt man kan köpa (vapen, mat, kläder, frisör, hotellrum och företag), lönen från företagen och rånen
+- `js/races.js` – gatuloppen: start, kontroller, tid, medaljer och pengar
 - `js/fx.js` – effekter: mynningsflammor, kulor, gnistor, damm, stänk, rök, eld och explosioner (mjuka partiklar som alltid är vända mot kameran, med texturer som ritas när spelet startar)
 - `js/env.js` – himmel, sol, måne, dimma och hav
+- `js/weather.js` – vädret: moln, regn, blöta gator, blixtar och åska
+- `js/look.js` – färgsättningen, molnskuggorna och skuggorna vid husväggarna (små tillägg i three.js skuggningsprogram)
 - `js/player.js` – du (hälsa, att sikta) och kameran
-- `js/audio.js` – allt ljud (stadsbrus, vågor, fåglar, motor, radio, sirener, helikopter, jetmotorer och propellrar, billarm, skott, explosioner, dörrar och hissen)
+- `js/audio.js` – allt ljud (stadsbrus, vågor, fåglar, motor, radio, sirener, helikopter, jetmotorer och propellrar, billarm, skott, explosioner, dörrar, hissen, regn och åska)
 - `js/main.js` – startar allt och kör spelet
 - `lib/three.min.js` – three.js r186 (MIT, se `lib/three-LICENSE.txt`)
 
@@ -106,7 +126,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=11`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=12`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 
