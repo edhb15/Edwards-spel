@@ -160,13 +160,13 @@ body.touch .touchhelp { display: flex; }
   position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
   width: 230px; height: 230px;
 }
-#btns button {
+#btns button, #steer button {
   position: absolute; width: 62px; height: 62px; border-radius: 50%;
   border: 2px solid rgba(255,255,255,.55); background: rgba(20, 10, 40, .45);
   font-size: 26px; pointer-events: auto; touch-action: none;
   backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
 }
-#btns button.on { background: rgba(255, 79, 163, .7); }
+#btns button.on, #steer button.on { background: rgba(255, 79, 163, .7); }
 .b-jump { right: 0; bottom: 0; width: 78px !important; height: 78px !important; font-size: 32px !important; }
 .b-sprint { right: 88px; bottom: 4px; }
 .b-act { right: 6px; bottom: 88px; }
@@ -174,7 +174,17 @@ body.touch .touchhelp { display: flex; }
 .b-weap { right: 160px; bottom: 22px; padding: 0; }
 .b-weap img { width: 46px; height: auto; display: block; margin: 0 auto; pointer-events: none; }
 .b-fire { right: 152px; bottom: 98px; width: 76px !important; height: 76px !important; font-size: 30px !important; border-color: rgba(255,120,120,.75) !important; }
-.b-horn { right: 88px; bottom: 4px; }
+.b-horn { right: 164px; bottom: 6px; }
+/* in a car: ▲ gas over ▼ brake/reverse under the right thumb, ◀ ▶ under the left one (no joystick) */
+.b-gas { right: 0; bottom: 88px; width: 84px !important; height: 84px !important; font-size: 34px !important; }
+.b-back { right: 4px; bottom: 0; width: 76px !important; height: 76px !important; font-size: 30px !important; }
+body.driving #btns .b-jump { right: 92px; bottom: 6px; width: 62px !important; height: 62px !important; font-size: 26px !important; }
+body.driving #btns .b-car { right: 96px; bottom: 96px; }
+#steer { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); width: 196px; height: 88px; }
+body:not(.driving) #steer { display: none; }
+#steer button { bottom: 0; width: 88px; height: 88px; font-size: 34px; }
+.b-left { left: 0; }
+.b-right { left: 106px; }
 .b-grab { right: 6px; bottom: 164px; }
 body:not(.cangrab) #btns .b-grab { display: none; }
 body:not(.driving) #btns .drive { display: none; }
