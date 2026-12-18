@@ -67,7 +67,13 @@
     "text": "Ett realistiskt Roblox-hockeyspel där spelaren skapar sitt eget hockeylag. Designa en snygg arena med fullsatta läktare, hockeyrink, resultattavla och spelare i egna matchtröjor. Visa en meny där man kan välja lagnamn, logga, färger, spelare och nummer. 3D Roblox-grafik, professionell NHL-känsla, snygg belysning och detaljerat gränssnitt."
    },
    "title": "Be a Hockeyplayer",
-   "status": "queued"
+   "status": "review",
+   "emoji": "🏒",
+   "color": "#2b8cff",
+   "tag": "3D • Arena",
+   "desc": "Skapa ditt eget hockeylag och se det i en snygg 3D-arena med fulla läktare, hockeyrink och en resultattavla.",
+   "how": "Mouse: drag to rotate, scroll to zoom. Click on the ice to shoot. Touch: use on-screen buttons.",
+   "built": "2026-12-18T08:34:59.290Z"
   },
   {
    "id": "cj0bfc",
@@ -504,7 +510,7 @@
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
   "date": "2026-12-18",
-  "built": 2,
+  "built": 4,
   "limit": 10
  },
  "reviewIdeas": true

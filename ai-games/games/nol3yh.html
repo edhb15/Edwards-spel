@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<script>(function(){function m(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('x')}catch(e){try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(e2){}}})})();</script>
+<meta charset="UTF-8">
+<title>Be a Hockeyplayer</title>
+<style>
+body{margin:0;overflow:hidden;font-family:Arial,sans-serif;background:#111;}
+#app{position:fixed;inset:0;}
+#startScreen,#menuScreen,#endScreen,#gameScreen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,0.7);color:#fff;z-index:10;}
+#startScreen h1{font-size:3em;margin:0;}
+.idea{font-size:0.9em;opacity:0.8;margin:10px 0;}
+.goal{font-size:1.1em;max-width:600px;text-align:center;margin:20px;}
+.controls{margin:10px 0;font-size:0.9em;opacity:0.9;}
+button{font-size:1.5em;padding:15px 40px;border:none;border-radius:20px;background:#ffd700;color:#000;cursor:pointer;margin:10px;box-shadow:0 4px 0 #b8860b;}
+button:hover{transform:scale(1.05);}
+#menuScreen input{padding:8px;margin:5px;border:none;border-radius:5px;}
+#menuScreen label{margin:5px;}
+.prow{display:flex;justify-content:center;gap:10px;margin:5px;}
+#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;z-index:5;font-size:1.5em;background:rgba(0,0,0,0.5);padding:10px;border-radius:10px;}
+#touchControls{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:none;gap:10px;z-index:5;}
+#touchControls button{font-size:2em;padding:10px 20px;}
+#gameButtons{position:absolute;top:80px;left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:10px;}
+#gameButtons button{font-size:1.2em;padding:10px 20px;}
+canvas{position:absolute;inset:0;touch-action:none;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="startScreen">
+    <h1 id="gameTitle">Be a Hockeyplayer</h1>
+    <div class="idea" id="ideaText">Idé: August</div>
+    <p class="goal">Skapa ditt eget hockeylag och se det i en snygg arena med fulla läktare, hockeyrink och en resultattavla.</p>
+    <div class="controls" id="controlsText">Mouse: drag to rotate, scroll to zoom. Click on the ice to shoot.</div>
+    <button id="startButton">Starta</button>
+  </div>
+  <div id="menuScreen">
+    <h2>Välj ditt lag</h2>
+    <label>Lagnamn: <input type="text" id="lagnamnInput" placeholder="Mitt lag"></label>
+    <label>Ditt namn: <input type="text" id="dittNamnInput" placeholder="Ditt namn"></label>
+    <div>Färg:
+      <input type="radio" name="färg" value="red" checked> Red
+      <input type="radio" name="färg" value="blue"> Blue
+      <input type="radio" name="färg" value="green"> Green
+      <input type="radio" name="färg" value="yellow"> Yellow
+      <input type="radio" name="färg" value="purple"> Purple
+      <input type="radio" name="färg" value="orange"> Orange
+    </div>
+    <label>Antal spelare: <input type="number" id="antalInput" value="6" min="4" max="10"></label>
+    <div id="playerRows"></div>
+    <button id="createButton">Skapa lag</button>
+  </div>
+  <div id="gameScreen" style="display:none;">
+    <div id="hud"><span id="hudTeam"></span><span id="hudScore">0 : 0</span></div>
+    <div id="touchControls">
+      <button id="rotLeft">⟲</button>
+      <button id="rotRight">⟳</button>
+      <button id="zoomIn">+</button>
+      <button id="zoomOut">−</button>
+    </div>
+    <canvas id="canvas"></canvas>
+    <div id="gameButtons">
+      <button id="startMatchBtn">Starta match</button>
+      <button id="endMatchBtn">Avsluta</button>
+    </div>
+  </div>
+  <div id="endScreen">
+    <h2>Match klart!</h2>
+    <p id="endScore"></p>
+    <button id="playAgainBtn">Spela igen</button>
+  </div>
+</div>
+<script src="../lib/three.min.js"></script>
+<script>
+// ===== Konst och hjälpfunktioner =====
+const GAME_TITLE = "Be a Hockeyplayer";
+const $ = id => document.getElementById(id);
+$("ideaText").textContent = "Idé: " + GAME_TITLE;
+let isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+$("controlsText").textContent = isTouch ? "Rör: dra i skärmen för att rotera. Använd knapparna för zoom. Klicka på isen för att skjuta." : "Mouse: drag to rotate, scroll to zoom. Click on the ice to shoot.";
+
+// Audio init (Web Audio API)
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+}
+function beep(freq, dur, type='sine', vol=0.2) {
+  if (!audioCtx) return;
+  let osc = audioCtx.createOscillator();
+  let gain = audioCtx.createGain();
+  osc.frequency.value = freq;
+  osc.type = type;
+  gain.gain.value = vol;
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.stop(audioCtx.currentTime + dur);
+}
+function playShoot() { beep(200, 0.2, 'square', 0.2); }
+function playGoal() { beep(600, 0.5, 'sawtooth', 0.3); beep(900, 0.5, 'sawtooth', 0.3); }
+
+// Start screen
+$("startButton").addEventListener("click", () => { initAudio(); $("startScreen").style.display="none"; $("menuScreen").style.display="flex"; });
+
+// ===== Meny =====
+let playerCount = 6;
+function updatePlayerRows() {
+  let container = $("playerRows");
+  container.innerHTML = "";
+  for (let i=0; i<playerCount; i++) {
+    let row = document.createElement("div");
+    row.className = "prow";
+    let nameInput = document.createElement("input");
+    nameInput.placeholder = "Spelare " + (i+1);
+    let numInput = document.createElement("input");
+    numInput.type = "number"; numInput.min=1; numInput.max=99; numInput.placeholder = "Nummer";
+    row.appendChild(nameInput); row.appendChild(numInput);
+    container.appendChild(row);
+  }
+}
+$("antalInput").addEventListener("change", function() { playerCount = parseInt(this.value) || 6; updatePlayerRows(); });
+updatePlayerRows();
+
+$("createButton").addEventListener("click", () => {
+  let lagnamn = $("lagnamnInput").value.trim() || "Mitt lag";
+  let dittNamn = $("dittNamnInput").value.trim() || "Spelaren";
+  let färg = document.querySelector('input[name="färg"]:checked').value;
+  let antal = parseInt($("antalInput").value) || 6;
+  let players = [];
+  for (let i=0; i<antal; i++) {
+    let nameInput = $("playerRows").children[i].querySelector('input');
+    let numInput = $("playerRows").children[i].querySelectorAll('input')[1];
+    let name = nameInput.value.trim() || "Spelare " + (i+1);
+    let nummer = numInput.value ? parseInt(numInput.value) : i+1;
+    players.push({ name: name, nummer: nummer });
+  }
+  startGame({ lagnamn: lagnamn, dittNamn: dittNamn, färg: färg, players: players });
+});
+
+// ===== 3D-initialization =====
+let scene, camera, renderer, raycaster;
+let config = null;
+let score = { my: 0, opp: 0 };
+let awaitingShot = false;
+let puck = null;
+let icePlane = null;
+let goalLine = { x: 10, z: 0, w: 2, h: 2.5 }; // opponent goal (x>0 side)
+let myGoalLine = { x: -10, z: 0, w: 2, h: 2.5 };
+
+function startGame(cfg) {
+  config = cfg;
+  $("menuScreen").style.display = "none";
+  $("gameScreen").style.display = "flex";
+  $("hudTeam").textContent = cfg.lagnamn;
+  $("hudScore").textContent = "0 : 0";
+  initThree(cfg);
+}
+
+// Hjälpf: skapa enkel sprite med text (används för spelarlabel)
+function makeLabelSprite(text1, text2) {
+  let canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 128;
+  let ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(0,0,0,0)';
+  ctx.fillRect(0,0,256,128);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 48px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText(text1, 128, 50);
+  ctx.font = '24px Arial';
+  ctx.fillText(text2, 128, 90);
+  let texture = new THREE.CanvasTexture(canvas);
+  let material = new THREE.SpriteMaterial({ map: texture, transparent: true });
+  let sprite = new THREE.Sprite(material);
+  sprite.scale.set(2,1,1);
+  return sprite;
+}
+
+function initThree(cfg) {
+  // Kontrollera att THREE finns
+  if (typeof THREE === 'undefined') return;
+  // Skapa scen, kamera, renderer
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 20, 30);
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  $("canvas").appendChild(renderer.domElement);
+  // Raycaster för att kasta en rak mot isplanen
+  raycaster = new THREE.Raycaster();
+  let mouse = { x: 0, y: 0 };
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = - (e.clientY / window.innerHeight) * 2 + 1;
+  });
+  // Enkel orbit: drag för att rotera, wheel för zoom
+  let theta = 0, phi = Math.PI/2, dist = 40;
+  let isDrag = false, lastX = 0, lastY = 0;
+  renderer.domElement.addEventListener('pointerdown', (e) => { isDrag = true; lastX = e.clientX; lastY = e.clientY; });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (isDrag) {
+      let dx = e.clientX - lastX, dy = e.clientY - lastY;
+      theta -= dx * 0.01;
+      phi -= dy * 0.01;
+      phi = Math.max(0.1, Math.min(Math.PI-0.1, phi));
+      lastX = e.clientX; lastY = e.clientY;
+    }
+  });
+  renderer.domElement.addEventListener('pointerup', () => isDrag = false);
+  renderer.domElement.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    dist *= (e.deltaY > 0 ? 0.9 : 1.1);
+    dist = Math.max(10, Math.min(100, dist));
+  }, { passive: false });
+  // Touch-knappar
+  if (isTouch) {
+    $("rotLeft").onclick = () => theta -= 0.1;
+    $("rotRight").onclick = () => theta += 0.1;
+    $("zoomIn").onclick = () => dist *= 1.1;
+    $("zoomOut").onclick = () => dist /= 1.1;
+    $("touchControls").style.display = 'flex';
+  }
+  // Bygg arena
+  buildArena(cfg);
+  // Skapa isplan och puck
+  let iceGeo = new THREE.PlaneGeometry(20, 12);
+  let iceTex = createIceTexture();
+  let iceMat = new THREE.MeshBasicMaterial({ map: iceTex });
+  let ice = new THREE.Mesh(iceGeo, iceMat);
+  ice.rotation.x = -Math.PI/2;
+  ice.position.y = 0.01;
+  scene.add(ice);
+  icePlane = ice;
+  // Puck
+  let puckGeo = new THREE.SphereGeometry(0.3, 8, 8);
+  let puckMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  puck = new THREE.Mesh(puckGeo, puckMat);
+  puck.position.set(0, 0.3, 0);
+  scene.add(puck);
+  // Spelare
+  for (let i=0; i<cfg.players.length; i++) {
+    let p = cfg.players[i];
+    let player = createPlayer(cfg.färg, p.name, p.nummer);
+    // Placera spelare runt i en cirkel
+    let angle = (i / cfg.players.length) * Math.PI * 2;
+    player.position.set(Math.cos(angle) * 5, 0.5, Math.sin(angle) * 4);
+    scene.add(player);
+  }
+  // Animation loop
+  let last = performance.now();
+  function animate() {
+    let now = performance.now();
+    let dt = (now - last) / 1000;
+    dt = Math.min(dt, 0.05);
+    last = now;
+    // Uppdatera kamera
+    theta = theta; phi = phi; dist = dist;
+    let camY = dist * Math.sin(phi);
+    let camXY = dist * Math.cos(phi);
+    camera.position.set(camY * Math.sin(theta), camY, camXY * Math.cos(theta));
+    camera.lookAt(0,0,0);
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+  // Klick på is för att skjuta
+  renderer.domElement.addEventListener('click', (e) => {
+    if (awaitingShot) {
+      // Kasta rak från kamera mot isplanen (y=0)
+      let rect = renderer.domElement.getBoundingClientRect();
+      let ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      let ndcY = - ((e.clientY - rect.top) / rect.height) * 2 + 1;
+      let raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera({ x: ndcX, y: ndcY }, camera);
+      // Hitta punkt på plan y=0
+      let plane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+      let target = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(plane, target)) {
+        // Om klick utanför isen, ignorera
+        if (target.x > -10 && target.x < 10 && Math.abs(target.z) < 6) {
+          // Skjut: flytta puck till målet
+          shootTo(target.x, target.z);
+          awaitingShot = false;
+        }
+      }
+    }
+  });
+  // Starta match-knapp
+  $("startMatchBtn").onclick = () => {
+    initAudio();
+    awaitingShot = true;
+    // Visa meddelande? Vi kan bara vänta på klick.
+  };
+  $("endMatchBtn").onclick = () => {
+    endMatch();
+  };
+}
+
+// Skapa isduk texture (enkelt)
+function createIceTexture() {
+  let canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 512;
+  let ctx = canvas.getContext('2d');
+  // Isblå
+  let grad = ctx.createLinearGradient(0,0,0,512);
+  grad.addColorStop(0, '#7ec8ff');
+  grad.addColorStop(1, '#4a90d9');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,512,512);
+  // Rit linjer (simpl)
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 4;
+  // Centrallinje
+  ctx.beginPath(); ctx.moveTo(256,0); ctx.lineTo(256,512); ctx.stroke();
+  // Ringar
+  ctx.beginPath(); ctx.arc(256,256,100,0,2*Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.arc(256,256,200,0,2*Math.PI); ctx.stroke();
+  // Hörn
+  ctx.strokeRect(0,0,512,512);
+  let tex = new THREE.CanvasTexture(canvas);
+  return tex;
+}
+
+// Skapa enkel spelarmodell (box + sphere)
+function createPlayer(color, name, nummer) {
+  let group = new THREE.Group();
+  // Kropp
+  let body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.6), new THREE.MeshBasicMaterial({ color: color }));
+  body.position.y = 0.6;
+  group.add(body);
+  // Krona
+  let head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), new THREE.MeshBasicMaterial({ color: '#ff0' }));
+  head.position.y = 1.3;
+  group.add(head);
+  // Namn och nummer som sprite
+  let sprite = makeLabelSprite(name, '#' + nummer);
+  sprite.position.y = 1.8;
+  group.add(sprite);
+  return group;
+}
+
+// Placering av spelare redan gjord i initThree
+
+// Skjut funktion: flytta puck till (x,z)
+function shootTo(x, z) {
+  playShoot();
+  // Animating enkelt: sätta puck.position
+  puck.position.x = x;
+  puck.position.z = z;
+  // Kontrollera om målet är i motståndets mål (x > 10 och |z| < 1)
+  if (x > goalLine.x - 0.1 && Math.abs(z) < goalLine.w/2) {
+    // Mål för oss
+    score.my++;
+    playGoal();
+    // Uppdatera HUD
+    $("hudScore").textContent = score.my + " : " + score.opp;
+  }
+  // Vänta kort tid så att det ser ut som en boll
+  setTimeout(() => { puck.position.x = 0; puck.position.z = 0; }, 500);
+}
+
+// Avsluta match
+function endMatch() {
+  $("gameScreen").style.display = "none";
+  let endScreen = $("endScreen");
+  endScreen.style.display = "flex";
+  $("endScore").textContent = "Din lag: " + score.my + " | Motstånd: " + score.opp;
+  // Återställ punkter
+  puck.position.x = 0; puck.position.z = 0;
+}
+$("playAgainBtn").onclick = () => {
+  // Starta om allt (simpl: ladda om)
+  location.reload();
+};
+
+// Stäng vid resize
+window.addEventListener('resize', () => {
+  if (renderer) {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  }
+});
+</script>
+</body>
+</html>
