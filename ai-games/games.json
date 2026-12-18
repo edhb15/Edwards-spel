@@ -56,7 +56,8 @@
     "text": "• Vad det är: Ett oändligt arkadspel med enknappskontroll i stående mobilformat (porträttläge).\n• Så funkar det: En liten kvadrat glider automatiskt framåt längs ett golv. Varje gång du pekar var som helst på skärmen vänds gravitationen, så att kvadraten faller uppåt och landar i taket istället. Du ska hoppa mellan golv och tak för att undvika hål och taggar som kommer emot dig.\n• Varför det passar perfekt på telefon: Kräver inga svepningar eller styrkors, bara snabba tryck med tummen i rätt ögonblick."
    },
    "title": "Upp och ner",
-   "status": "queued"
+   "status": "failed",
+   "note": "Det blev tekniskt fel när spelet skulle byggas. Försök igen!"
   },
   {
    "id": "nol3yh",
@@ -509,8 +510,8 @@
  ],
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
-  "date": "2026-12-18",
-  "built": 6,
+  "date": "2026-12-19",
+  "built": 1,
   "limit": 10
  },
  "reviewIdeas": true
