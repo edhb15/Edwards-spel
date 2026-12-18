@@ -1,6 +1,9 @@
 // Planes at Palmera Bay International. Airliners board at the gates, push back, taxi out, take off
 // to the north and swing round over the town; others come in from the south, land and taxi to a free
 // gate. Light aircraft wait by the hangars. Climb into any of them (it is stealing) and fly it.
+// At Fort Palmera, the air force base, fighter jets stand on the apron with six bombs each under
+// their wings: fast, nimble, and the bombs fall like real ones (they keep the plane's speed and
+// drop in an arc; a ring on the ground shows where they will land). More are fitted in flight.
 import * as THREE from '../lib/three.min.js';
 import { GB, col } from './geo.js';
 import { AP, DESTINATIONS } from './airport.js';
@@ -9,12 +12,15 @@ import { clamp, lerp, damp, dampAngle, wrapAngle, rng } from './util.js';
 
 const G = 9.81;
 const EAST = Math.PI / 2; // headings: forward is (sin h, cos h)
-const FAR = 2200; // past this a flying plane is turned back toward town
+const FAR = 3300; // past this a flying plane is turned back toward town
 // how each kind flies (speeds in m/s)
 export const SPECS = {
   jet: { L: 37, span: 34.4, mid: 4, r: 2, vr: 62, stall: 50, vmax: 128, thrust: 3.4, brake: 4.5, steer: 0.32, cam: 46, crew: 'airliner' },
   light: { L: 8.6, span: 11, mid: 1.45, r: 0.7, vr: 25, stall: 20, vmax: 64, thrust: 2.8, brake: 4, steer: 0.75, cam: 15, crew: 'light aircraft' },
+  fighter: { L: 15.5, span: 10, mid: 1.95, r: 1.0, vr: 58, stall: 46, vmax: 250, thrust: 15, brake: 7, steer: 0.55, cam: 22, crew: 'fighter jet', roll: 2.7, pitch: 0.95, turn: 2.1, bank: 1.35 },
 };
+export const BOMBS = 6; // under the wings of a fighter
+const BOMB_AT = [[1.9, 1.12, -0.5], [-1.9, 1.12, -0.5], [2.85, 1.18, -1.0], [-2.85, 1.18, -1.0], [3.8, 1.24, -1.5], [-3.8, 1.24, -1.5]];
 const AIRLINES = [
   { name: 'Palmera Air', code: 'PA', tail: '#0f8f8a', stripe: '#ff4f8b', belly: '#c9ced3' },
   { name: 'Coral Airways', code: 'CW', tail: '#e0603a', stripe: '#e0603a', belly: '#d7d9db' },
@@ -60,7 +66,7 @@ function fin(g, root, tip, t, c) {
   g.face([-t, yr, lr], [t, yr, lr], [t * 0.4, yt, lt], [-t * 0.4, yt, lt], [0, 0.3, 1], c);
   g.face([-t * 0.4, yt, lt], [t * 0.4, yt, lt], [t * 0.4, yt, tt], [-t * 0.4, yt, tt], [0, 1, 0], c);
 }
-const _q = new THREE.Quaternion(), _u = new THREE.Vector3(0, 1, 0), _dv = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _u = new THREE.Vector3(0, 1, 0), _dv = new THREE.Vector3(), _fwd = new THREE.Vector3(0, 0, 1);
 // a round rod from p to q
 function rod(g, p, q, r, c, seg = 6) {
   _dv.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
@@ -162,6 +168,69 @@ function lightGeometry(c1, c2) {
   return { body: body.geometry(), lights: lights.geometry(), prop: prop.geometry() };
 }
 
+// a fighter: a slim body with the canopy far forward, intakes on the sides, cropped delta wings,
+// a single fin, the afterburner nozzle at the back; pylons under the wings for the bombs
+function fighterGeometry() {
+  const body = new GB(true), gear = new GB(true), lights = new GB(true), flame = new GB(true);
+  const grey = col('#7d8790'), light = col('#9aa3ab'), dark = col('#3b4147'), glass = col('#1a232b'), metal = col('#c9ced2'), tyre = col('#1b1b1b');
+  const nose = col('#5c646b'), mark = col('#2e7d4f');
+  tube(body, [
+    [7.75, 1.95, 0], [7.4, 1.95, 0.16], [6.6, 1.97, 0.38], [5.4, 2.0, 0.62], [3.8, 2.05, 0.82], [1.6, 2.05, 0.95], [-2, 2.05, 0.98], [-5, 2.05, 0.9], [-6.9, 2.05, 0.74], [-7.4, 2.05, 0.7],
+  ], 14, (z, u) => (z > 5.8 ? nose : u > 1.9 ? light : grey));
+  // the canopy
+  body.ball(0, 2.72, 3.75, 0.5, 0.48, 1.75, glass, 10);
+  body.box(-0.08, 2.5, 2.2, 0.08, 3.05, 2.35, dark);
+  // intakes on the sides
+  for (const s of [-1, 1]) {
+    body.box(s * 0.82 - 0.36, 1.45, -0.8, s * 0.82 + 0.36, 2.25, 2.6, grey);
+    body.face([s * 0.82 - 0.36, 1.45, 2.61], [s * 0.82 + 0.36, 1.45, 2.61], [s * 0.82 + 0.36, 2.25, 2.61], [s * 0.82 - 0.36, 2.25, 2.61], [0, 0, 1], dark);
+  }
+  // wings (cropped delta) with missiles on the tips, and the tailplanes
+  for (const s of [-1, 1]) {
+    slab(body, [s * 0.85, 1.85, 2.4, -4.4], [s * 5.0, 1.78, -2.9, -4.75], 0.3, 0.08, grey, light);
+    rod(body, [s * 5.05, 1.78, 0.2], [s * 5.05, 1.78, -4.4], 0.08, col('#e9ece9'), 6);
+    slab(body, [s * 0.75, 2.0, -5.0, -7.1], [s * 2.95, 1.98, -6.6, -7.5], 0.14, 0.05, grey);
+    lights.ball(s * 5.0, 1.82, -3.0, 0.09, 0.09, 0.09, col(s > 0 ? '#ff2a2a' : '#2aff5a'));
+    // pylons for the bombs
+    for (let k = 0; k < 3; k++) {
+      const [bx, by, bz] = BOMB_AT[k * 2];
+      body.box(s * bx - 0.06, by + 0.28, bz - 0.9, s * bx + 0.06, 1.78, bz + 0.6, dark);
+    }
+  }
+  fin(body, [2.95, -3.9, -6.9], [5.3, -6.3, -7.55], 0.1, grey);
+  body.face([0.11, 4.1, -5.6], [0.11, 4.1, -6.5], [0.11, 4.7, -6.8], [0.11, 4.7, -5.95], [1, 0, 0], mark);
+  body.face([-0.11, 4.1, -6.5], [-0.11, 4.1, -5.6], [-0.11, 4.7, -5.95], [-0.11, 4.7, -6.8], [-1, 0, 0], mark);
+  cylZ(body, 0, 2.05, -7.3, -8.0, 0.7, 0.62, dark, 14);
+  // the afterburner: a cone of fire out of the nozzle (shown with the throttle)
+  const cone = new THREE.ConeGeometry(0.55, 4.2, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -2.1);
+  flame.addGeometry(cone, new THREE.Matrix4(), col('#ffb347'));
+  const core = new THREE.ConeGeometry(0.3, 2.2, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -1.1);
+  flame.addGeometry(core, new THREE.Matrix4(), col('#bfe4ff'));
+  lights.ball(0, 2.05, -8.02, 0.5, 0.5, 0.05, col('#ff8a3d'));
+  // landing gear
+  rod(gear, [0, 1.6, 5.2], [0, 0.32, 5.3], 0.07, metal);
+  wheel(gear, 0, 0.32, 5.3, 0.32, 0.16, tyre);
+  for (const s of [-1, 1]) {
+    rod(gear, [s * 1.3, 1.6, -1.6], [s * 1.45, 0.4, -1.6], 0.09, metal);
+    wheel(gear, s * 1.45, 0.4, -1.6, 0.4, 0.22, tyre);
+  }
+  return { body: body.geometry(), gear: gear.geometry(), lights: lights.geometry(), flame: flame.geometry() };
+}
+// a bomb (pointing +z): a fat body, a pointed nose, four fins
+export function bombGeometry() {
+  const g = new GB(true), olive = col('#4d5a3a'), band = col('#d6b33c'), dark = col('#2c3226');
+  cylZ(g, 0, 0, -0.75, 0.75, 0.2, 0.2, olive, 10);
+  cylZ(g, 0, 0, 0.75, 1.25, 0.2, 0.03, olive, 10);
+  cylZ(g, 0, 0, -0.75, -1.05, 0.2, 0.1, olive, 10);
+  cylZ(g, 0, 0, 0.62, 0.7, 0.205, 0.205, band, 10);
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+    g.face([c * 0.08, s * 0.08, -0.7], [c * 0.08, s * 0.08, -1.1], [c * 0.36, s * 0.36, -1.12], [c * 0.36, s * 0.36, -0.88], [s, -c, 0], dark);
+    g.face([c * 0.08, s * 0.08, -1.1], [c * 0.08, s * 0.08, -0.7], [c * 0.36, s * 0.36, -0.88], [c * 0.36, s * 0.36, -1.12], [-s, c, 0], dark);
+  }
+  return g.geometry();
+}
+
 // ------------------------------------------------------------------ routes
 class Route {
   constructor(pts) {
@@ -231,7 +300,7 @@ class Plane {
     this.sys = sys;
     this.root = new THREE.Group();
     this.root.rotation.order = 'YXZ';
-    const geo = kind === 'jet' ? jetGeometry(look) : lightGeometry(look[0], look[1]);
+    const geo = kind === 'jet' ? jetGeometry(look) : kind === 'fighter' ? sys.fighterGeo || (sys.fighterGeo = fighterGeometry()) : lightGeometry(look[0], look[1]);
     this.look = look;
     this.body = new THREE.Mesh(geo.body, sys.mat);
     this.body.castShadow = this.body.receiveShadow = true;
@@ -248,6 +317,22 @@ class Plane {
       this.prop.position.set(0, 1.45, 4.27);
       this.root.add(this.prop);
     }
+    if (geo.flame) {
+      this.flame = new THREE.Mesh(geo.flame, sys.flameMat);
+      this.flame.position.set(0, 2.05, -8.0);
+      this.flame.visible = false;
+      this.root.add(this.flame);
+      // the bombs under the wings
+      this.bombs = BOMB_AT.map(([x, y, z]) => {
+        const m = new THREE.Mesh(sys.bombGeo, sys.mat);
+        m.position.set(x, y, z);
+        m.castShadow = true;
+        this.root.add(m);
+        return m;
+      });
+      this.ammo = BOMBS;
+      this.reload = 0;
+    }
     sys.scene.add(this.root);
     Object.assign(this, { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, v: 0, sink: 0, throttle: 0, hp: 100, state: 'off', air: false, owner: 'ai', route: null, s: 0, t: 0, spin: 0 });
     this.root.visible = false;
@@ -259,6 +344,12 @@ class Plane {
     this.root.position.set(this.x, this.y, this.z);
     this.root.rotation.set(-this.pitch, this.h, this.roll);
     if (this.gear) this.gear.visible = !this.gearUp;
+    if (this.bombs) this.bombs.forEach((m, k) => (m.visible = k < this.ammo));
+    if (this.flame) {
+      const k = this.throttle > 0.05 && this.state === 'player' ? this.throttle : 0;
+      this.flame.visible = k > 0;
+      this.flame.scale.set(0.6 + k * 0.5, 0.6 + k * 0.5, 0.2 + k * k * 1.1);
+    }
   }
   // a point on the plane (local: x to the left, y up, z forward) in the world
   point(lx, ly, lz, out) {
@@ -278,6 +369,10 @@ export class Planes {
     Object.assign(this, { scene, city, airport });
     this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.18, envMapIntensity: 1 });
     this.lightMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    this.flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.bombGeo = bombGeometry();
+    this.falling = []; // bombs on their way down
+    this.onBomb = null; // (x, y, z, what) where a bomb went off
     this.list = [];
     this.gates = AP.gates.map(() => null);
     this.timer = 10;
@@ -304,9 +399,19 @@ export class Planes {
     this.routes();
   }
   toGA(p) {
-    Object.assign(p, { x: p.home[0], y: 0, z: p.home[1], h: -EAST, pitch: 0, roll: 0, v: 0, state: 'ga', owner: 'ai', air: false, hp: 100, throttle: 0 });
+    Object.assign(p, { x: p.home[0], y: groundHeight(p.home[0], p.home[1]), z: p.home[1], h: p.home[2] ?? -EAST, pitch: 0, roll: 0, v: 0, state: 'ga', owner: 'ai', air: false, hp: 100, throttle: 0, gearUp: false });
+    if (p.bombs) p.ammo = BOMBS;
     p.root.visible = true;
     p.sync();
+  }
+  // fighters on the apron at the base: [x, z, heading] for each
+  addFighters(spots) {
+    for (const [x, z, h] of spots) {
+      const p = new Plane(this, 'fighter', null);
+      p.home = [x, z, h];
+      this.list.push(p);
+      this.toGA(p);
+    }
   }
   jets() {
     return this.list.filter((p) => p.kind === 'jet');
@@ -585,12 +690,13 @@ export class Planes {
     } else {
       p.airT += dt;
       // forgiving controls: the plane levels its wings and its nose by itself when let go
-      p.roll = clamp(p.roll + inp.roll * 1.1 * ctrl * dt, -1, 1);
+      const bank = S.bank || 1;
+      p.roll = clamp(p.roll + inp.roll * (S.roll || 1.1) * ctrl * dt, -bank, bank);
       if (!inp.roll) p.roll = damp(p.roll, 0, 1.1, dt);
-      p.pitch = clamp(p.pitch + inp.pitch * 0.42 * ctrl * dt * (0.55 + 0.45 * Math.cos(p.roll)), -0.6, 0.55);
+      p.pitch = clamp(p.pitch + inp.pitch * (S.pitch || 0.42) * ctrl * dt * (0.55 + 0.45 * Math.cos(p.roll)), -0.75, 0.6);
       if (!inp.pitch) p.pitch = damp(p.pitch, 0, 0.45, dt);
-      // a banked plane turns
-      p.h -= ((G * Math.tan(clamp(p.roll, -1.2, 1.2))) / Math.max(p.v, 18)) * dt * 0.9;
+      // a banked plane turns (a fighter pulls hard)
+      p.h -= ((G * Math.tan(clamp(p.roll, -1.2, 1.2))) / Math.max(p.v, 18)) * dt * (S.turn || 0.9);
       // far out over the sea and the swamps: swing back toward town
       const far = Math.hypot(p.x, p.z);
       if (far > FAR) {
@@ -737,9 +843,9 @@ export class Planes {
     for (const p of this.list) {
       if (!p.root.visible || p.owner === 'player' || p.state === 'off' || p.air || Math.abs(p.v) > 3 || Math.abs(y - p.y) > 3) continue;
       // the door is at the front on the left
-      const door = p.kind === 'jet' ? p.point(2.6, 0, 13, _p2) : p.point(1.1, 0, 0.8, _p2);
+      const door = p.kind === 'jet' ? p.point(2.6, 0, 13, _p2) : p.kind === 'fighter' ? p.point(1.7, 0, 3.4, _p2) : p.point(1.1, 0, 0.8, _p2);
       const d = Math.hypot(door.x - x, door.z - z);
-      const reach = p.kind === 'jet' ? 7 : 2.6;
+      const reach = p.kind === 'jet' ? 7 : p.kind === 'fighter' ? 3.6 : 2.6;
       if (d < reach && d < bd) {
         bd = d;
         best = p;
@@ -775,7 +881,7 @@ export class Planes {
   }
   // where you stand after climbing out
   exitPoint(p, out) {
-    return p.kind === 'jet' ? p.point(4.2, 0, 13.5, out) : p.point(1.6, 0, 0.6, out);
+    return p.kind === 'jet' ? p.point(4.2, 0, 13.5, out) : p.kind === 'fighter' ? p.point(2.4, 0, 3.4, out) : p.point(1.6, 0, 0.6, out);
   }
 
   // ------------------------------------------------------------------ bullets
@@ -806,9 +912,9 @@ export class Planes {
     let near = 999, loud = 0;
     for (const p of this.list) {
       // light aircraft come back to their spot after a while; planes you left are towed away
-      if (p.state === 'off' && p.kind === 'light' && (p.backT -= dt) < 0 && Math.hypot(p.home[0] - ctx.camPos.x, p.home[1] - ctx.camPos.z) > 160) this.toGA(p);
+      if (p.state === 'off' && p.home && (p.backT -= dt) < 0 && Math.hypot(p.home[0] - ctx.camPos.x, p.home[1] - ctx.camPos.z) > 160) this.toGA(p);
       if (p.owner === 'left' && (p.leftT += dt) > 60 && Math.hypot(p.x - ctx.camPos.x, p.z - ctx.camPos.z) > 260) {
-        if (p.kind === 'light') this.toGA(p);
+        if (p.home) this.toGA(p);
         else Object.assign(p, { state: 'off', owner: 'ai', v: 0 });
       }
       if (p.state === 'off') {
@@ -827,9 +933,98 @@ export class Planes {
       // hide what is far away
       const dc = Math.hypot(p.x - ctx.camPos.x, p.z - ctx.camPos.z);
       p.root.visible = p.state !== 'off' && dc < (p.kind === 'jet' ? 5000 : 1800);
+      // a fighter in the air gets more bombs fitted (it is a game)
+      if (p.bombs && p.ammo < BOMBS) {
+        p.reload += dt;
+        if (p.reload > (p.air ? 3.5 : 1)) {
+          p.reload = 0;
+          p.ammo++;
+        }
+      }
     }
+    this.stepBombs(dt);
     this.noise.jet = loud;
     this.noise.d = near;
+  }
+
+  // ------------------------------------------------------------------ bombs
+  // let one go (from the pylon whose turn it is); it keeps the plane's speed
+  drop(p) {
+    if (!p.bombs || p.ammo <= 0) return null;
+    const k = BOMBS - p.ammo;
+    p.ammo--;
+    p.reload = 0;
+    const [bx, by, bz] = BOMB_AT[k];
+    p.point(bx, by - 0.15, bz, _p);
+    const cp = Math.cos(p.pitch);
+    const v = { x: Math.sin(p.h) * cp * p.v, y: Math.sin(p.pitch) * p.v - p.sink - 1.5, z: Math.cos(p.h) * cp * p.v };
+    let mesh = this.bombPool && this.bombPool.find((m) => !m.visible);
+    if (!mesh) {
+      mesh = new THREE.Mesh(this.bombGeo, this.mat);
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      (this.bombPool = this.bombPool || []).push(mesh);
+    }
+    mesh.visible = true;
+    const b = { x: _p.x, y: _p.y, z: _p.z, vx: v.x, vy: v.y, vz: v.z, mesh, t: 0, from: p };
+    this.falling.push(b);
+    p.sync();
+    return b;
+  }
+  // one step of a falling bomb; returns what it hit ('ground', 'sea', 'building', 'plane') or null
+  bombStep(b, dt) {
+    b.vy -= G * dt;
+    const dr = Math.exp(-0.015 * dt);
+    b.vx *= dr;
+    b.vz *= dr;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.z += b.vz * dt;
+    const sea = b.x > WATERLINE && !onPier(b.x, b.z) && groundHeight(b.x, b.z) < 0;
+    const gy = sea ? WATER_Y : groundHeight(b.x, b.z);
+    if (b.y <= gy) {
+      b.y = gy;
+      return sea ? 'sea' : 'ground';
+    }
+    // a roof or a wall
+    const C = this.city, arr = this._bn || (this._bn = []);
+    C.near(b.x, b.z, 1, arr, C.grid);
+    for (const o of arr) if (!o.off && o.h > 1.5 && b.x > o.x0 && b.x < o.x1 && b.z > o.z0 && b.z < o.z1 && b.y < o.h && b.y > o.y0) return 'building';
+    return null;
+  }
+  stepBombs(dt) {
+    for (let i = this.falling.length - 1; i >= 0; i--) {
+      const b = this.falling[i];
+      b.t += dt;
+      let hit = null;
+      const n = Math.max(1, Math.ceil((Math.hypot(b.vx, b.vy, b.vz) * dt) / 3));
+      for (let k = 0; k < n && !hit; k++) hit = this.bombStep(b, dt / n);
+      // nose along the way it falls
+      _dv.set(b.vx, b.vy, b.vz).normalize();
+      b.mesh.quaternion.setFromUnitVectors(_fwd, _dv);
+      b.mesh.position.set(b.x, b.y, b.z);
+      if (hit || b.t > 40) {
+        b.mesh.visible = false;
+        this.falling.splice(i, 1);
+        if (hit && this.onBomb) this.onBomb(b.x, b.y, b.z, hit, b);
+      }
+    }
+  }
+  // where a bomb let go now would land (for the ring on the ground)
+  predict(p, out) {
+    if (!p.bombs || !p.air) return null;
+    const cp = Math.cos(p.pitch);
+    p.point(0, 1, 0, _p);
+    const b = { x: _p.x, y: _p.y, z: _p.z, vx: Math.sin(p.h) * cp * p.v, vy: Math.sin(p.pitch) * p.v - p.sink - 1.5, vz: Math.cos(p.h) * cp * p.v };
+    for (let k = 0; k < 400; k++) {
+      const hit = this.bombStep(b, 0.05);
+      if (hit) {
+        out.set(b.x, b.y, b.z);
+        out.hit = hit;
+        return out;
+      }
+    }
+    return null;
   }
 }
 

@@ -183,6 +183,11 @@ body:not(.flying) #btns .fly { display: none; }
 body.flying #btns .foot, body.flying #btns .drive { display: none; }
 .b-up { right: 88px; bottom: 4px; }
 .b-down { right: 160px; bottom: 22px; }
+.b-bomb { right: 152px; bottom: 98px; width: 76px !important; height: 76px !important; font-size: 30px !important; border-color: rgba(255,120,120,.75) !important; } /* where the fire button is on foot */
+body:not(.fighter) #btns .b-bomb { display: none; }
+#reticle { position: fixed; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 3px solid rgba(255, 70, 60, 0.95); border-radius: 50%; pointer-events: none; z-index: 5; box-shadow: 0 0 6px rgba(0,0,0,0.5); }
+#reticle::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; background: rgba(255, 70, 60, 0.95); border-radius: 50%; }
+#speed .bombs { position: absolute; right: 100%; bottom: 2px; margin-right: 14px; white-space: nowrap; font-size: 17px; font-style: normal; letter-spacing: 1px; }
 body.touch #radar { width: 120px; height: 120px; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); bottom: auto; }
 body.touch #speed { bottom: auto; top: max(64px, calc(env(safe-area-inset-top) + 56px)); font-size: 34px; }
 body.touch #prompt { bottom: auto; top: max(84px, calc(env(safe-area-inset-top) + 76px)); }

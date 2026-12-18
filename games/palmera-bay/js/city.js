@@ -1,16 +1,18 @@
-// Palmera Bay: a made-up coastal city. A 9 x 8 grid of blocks with downtown towers,
-// pastel art deco hotels on the Neon Mile, homes, shops, warehouses, two parks, a plaza, the beach
-// and a pier, and to the west Palmera Bay International (airport.js).
+// Palmera Bay: a made-up coastal city. A 9 x 18 grid of blocks with downtown towers, the
+// supertall towers of Bayfront, Midtown, the Palmera Arena, pastel art deco hotels on the Neon Mile,
+// homes, shops, warehouses, two parks, a plaza, the beach and a pier. To the west Palmera Bay
+// International (airport.js), around it all the Palmera Expressway (highway.js, out over the sea on
+// a causeway), and beyond the highway Fort Palmera, an air force base (base.js).
 import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
 import * as P from './props.js';
-import { GB, col, lean } from './geo.js';
-import { rng, clamp, lerp, nextFrame } from './util.js';
+import { GB, col, lean, tag, tagNow } from './geo.js';
+import { rng, clamp, lerp, smoothstep, nextFrame } from './util.js';
 import * as Hs from './houses.js';
 
 // the street grid: avenues (along z) at roadX(0..NX), streets (along x) at roadZ(0..NZ)
-export const PITCH = 84, NX = 9, NZ = 8;
-export const X0 = -504, Z0 = -336;
+export const PITCH = 84, NX = 9, NZ = 18;
+export const X0 = -504, Z0 = -756;
 export const XE = X0 + NX * PITCH, ZE = Z0 + NZ * PITCH;
 export const roadX = (i) => X0 + i * PITCH;
 export const roadZ = (j) => Z0 + j * PITCH;
@@ -20,16 +22,66 @@ export const WATER_Y = -0.3, WATERLINE = 326, BEACH_X = 266, PROM_X = 258;
 export const PIER = { x0: 266, x1: 420, hw: 4, ramp: 288, deck: 0.9, endX: 396, endHW: 10 };
 // the airport, west of the city (the road at z = 0 leads there)
 export const AIRPORT = { x0: -1180, x1: -596, z0: -640, z1: 640, gate: 0 };
-export const BOUNDS = { x0: AIRPORT.x0 + 8, x1: 440, z0: Z0 - 9.6, z1: ZE + 9.6 };
-// keep a walker or a car inside the world (the airport reaches further north and south than the city)
+// the Palmera Expressway: a loop with rounded corners round the town and the airport; its east side
+// is a causeway out in the bay (the deck rises from the land to DECK metres over the water)
+export const HWY = { xW: -1400, xE: 620, zN: -950, zS: 950, RC: 150, HW: 15.6, DECK: 3.2, LANE: 3.7 };
+// Fort Palmera, the air force base west of the highway
+export const BASE = { x0: -2180, x1: -1460, z0: -660, z1: 660, gateZ: 0 };
+// roads from the town (and the base) out to the highway
+export const LINKS = [];
+for (const k of [1, 4, 7]) {
+  LINKS.push({ x0: X0 + k * PITCH - 6, z0: HWY.zN + HWY.HW - 1, x1: X0 + k * PITCH + 6, z1: Z0 - 6, axis: 'z', end: 'N' });
+  LINKS.push({ x0: X0 + k * PITCH - 6, z0: ZE + 6, x1: X0 + k * PITCH + 6, z1: HWY.zS - HWY.HW + 1, axis: 'z', end: 'S' });
+}
+LINKS.push({ x0: BASE.x1 - 2, z0: -6, x1: HWY.xW - HWY.HW + 1, z1: 6, axis: 'x', end: 'W' });
+export const BOUNDS = { x0: BASE.x0 + 6, x1: HWY.xE + HWY.HW + 40, z0: HWY.zN - HWY.HW - 60, z1: HWY.zS + HWY.HW + 60 };
+// keep a walker or a car inside the world (fences keep you out of the airport and the base)
 export function clampWorld(p) {
   p.x = clamp(p.x, BOUNDS.x0 + 1, BOUNDS.x1 - 2);
-  const air = p.x < AIRPORT.x1 + 2;
-  p.z = clamp(p.z, (air ? AIRPORT.z0 + 8 : BOUNDS.z0) + 1, (air ? AIRPORT.z1 - 8 : BOUNDS.z1) - 1);
-  // the fence between the airport and the land north and south of the city
-  if (!air && p.x < X0 - 84 && (p.z < BOUNDS.z0 + 1 || p.z > BOUNDS.z1 - 1)) p.x = AIRPORT.x1 + 1.9;
+  p.z = clamp(p.z, BOUNDS.z0 + 1, BOUNDS.z1 - 1);
   return p;
 }
+// how far (x, z) is from the middle of the highway (minus: inside the loop)
+export function hwDist(x, z) {
+  const ix0 = HWY.xW + HWY.RC, ix1 = HWY.xE - HWY.RC, iz0 = HWY.zN + HWY.RC, iz1 = HWY.zS - HWY.RC;
+  const dx = Math.max(ix0 - x, 0, x - ix1), dz = Math.max(iz0 - z, 0, z - iz1);
+  if (dx === 0 && dz === 0) return -HWY.RC - Math.min(x - ix0, ix1 - x, z - iz0, iz1 - z);
+  return Math.hypot(dx, dz) - HWY.RC;
+}
+// the height of the road deck: at street level on land, up on the causeway over the beach and the sea
+export const hwDeckY = (x) => 0.05 + smoothstep(150, 300, x) * (HWY.DECK - 0.05);
+export function hwHeight(x, z) {
+  return Math.abs(hwDist(x, z)) <= HWY.HW + 0.6 ? hwDeckY(x) : null;
+}
+// the middle line of the highway, all the way round (in the order traffic on the inner lanes
+// drives): points with the outward normal; a lane is the same points moved out along the normal
+export function hwFrame(step = 8, arcN = 28) {
+  const R = HWY.RC, ix0 = HWY.xW + R, ix1 = HWY.xE - R, iz0 = HWY.zN + R, iz1 = HWY.zS - R;
+  const out = [];
+  const side = (ax, az, bx, bz, nx, nz) => {
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / step));
+    for (let k = 0; k < n; k++) out.push({ x: ax + ((bx - ax) * k) / n + nx * R, z: az + ((bz - az) * k) / n + nz * R, nx, nz });
+  };
+  const arc = (cx, cz, a0) => {
+    for (let k = 0; k < arcN; k++) {
+      const a = a0 + ((k / arcN) * Math.PI) / 2;
+      out.push({ x: cx + Math.cos(a) * R, z: cz + Math.sin(a) * R, nx: Math.cos(a), nz: Math.sin(a) });
+    }
+  };
+  side(ix1, iz0, ix1, iz1, 1, 0); // east (the causeway), southward
+  arc(ix1, iz1, 0);
+  side(ix1, iz1, ix0, iz1, 0, 1); // south, westward
+  arc(ix0, iz1, Math.PI / 2);
+  side(ix0, iz1, ix0, iz0, -1, 0); // west, northward
+  arc(ix0, iz0, Math.PI);
+  side(ix0, iz0, ix1, iz0, 0, -1); // north, eastward
+  arc(ix1, iz0, Math.PI * 1.5);
+  return out;
+}
+// lanes: three each way; the inner ones go round in hwFrame order, the outer ones the other way
+export const HW_LANES = [-3.85, -7.55, -11.25, 3.85, 7.55, 11.25];
+export const onLink = (x, z) => LINKS.some((L) => x >= L.x0 && x <= L.x1 && z >= L.z0 && z <= L.z1);
+export const inBase = (x, z) => x > BASE.x0 && x < BASE.x1 && z > BASE.z0 && z < BASE.z1;
 const mod = (a, n) => ((a % n) + n) % n;
 
 export function sandH(x) {
@@ -61,39 +113,85 @@ export function raiseGround(x0, z0, x1, z1, y) {
       RAISED.get(k).push(a);
     }
 }
+// heaps of rubble where a building came down (destroy.js): h(x, z) is the top of the heap
+const RUBBLE = new Map();
+export function addRubble(R, h) {
+  const a = { x0: R.x0, z0: R.z0, x1: R.x1, z1: R.z1, h, cells: [] };
+  for (let cx = Math.floor(R.x0 / 16); cx <= Math.floor(R.x1 / 16); cx++)
+    for (let cz = Math.floor(R.z0 / 16); cz <= Math.floor(R.z1 / 16); cz++) {
+      const k = cx * 1000 + cz;
+      if (!RUBBLE.has(k)) RUBBLE.set(k, []);
+      RUBBLE.get(k).push(a);
+      a.cells.push(k);
+    }
+  return a;
+}
+export function removeRubble(a) {
+  for (const k of a.cells) {
+    const arr = RUBBLE.get(k), i = arr ? arr.indexOf(a) : -1;
+    if (i >= 0) arr.splice(i, 1);
+  }
+}
 function raisedAt(x, z, base = 0.15) {
-  const arr = RAISED.get(Math.floor(x / 16) * 1000 + Math.floor(z / 16));
+  const k = Math.floor(x / 16) * 1000 + Math.floor(z / 16);
+  const arr = RAISED.get(k);
   let y = base;
   if (arr) for (const a of arr) if (a.y > y && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) y = a.y;
+  if (RUBBLE.size) {
+    const rb = RUBBLE.get(k);
+    if (rb) for (const a of rb) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) y = Math.max(y, a.h(x, z));
+  }
   return y;
 }
 export function groundHeight(x, z) {
   if (onPier(x, z)) return pierH(x);
+  // the highway (only worth asking near it)
+  if (z < HWY.zN + HWY.RC + 30 || z > HWY.zS - HWY.RC - 30 || x > HWY.xE - HWY.RC - 30 || x < HWY.xW + HWY.RC + 30) {
+    const h = hwHeight(x, z);
+    if (h !== null) return h;
+  }
   if (x >= BEACH_X) return sandH(x);
   if (x >= PROM_X) return 0.15;
-  if (x < AIRPORT.x1) return raisedAt(x, z, 0); // the airport: runways and aprons at road level
+  if (x < AIRPORT.x1) return raisedAt(x, z, 0); // the airport, the base and the land: runways and aprons at road level
   if (x < X0 - 6 && Math.abs(z) < 6) return 0; // the airport road
-  if (x < X0 - 6 || z < Z0 - 6 || z > ZE + 6) return 0.15;
+  if (x < X0 - 6 || z < Z0 - 6 || z > ZE + 6) {
+    // the ring of buildings round the town, the paved ends of the streets, the roads out and the land
+    const ring = x >= X0 - PITCH - 6 && z >= Z0 - PITCH - 6 && z <= ZE + PITCH + 6;
+    return raisedAt(x, z, ring && inBlock(x, z) ? 0.15 : 0);
+  }
   return inBlock(x, z) ? raisedAt(x, z) : 0;
 }
 export const isRoad = (x, z) => x < PROM_X && x >= X0 - 6 && z >= Z0 - 6 && z <= ZE + 6 && !inBlock(x, z);
 
-// R homes, M shops and flats, D downtown, P park, G the small park, Q plaza, H hotels (Neon Mile),
-// I warehouses by the airport road; O the ring of buildings around the town
-const DMAP = ['IRRRRMMMH', 'IRRRRMMMH', 'IRMRMDDMH', 'IMGRMDDDH', 'IRMMPDDMH', 'IMRRMMMQH', 'IRRRRMMMH', 'IIRRMMMMH'];
+// R homes, M shops and flats, D downtown (and Midtown), F the supertall towers of Bayfront,
+// A the arena, P park, G the small park, Q plaza, H hotels (Neon Mile), I warehouses by the
+// airport; O the ring of buildings around the town. Rows 5-12 are the old town.
+const DMAP = [
+  'IRRRRMMRH', 'IRRRMMMMH', 'IRMFFFMMH', 'IRMFFFAMH', 'IMMMFFMMH',
+  'IRRRRMMMH', 'IRRRRMMMH', 'IRMRMDDMH', 'IMGRMDDDH', 'IRMMPDDMH', 'IMRRMMMQH', 'IRRRRMMMH', 'IIRRMMMMH',
+  'IIRMMDDMH', 'IRRMDDDMH', 'IRRRMMDMH', 'IRRRRMMMH', 'IIRRRRMMH',
+];
 export function district(i, j) {
   if (i < 0 || j < 0 || j >= NZ || i >= NX) return 'O';
   return DMAP[j][i];
 }
-const DNAMES = { R: 'Mango Heights', M: 'Coral Quarter', D: 'Downtown', P: 'Palm Grove Park', G: 'Flamingo Park', Q: 'Sunset Plaza', H: 'Neon Mile', I: 'Harbor Yards', O: 'Palmera Bay' };
+const DNAMES = { R: 'Mango Heights', M: 'Coral Quarter', D: 'Downtown', F: 'Bayfront', A: 'Palmera Arena', P: 'Palm Grove Park', G: 'Flamingo Park', Q: 'Sunset Plaza', H: 'Neon Mile', I: 'Harbor Yards', O: 'Palmera Bay' };
 export function placeName(x, z) {
   if (onPier(x, z)) return 'Palmera Pier';
+  const hd = Math.abs(hwDist(x, z));
+  if (hd < HWY.HW + 2) return x > WATERLINE ? 'Palmera Causeway' : 'Palmera Expressway';
+  if (inBase(x, z)) return 'Fort Palmera Air Force Base';
   if (x >= BEACH_X) return x > WATERLINE + 2 ? 'The Atlantic... ish' : 'Palmera Beach';
-  if (x >= XE - 8) return 'Neon Mile';
-  if (x < AIRPORT.x1 + 4) return 'Palmera Bay International';
+  if (x >= XE - 8 && z > Z0 - 6 && z < ZE + 6) return 'Neon Mile';
+  if (x < AIRPORT.x1 + 4 && x > AIRPORT.x0 && z > AIRPORT.z0 && z < AIRPORT.z1) return 'Palmera Bay International';
+  if (z < Z0 - PITCH - 8 || z > ZE + PITCH + 8 || x < X0 - PITCH - 10) return 'The Glades';
   const i = Math.floor(gridX(x - 6)), j = Math.floor(gridZ(z - 6));
   if (i < 0 && Math.abs(z) < 12) return 'Airport Road';
-  return DNAMES[district(clamp(i, -1, NX - 1), clamp(j, -1, NZ))];
+  const d = district(clamp(i, -1, NX - 1), clamp(j, -1, NZ));
+  // the new parts of town have names of their own
+  if ((d === 'R' || d === 'M' || d === 'I') && j <= 4) return d === 'R' ? 'North Shore' : d === 'I' ? 'Harbor Yards' : 'Bayfront';
+  if (j >= 13 && d !== 'H') return d === 'D' ? 'Midtown' : d === 'I' ? 'Harbor Yards' : 'South Point';
+  return DNAMES[d];
 }
 
 const HOTEL_NAMES = ['Hotel Paloma', 'The Seaglass', 'Coral Sands', 'Moonwave', 'Starlite', 'Hotel Azul', 'Sol y Mar', 'Hotel Lumen', 'The Pearl',
@@ -103,7 +201,7 @@ const DECO_WALLS = ['#f7b9c8', '#a9e5d0', '#a9d5f3', '#fff0a8', '#dac8f3', '#ffd
 const STUCCO = ['#eadcc2', '#e3b892', '#f0eee6', '#bfdac9', '#f3d8b6', '#d8c3a5', '#f1e1c9'];
 
 const REG = 336; // metres per drawing square (three blocks)
-const GUN_BLOCKS = ['7,4', '5,1', '2,4', '6,6', '1,3']; // where the gun shops are (block column, row)
+const GUN_BLOCKS = ['7,9', '5,6', '2,9', '6,11', '1,8', '6,1', '4,15', '3,13']; // where the gun shops are (block column, row)
 const INSTANCED = ['lamp', 'bench', 'bin', 'hydrant', 'signal', 'cafe', 'lounger', 'tree', 'palm0', 'palm1', 'palm2', 'palm3'];
 
 export class City {
@@ -130,6 +228,56 @@ export class City {
     this.zones = {};
     this.night = 0;
     this.time = 0;
+    this.blds = []; // every building that can come down (destroy.js)
+    this.builders = []; // more to build once the town is there: the highway, the base (each async (r) => {})
+    this.mapPainters = []; // and their pictures on the minimap
+  }
+
+  // ------------------------------------------------------------------ buildings that can fall
+  // Each building gets an id. Every vertex built while it is being built carries that id (geo.js
+  // tag()), and the building remembers its collision boxes, rooms, doors and extra meshes, so
+  // destroy.js can bring it down (and put it back).
+  registerBuildings() {
+    for (const name of ['building', 'tower', 'hotel', 'warehouse', 'supertall', 'arena']) {
+      const fn = this[name];
+      this[name] = (...a) => this.tagged(a[0], () => fn.apply(this, a));
+    }
+  }
+  tagged(L, fn, extra = {}) {
+    if (tagNow()) return fn(); // a building inside a building is the same building
+    const id = this.blds.length + 2;
+    const s = { b: this.boxes.length, u: this.units.length, d: this.doors.length, f: this.footprints.length, k: this.scene.children.length, bc: this.beacons ? this.beacons.length : 0 };
+    this.lastWall = null;
+    const was = tag(id);
+    let out;
+    try {
+      out = fn();
+    } finally {
+      tag(was);
+    }
+    const foot = this.footprints.slice(s.f);
+    const B = { id, foot, boxes: this.boxes.slice(s.b), units: this.units.slice(s.u), doors: this.doors.slice(s.d), meshes: this.scene.children.slice(s.k),
+      beacons: this.beacons ? [s.bc, this.beacons.length] : [0, 0], color: extra.color || this.lastWall || '#cfc6b8', ...extra };
+    if (foot.length) {
+      B.x0 = Math.min(...foot.map((f) => f[0]));
+      B.z0 = Math.min(...foot.map((f) => f[1]));
+      B.x1 = Math.max(...foot.map((f) => f[2]));
+      B.z1 = Math.max(...foot.map((f) => f[3]));
+      B.top = Math.max(...foot.map((f) => f[4]));
+    } else Object.assign(B, { x0: L.x0, z0: L.z0, x1: L.x1, z1: L.z1, top: extra.top || 8 });
+    this.blds.push(B);
+    return out;
+  }
+  // the red lights on top of a tower go out when it falls
+  showBeacons(B, on) {
+    const M = this.beaconMesh;
+    if (!M || B.beacons[1] <= B.beacons[0]) return;
+    const m4 = new THREE.Matrix4();
+    for (let k = B.beacons[0]; k < B.beacons[1]; k++) {
+      const [x, y, z] = this.beacons[k];
+      M.setMatrixAt(k, on ? m4.makeTranslation(x, y, z) : m4.makeScale(0, 0, 0));
+    }
+    M.instanceMatrix.needsUpdate = true;
   }
 
   // ------------------------------------------------------------------ regions
@@ -359,7 +507,7 @@ export class City {
         map: t.map, emissiveMap: t.emissive, roughnessMap: t.rough, roughness: 1, metalness: glass ? 0.75 : 0.02,
         emissive: 0xffffff, emissiveIntensity: 0, envMapIntensity: glass ? 1.1 : 0.7,
       });
-      m.userData = { texW: o.texW, texH: o.texH, family };
+      m.userData = { texW: o.texW, texH: o.texH, family, wall: o.wall || o.glass };
       return m;
     };
     this.fac = { deco: [], stucco: [], office: [], glass: [] };
@@ -421,6 +569,7 @@ export class City {
   prism(x0, z0, x1, z1, y0, y1, mat, { shops = null, shopTop = 4.6, shopMat, r, uo = 0, skip = null, fixedU = false } = {}) {
     const gb = this.bucket(mat);
     const { texW, texH } = mat.userData;
+    if (!this.lastWall) this.lastWall = mat.userData.wall;
     const sides = [
       ['N', x1, z0, x0, z0],
       ['W', x0, z0, x0, z1],
@@ -632,6 +781,179 @@ export class City {
     this.beacons.push([cx, peak + 0.4, cz]);
     Hs.finishBand(this, band.F, band.units, shopTop - 0.5, y + 4);
     this.footprints.push([L.x0, L.z0, L.x1, L.z1, y]);
+  }
+
+  // walls round a polygon (n sides, the first corner at angle rot): round and octagonal towers
+  shaft(cx, cz, rad, n, rot, y0, y1, mat, v0 = 0) {
+    const gb = this.bucket(mat);
+    const { texW, texH } = mat.userData;
+    const P = (k) => {
+      const a = rot + (k / n) * Math.PI * 2;
+      return [cx + Math.cos(a) * rad, cz + Math.sin(a) * rad];
+    };
+    let u = 0;
+    for (let k = 0; k < n; k++) {
+      const p = P(k + 1), q = P(k);
+      gb.wall(p[0], p[1], q[0], q[1], y0, y1, u, 1 / texW, 1 / texH, v0);
+      u += Math.hypot(p[0] - q[0], p[1] - q[1]) / texW;
+    }
+    if (!this.lastWall) this.lastWall = mat.userData.wall;
+  }
+  // a flat polygon (a roof, a floor) and a rim round it
+  polyCap(cx, cz, rad, n, rot, y, gb, c = null) {
+    const P = (k) => {
+      const a = rot + (k / n) * Math.PI * 2;
+      return [cx + Math.cos(a) * rad, y, cz + Math.sin(a) * rad];
+    };
+    const C = [cx, y, cz];
+    for (let k = 0; k < n; k++) {
+      const a = P(k), b = P(k + 1);
+      gb.quad(C, b, a, C, [0, 1, 0], [cx / 4, cz / 4], [b[0] / 4, b[2] / 4], [a[0] / 4, a[2] / 4], [cx / 4, cz / 4], c);
+    }
+  }
+  ring(cx, cz, r0, r1, n, rot, y0, y1, gb, c) {
+    // a band round a polygon (outer radius r1, inner r0): cornices, crowns and balconies
+    for (let k = 0; k < n; k++) {
+      const a0 = rot + (k / n) * Math.PI * 2, a1 = rot + ((k + 1) / n) * Math.PI * 2;
+      const o0 = [cx + Math.cos(a0) * r1, cz + Math.sin(a0) * r1], o1 = [cx + Math.cos(a1) * r1, cz + Math.sin(a1) * r1];
+      const i0 = [cx + Math.cos(a0) * r0, cz + Math.sin(a0) * r0], i1 = [cx + Math.cos(a1) * r0, cz + Math.sin(a1) * r0];
+      gb.wall(o1[0], o1[1], o0[0], o0[1], y0, y1, 0, 0.5, 0.5, 0, c);
+      gb.quad([i0[0], y1, i0[1]], [i1[0], y1, i1[1]], [o1[0], y1, o1[1]], [o0[0], y1, o0[1]], [0, 1, 0], [0, 0], [1, 0], [1, 1], [0, 1], c);
+    }
+  }
+
+  // Bayfront: the tallest towers in town (up to 60-odd floors), round or octagonal, on a square
+  // podium with a lobby, setbacks on the way up, and a crown that glows at night
+  supertall(L, r) {
+    const { x0, z0, x1, z1 } = L;
+    const shopTop = 5.2, base = 0.15;
+    const mat = r.pick(this.fac.glass);
+    const lobby = r.pick(this.shopMats);
+    const bi = Math.floor(gridX((x0 + x1) / 2)), bj = Math.floor(gridZ((z0 + z1) / 2));
+    const dist = { N: z0 - roadZ(bj), S: roadZ(bj + 1) - z1, W: x0 - roadX(bi), E: roadX(bi + 1) - x1 };
+    const side = Object.keys(dist).sort((a, b) => dist[a] - dist[b])[0];
+    this.prism(x0, z0, x1, z1, base, shopTop, mat, { shops: ['N', 'S', 'E', 'W'].filter((f) => f !== side), shopMat: lobby, shopTop, r, skip: [side] });
+    const band = Hs.officeLobby(this, { x0, z0, x1, z1 }, r, side, shopTop);
+    this.trim.box(x0 - 0.6, shopTop, z0 - 0.6, x1 + 0.6, shopTop + 0.6, z1 + 0.6, col('#e4e1da'));
+    // the podium
+    const pm = r.pick(this.fac.office);
+    let y = shopTop + r.int(2, 4) * 3.6;
+    this.prism(x0, z0, x1, z1, shopTop + 0.6, y, pm, { r });
+    this.roofTop(x0, z0, x1, z1, y, '#d6d2ca', r, false);
+    // the tower
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    let rad = Math.min(x1 - x0, z1 - z0) / 2 - 1.5;
+    const round = r() < 0.5;
+    const n = round ? 28 : 8, rot = round ? 0 : Math.PI / 8;
+    const floors = r.int(34, 62), fh = 3.9;
+    const tiers = r() < 0.7 ? [0.55, 0.3, 0.15] : [1];
+    const white = col('#eef2f4');
+    let first = true;
+    for (const t of tiers) {
+      const yt = y + Math.max(4, Math.round(floors * t)) * fh;
+      this.shaft(cx, cz, rad, n, rot, y, yt, mat, first ? 0 : (y - shopTop) / mat.userData.texH);
+      // a white band at every setback, and on the octagons, white fins up the corners
+      this.ring(cx, cz, rad - 0.4, rad + 0.35, n, rot, yt - 0.2, yt + 0.6, this.trim, white);
+      if (!round)
+        for (let k = 0; k < n; k++) {
+          const a = rot + (k / n) * Math.PI * 2;
+          this.trim.obox(cx + Math.cos(a) * (rad + 0.1), (y + yt) / 2, cz + Math.sin(a) * (rad + 0.1), 0.45, yt - y, 0.45, -a, white);
+        }
+      this.polyCap(cx, cz, rad, n, rot, yt + 0.6, this.bucket(this.mats.roof));
+      y = yt + 0.6;
+      rad *= 0.8;
+      first = false;
+    }
+    // the crown: a glowing ring, a lantern and a spire
+    const nc = col(r.pick(['#9fe6ff', '#ffffff', '#ff6fb0', '#6dffb5', '#ffd27a', '#b65cff']));
+    this.ring(cx, cz, rad + 0.25, rad + 0.45, n, rot, y + 1.2, y + 1.5, this.neonTubes, nc);
+    this.shaft(cx, cz, rad * 0.55, n, rot, y, y + 7, mat, 0);
+    this.ring(cx, cz, 0, rad * 0.55 + 0.2, n, rot, y + 7, y + 7.4, this.trim, white);
+    const spire = r.range(18, 45);
+    this.trim.cyl(cx, y + 7.4, cz, 0.9, 0.12, spire, col('#d5dade'), 8);
+    const peak = y + 7.4 + spire;
+    this.beacons.push([cx, peak + 0.3, cz]);
+    Hs.finishBand(this, band.F, band.units, shopTop - 0.5, y + 8);
+    this.footprints.push([x0, z0, x1, z1, y]);
+  }
+
+  // the Palmera Arena: an oval bowl with a white roof ring, stands round the pitch and floodlights
+  arena(L, r) {
+    const { x0, z0, x1, z1 } = L;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const rx = (x1 - x0) / 2, rz = (z1 - z0) / 2;
+    const n = 36, H = 19;
+    const P = (k, s) => {
+      const a = (k / n) * Math.PI * 2;
+      return [cx + Math.cos(a) * rx * s, cz + Math.sin(a) * rz * s];
+    };
+    const mat = this.fac.panel[3];
+    const wall = this.bucket(mat), trim = this.trim;
+    const { texW, texH } = mat.userData;
+    const white = col('#f4f4f0'), seat = [col('#d43a4a'), col('#1f6fb5'), col('#f2f2ee')];
+    let u = 0;
+    for (let k = 0; k < n; k++) {
+      const p = P(k + 1, 1), q = P(k, 1);
+      wall.wall(p[0], p[1], q[0], q[1], 0.15, H, u, 1 / texW, 1 / texH, 0);
+      u += Math.hypot(p[0] - q[0], p[1] - q[1]) / texW;
+      // white ribs up the outside
+      if (k % 3 === 0) {
+        const a = (k / n) * Math.PI * 2;
+        trim.obox(q[0] + Math.cos(a) * 0.4, H / 2 + 1, q[1] + Math.sin(a) * 0.4, 0.8, H + 2, 0.8, -a, white);
+      }
+    }
+    this.lastWall = '#d9dde0';
+    // the stands: rings of seats stepping down to the pitch (inside faces)
+    const steps = 9;
+    for (let s = 0; s < steps; s++) {
+      const s0 = 0.97 - s * 0.045, s1 = s0 - 0.045;
+      const y = H - 2 - s * 1.7;
+      const c = seat[Math.floor(s / 3) % 3];
+      for (let k = 0; k < n; k++) {
+        const a0 = P(k, s0), a1 = P(k + 1, s0), b0 = P(k, s1), b1 = P(k + 1, s1);
+        trim.quad([b0[0], y, b0[1]], [b1[0], y, b1[1]], [a1[0], y, a1[1]], [a0[0], y, a0[1]], [0, 1, 0], [0, 0], [1, 0], [1, 1], [0, 1], c);
+        // the riser down to the next row (faces the pitch)
+        trim.quad([b1[0], y - 1.7, b1[1]], [b0[0], y - 1.7, b0[1]], [b0[0], y, b0[1]], [b1[0], y, b1[1]], [0, 1, 0], [0, 0], [1, 0], [1, 1], [0, 1], c.clone().multiplyScalar(0.75));
+      }
+    }
+    // the pitch
+    const fl = 0.97 - steps * 0.045;
+    this.bucket(this.mats.grass).flat(cx - rx * fl * 0.72, cz - rz * fl * 0.72, cx + rx * fl * 0.72, cz + rz * fl * 0.72, 0.2, 0.2);
+    for (let k = 0; k < n; k++) {
+      const a = P(k, fl), b = P(k + 1, fl);
+      trim.quad([cx, 0.19, cz], [b[0], 0.19, b[1]], [a[0], 0.19, a[1]], [cx, 0.19, cz], [0, 1, 0], [0, 0], [1, 0], [1, 1], [0, 1], col('#4c8f3a'));
+    }
+    const lc = col('#ffffff');
+    trim.box(cx - 0.1, 0.2, cz - rz * fl * 0.6, cx + 0.1, 0.22, cz + rz * fl * 0.6, lc);
+    // the roof ring: a white canopy sloping in over the stands
+    for (let k = 0; k < n; k++) {
+      const o0 = P(k, 1.03), o1 = P(k + 1, 1.03), i0 = P(k, 0.72), i1 = P(k + 1, 0.72);
+      trim.quad([i0[0], H + 3.2, i0[1]], [i1[0], H + 3.2, i1[1]], [o1[0], H + 0.4, o1[1]], [o0[0], H + 0.4, o0[1]], [0, 1, 0], [0, 0], [1, 0], [1, 1], [0, 1], white);
+      trim.quad([o0[0], H + 0.2, o0[1]], [o1[0], H + 0.2, o1[1]], [i1[0], H + 3.0, i1[1]], [i0[0], H + 3.0, i0[1]], [0, -1, 0], [0, 0], [1, 0], [1, 1], [0, 1], col('#c8ccd0'));
+      if (k % 2 === 0) this.neonTubes.box(i0[0] - 0.15, H + 3.2, i0[1] - 0.15, i0[0] + 0.15, H + 3.5, i0[1] + 0.15, col('#9fe6ff'));
+    }
+    // four floodlight masts
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const mx = cx + sx * rx * 0.78, mz = cz + sz * rz * 0.78;
+      this.metal.box(mx - 0.5, 0.15, mz - 0.5, mx + 0.5, H + 16, mz + 0.5, col('#9aa0a6'));
+      this.metal.box(mx - 3, H + 14, mz - 0.6, mx + 3, H + 18, mz + 0.6, col('#6f757b'));
+      this.neonTubes.box(mx - 2.8, H + 14.2, mz + sz * -0.62, mx + 2.8, H + 17.8, mz + sz * -0.6, col('#fffbe8'));
+    }
+    // the name in lights
+    const t = T.neonText('Palmera Arena', '#3df2ff', { w: 1024, h: 256 });
+    const mm = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    this.neonSigns.push(mm);
+    for (const s of [-1, 1]) {
+      const sp = new THREE.Mesh(new THREE.PlaneGeometry(26, 6.5), mm);
+      sp.position.set(cx + s * (rx + 0.6), H - 5, cz);
+      sp.rotation.y = s * Math.PI / 2;
+      this.scene.add(sp);
+    }
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      this.addBox(cx + Math.cos(a) * rx * 0.85 - 9, cz + Math.sin(a) * rz * 0.85 - 9, cx + Math.cos(a) * rx * 0.85 + 9, cz + Math.sin(a) * rz * 0.85 + 9, H + 3);
+    }
+    this.footprints.push([x0, z0, x1, z1, H + 3]);
   }
 
   hotel(L, name, r) {
@@ -849,6 +1171,24 @@ export class City {
     }
     if (d === 'P') return this.park(ix0, iz0, ix1, iz1, r);
     if (d === 'Q') return this.plaza(ix0, iz0, ix1, iz1, r);
+    if (d === 'A') {
+      this.arena({ x0: ix0 + 1, z0: iz0 + 1, x1: ix1 - 1, z1: iz1 - 1 }, r);
+      for (const [x, z] of [[ix0 + 1.5, iz0 + 1.5], [ix1 - 1.5, iz0 + 1.5], [ix0 + 1.5, iz1 - 1.5], [ix1 - 1.5, iz1 - 1.5]]) this.palm(x, 0.15, z, r);
+      return;
+    }
+    if (d === 'F') {
+      if ((i + j) % 2 === 0) {
+        this.supertall({ x0: ix0 + 11, z0: iz0 + 11, x1: ix1 - 11, z1: iz1 - 11 }, r);
+        this.plazaRing(ix0, iz0, ix1, iz1, 9, r);
+      } else {
+        const mx = (ix0 + ix1) / 2, mz = (iz0 + iz1) / 2;
+        this.supertall({ x0: ix0 + 1, z0: iz0 + 1, x1: mx - 3, z1: mz - 3 }, r);
+        this.supertall({ x0: mx + 3, z0: mz + 3, x1: ix1 - 1, z1: iz1 - 1 }, r);
+        this.tower({ x0: mx + 4, z0: iz0 + 2, x1: ix1 - 2, z1: mz - 4 }, r);
+        this.plazaDecor(ix0 + 4, mz + 4, mx - 4, iz1 - 4, r);
+      }
+      return;
+    }
     if (d === 'D') {
       const layout = r.int(0, 2);
       if (layout === 0) {
@@ -1166,17 +1506,50 @@ export class City {
     }
     // low hills far away to the west, north and south
     const r = rng(77);
-    for (let k = 0; k < 26; k++) {
-      const a = r.range(0.45, 2.7) * Math.PI, d = r.range(2200, 4200);
-      const x = -400 + Math.cos(a) * d, z = Math.sin(a) * d * 1.2;
-      if (x > 200) continue;
-      const g = new THREE.ConeGeometry(r.range(380, 900), r.range(90, 260), 9, 1);
+    for (let k = 0; k < 40; k++) {
+      const a = r.range(0.45, 2.7) * Math.PI, d = r.range(2600, 5200);
+      const x = -700 + Math.cos(a) * d, z = Math.sin(a) * d * 1.1;
+      const R = r.range(380, 900), H = r.range(90, 260);
+      // keep them off the base, the highway and the town (where the cone comes out of the ground)
+      const r0 = (R * (40 + H / 2)) / H;
+      const ox = Math.max(BOUNDS.x0 - x, 0, x - BOUNDS.x1), oz = Math.max(BOUNDS.z0 - z, 0, z - BOUNDS.z1);
+      if (x > 200 || Math.hypot(ox, oz) < r0 + 120) continue;
+      const g = new THREE.ConeGeometry(R, H, 9, 1);
       gb.addGeometry(g, new THREE.Matrix4().makeTranslation(x, 40, z), c.setRGB(0.47, 0.53, 0.36).offsetHSL(0, 0, r.range(-0.05, 0.05)));
     }
     this.mats.land = new THREE.MeshStandardMaterial({ vertexColors: true, map: this.mats.grass.map, roughness: 1 });
     const m = new THREE.Mesh(lean(gb.geometry()), this.mats.land);
     m.receiveShadow = true;
     this.scene.add(m);
+  }
+
+  // trees and scrub on the land round the town (in clumps), off the roads, the airport and the base
+  countryside(r) {
+    const free = (x, z, pad) => {
+      if (x > BEACH_X - 20) return false;
+      if (x > X0 - PITCH - 10 - pad && z > Z0 - PITCH - 10 - pad && z < ZE + PITCH + 10 + pad) return false; // the town
+      if (x > AIRPORT.x0 - pad && x < AIRPORT.x1 + pad && z > AIRPORT.z0 - pad && z < AIRPORT.z1 + pad) return false;
+      if (x > BASE.x0 - pad && x < BASE.x1 + pad && z > BASE.z0 - pad && z < BASE.z1 + pad) return false;
+      if (Math.abs(hwDist(x, z)) < HWY.HW + 8 + pad) return false;
+      if (LINKS.some((L) => x > L.x0 - 6 - pad && x < L.x1 + 6 + pad && z > L.z0 - 6 - pad && z < L.z1 + 6 + pad)) return false;
+      return true;
+    };
+    const n = this.q.low ? 70 : 150;
+    for (let k = 0; k < n; k++) {
+      const cx = r.range(BOUNDS.x0 - 300, BEACH_X), cz = r.range(BOUNDS.z0 - 300, BOUNDS.z1 + 300);
+      if (!free(cx, cz, 10)) continue;
+      const m = r.int(4, 12), spread = r.range(14, 40);
+      for (let i = 0; i < m; i++) {
+        const x = cx + r.range(-spread, spread), z = cz + r.range(-spread, spread);
+        if (!free(x, z, 2)) continue;
+        this.at(x, z);
+        if (r() < 0.3) this.palm(x, -0.02, z, r);
+        else {
+          this.inst.tree.add(x, -0.02, z, r() * 6.28, r.range(0.8, 1.5));
+          this.addCircle(x, z, 0.35, 5);
+        }
+      }
+    }
   }
 
   // ------------------------------------------------------------------ beach & pier
@@ -1252,9 +1625,9 @@ export class City {
     }
     // lifeguard towers
     const lg = ['#ff9ec7', '#8fe3cf', '#ffe066', '#9ec9ff', '#c5a3ff', '#ffb38a', '#a3f7b5'];
-    [-290, -200, -110, 60, 150, 225, 310].forEach((z, k) => {
+    [-700, -610, -520, -430, -290, -200, -110, 60, 150, 225, 310, 440, 530, 620, 710].forEach((z, k) => {
       const x = 300;
-      const m2 = new THREE.Mesh(P.lifeguardGeometry(lg[k]), this.mats.trim);
+      const m2 = new THREE.Mesh(P.lifeguardGeometry(lg[k % lg.length]), this.mats.trim);
       m2.position.set(x, sandH(x), z);
       m2.castShadow = m2.receiveShadow = true;
       this.scene.add(m2);
@@ -1452,6 +1825,7 @@ export class City {
   async build(progress) {
     const r = rng(2026);
     this.makeMaterials();
+    this.registerBuildings();
     this.hotelCount = 0;
     this.beacons = [];
     progress('Painting the streets', 0.18);
@@ -1473,24 +1847,30 @@ export class City {
       for (let i = -1; i < NX; i++) this.block(i, j, r);
       if (j % 2) await nextFrame();
     }
-    // the ends of the streets that lead out of town (all but the airport road) are paved over
-    for (let k = 0; k <= NX; k++) {
+    // the ends of the streets that lead out of town are paved over (but for the airport road and the
+    // three avenues that go on out to the highway)
+    const pave = (x0, z0, x1, z1) => {
+      this.sidewalkBlock(x0, z0, x1, z1);
+      this.raise(x0, z0, x1, z1, 0.15);
+    };
+    for (let k = 0; k < NX; k++) {
       const c = roadX(k);
+      if (LINKS.some((L) => L.axis === 'z' && c > L.x0 && c < L.x1)) continue;
       this.at(c, Z0 - 40);
-      if (k < NX) this.sidewalkBlock(c - 6, Z0 - 78, c + 6, Z0 - 6);
+      pave(c - 6, Z0 - 78, c + 6, Z0 - 6);
       this.at(c, ZE + 40);
-      if (k < NX) this.sidewalkBlock(c - 6, ZE + 6, c + 6, ZE + 78);
+      pave(c - 6, ZE + 6, c + 6, ZE + 78);
     }
     for (let k = 0; k <= NZ; k++) {
       const c = roadZ(k);
       this.at(X0 - 40, c);
-      if (Math.abs(c) > 1) this.sidewalkBlock(roadX(-1) - 6, c - 6, X0 - 6, c + 6);
+      if (Math.abs(c) > 1) pave(roadX(-1) - 6, c - 6, X0 - 6, c + 6);
     }
     // a strip between the warehouses and the airport fence
     this.at(roadX(-1), -200);
-    this.sidewalkBlock(AIRPORT.x1, Z0 - 78, roadX(-1) + 6, -6);
+    pave(AIRPORT.x1, Z0 - 78, roadX(-1) + 6, -6);
     this.at(roadX(-1), 200);
-    this.sidewalkBlock(AIRPORT.x1, 6, roadX(-1) + 6, ZE + 78);
+    pave(AIRPORT.x1, 6, roadX(-1) + 6, ZE + 78);
     progress('Planting palm trees', 0.4);
     await nextFrame();
     this.signalsAt();
@@ -1519,6 +1899,8 @@ export class City {
         }
       }
     if (this.onBuild) await this.onBuild(r); // the airport
+    for (const b of this.builders) await b(r); // the highway, the base
+    this.countryside(r);
 
     // ------- walls and floors: one mesh per material
     for (const [mat, gb] of this.buckets) {
@@ -1667,8 +2049,8 @@ export class City {
 
   // top-down map picture for the minimap
   minimap() {
-    const S = this.q.low ? 1536 : 2048;
-    this.mapBox = { x0: AIRPORT.x0 - 30, z0: -860, size: 1720 };
+    const S = this.q.low ? 2048 : 3072;
+    this.mapBox = { x0: BASE.x0 - 40, z0: -1450, size: 2900 };
     const c = T.canvas(S);
     const g = c.getContext('2d');
     const k = S / this.mapBox.size;
@@ -1677,11 +2059,12 @@ export class City {
     g.fillStyle = '#9aa476'; // the land
     g.fillRect(0, 0, S, S);
     g.fillStyle = '#2a8fb5';
-    rect(WATERLINE, -2000, 3000, 2000);
+    rect(WATERLINE, -3000, 4000, 3000);
     g.fillStyle = '#e8d6a6';
-    rect(BEACH_X, -2000, WATERLINE, 2000);
+    rect(BEACH_X, -3000, WATERLINE, 3000);
     g.fillStyle = '#3a3e46';
     rect(AIRPORT.x1, Z0 - 90, PROM_X, ZE + 90);
+    for (const p of this.mapPainters) p(g, rect, k, 'under');
     g.fillStyle = '#9a968e';
     for (let j = -1; j <= NZ; j++)
       for (let i = -1; i < NX; i++) rect(roadX(i) + 6, roadZ(j) + 6, roadX(i + 1) - 6, roadZ(j + 1) - 6);
@@ -1697,6 +2080,7 @@ export class City {
     g.fillStyle = '#8a6a46';
     g.fillRect(X(PIER.x0), Z(-PIER.hw), (PIER.x1 - PIER.x0) * k, PIER.hw * 2 * k);
     g.fillRect(X(PIER.endX), Z(-PIER.endHW), (PIER.x1 - PIER.endX) * k, PIER.endHW * 2 * k);
+    for (const p of this.mapPainters) p(g, rect, k, 'over');
     this.mapCanvas = c;
   }
 }

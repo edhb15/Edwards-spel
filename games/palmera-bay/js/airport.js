@@ -4,7 +4,7 @@
 import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
 import { GB, col } from './geo.js';
-import { AIRPORT } from './city.js';
+import { AIRPORT, gridZ } from './city.js';
 import { rng } from './util.js';
 
 // the layout (x grows to the east, towards town; z to the south)
@@ -740,7 +740,8 @@ export class Airport {
 
   // walkers: from the end of town along the road in to the terminal, and around inside
   nav(node, link, C) {
-    const a = C(-1, 3).sw, b = C(-1, 4).nw;
+    const j0 = Math.round(gridZ(0)); // the airport road is the street at z = 0
+    const a = C(-1, j0 - 1).sw, b = C(-1, j0).nw;
     const chainN = [], chainS = [];
     for (let x = -592; x >= -636; x -= 11) {
       chainN.push(node(x, -7.8));

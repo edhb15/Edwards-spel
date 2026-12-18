@@ -4,7 +4,7 @@
 import * as THREE from '../lib/three.min.js';
 import { GB } from './geo.js';
 import { rng, clamp, lerp, damp, wrapAngle, R as RAND } from './util.js';
-import { roadX, roadZ, NX, NZ, groundHeight, WATERLINE, clampWorld } from './city.js';
+import { roadX, roadZ, NX, NZ, groundHeight, WATERLINE, clampWorld, hwFrame, HW_LANES, hwDeckY, hwHeight } from './city.js';
 import * as T from './textures.js';
 
 // ------------------------------------------------------------------ models
@@ -266,7 +266,24 @@ function buildNetwork() {
       lane.turns.push(path);
     }
   }
-  return { lanes: [...lanes.values()], byKey: lanes, key };
+  // the highway: each lane is a loop of long pieces, one after the other (no lights, no turns)
+  const hw = [];
+  const F = hwFrame(8, 28), n = F.length, SEG = 25;
+  for (const o of HW_LANES) {
+    let pts = F.map((f) => [f.x + f.nx * o, f.z + f.nz * o]);
+    if (o > 0) pts = pts.reverse(); // the outer lanes go round the other way
+    const segs = [];
+    for (let k = 0; k < n; k += SEG) {
+      const sp = [];
+      for (let m = k; m <= Math.min(k + SEG, n); m++) sp.push(pts[m % n]);
+      const path = new Path(sp);
+      Object.assign(path, { kind: 'hw', turns: [], lane: o });
+      segs.push(path);
+    }
+    segs.forEach((p, i) => (p.nextSeg = segs[(i + 1) % segs.length]));
+    hw.push(...segs);
+  }
+  return { lanes: [...lanes.values(), ...hw], byKey: lanes, key };
 }
 
 // ------------------------------------------------------------------ the car system
@@ -491,7 +508,7 @@ export class Cars {
       const j = Math.floor(r() * (i + 1));
       [spots[i], spots[j]] = [spots[j], spots[i]];
     }
-    const nParked = this.q.low ? 70 : 140;
+    const nParked = this.q.low ? 100 : 220;
     let placed = 0;
     for (const sp of spots) {
       if (placed >= nParked) break;
@@ -505,7 +522,7 @@ export class Cars {
       placed++;
     }
     // traffic
-    const nTraffic = this.q.low ? 16 : 30;
+    const nTraffic = this.q.low ? 20 : 40;
     for (let k = 0; k < nTraffic; k++) {
       const taxi = r() < 0.12;
       const car = this.makeCar(taxi ? 0 : this.randomModel(r), taxi ? '#f2c230' : r.pick(PAINT), taxi);
@@ -518,7 +535,7 @@ export class Cars {
   placeOnLane(car, playerPos, r = Math.random, initial = false, avoidView = null) {
     // only lanes that come near the right distance (the town is big: random picks mostly miss)
     const lanes = this.net.lanes.filter((l) => {
-      const [a, b] = l.pts, mx = (a[0] + b[0]) / 2 - playerPos.x, mz = (a[1] + b[1]) / 2 - playerPos.z;
+      const a = l.pts[0], b = l.pts[l.pts.length - 1], mx = (a[0] + b[0]) / 2 - playerPos.x, mz = (a[1] + b[1]) / 2 - playerPos.z;
       return Math.hypot(mx, mz) < 230 + l.length / 2;
     });
     if (!lanes.length) return false;
@@ -531,7 +548,7 @@ export class Cars {
       if (avoidView && avoidView(_o.x, _o.z)) continue;
       if (lane.cars.some((c) => Math.abs(c.s - s) < 12)) continue;
       this.setPath(car, lane, s);
-      car.v = car.vmax * 0.7;
+      car.v = car.vmax * (lane.kind === 'hw' ? 1.8 : 0.7);
       return true;
     }
     return false;
@@ -550,13 +567,15 @@ export class Cars {
         const opts = path.turns;
         const straight = opts.find((t) => t.type === 'straight');
         car.next = straight && Math.random() < 0.55 ? straight : opts[Math.floor(Math.random() * opts.length)];
-      } else car.next = path.out;
+      } else if (path.kind === 'hw') car.next = path.nextSeg;
+      else car.next = path.out;
     }
   }
 
   // distance to the nearest thing ahead of a traffic car on its route
   gapAhead(car, ctx) {
-    let best = 60;
+    const far = car.path.kind === 'hw' ? 140 : 60;
+    let best = far;
     const half = car.len / 2;
     const scan = (path, offset) => {
       for (const o of path.cars) {
@@ -569,7 +588,7 @@ export class Cars {
     };
     scan(car.path, 0);
     const rest = car.path.length - car.s;
-    if (car.next && rest < 60) {
+    if (car.next && rest < far) {
       scan(car.next, rest);
       if (car.next.kind === 'turn' && car.next.out && rest + car.next.length < 60) scan(car.next.out, rest + car.next.length);
     }
@@ -684,9 +703,10 @@ export class Cars {
 
   drive(car, dt, ctx) {
     const gap = this.gapAhead(car, ctx);
-    let target = car.vmax;
+    const hw = car.path.kind === 'hw';
+    let target = hw ? car.vmax * 2.25 : car.vmax; // 85-115 km/h on the highway
     if (car.path.kind === 'turn' && car.path.type !== 'straight') target = Math.min(target, 6.5);
-    else if (car.next && car.next.type !== 'straight' && car.path.length - car.s < 18) target = Math.min(target, 7.5);
+    else if (car.path.kind === 'lane' && car.next && car.next.type !== 'straight' && car.path.length - car.s < 18) target = Math.min(target, 7.5);
     const vGap = Math.sqrt(Math.max(0, 2 * 4.2 * Math.max(0, gap - 1.5)));
     target = Math.min(target, vGap);
     const acc = target > car.v ? 2.2 : -7;
@@ -717,7 +737,7 @@ export class Cars {
     car.roll = damp(car.roll, clamp(turn * car.v * 0.012, -0.05, 0.05), 5, dt);
     car.pitch = damp(car.pitch, clamp(-(car.v - prev) / Math.max(dt, 1e-3) * 0.005, -0.03, 0.03), 5, dt);
     car.steer = clamp(turn * 0.35, -0.5, 0.5);
-    car.y = 0;
+    car.y = hw ? hwDeckY(car.x) : 0;
     car.wheelRot += (car.v * dt) / car.m.wheelR;
     car.dirty = true;
   }
@@ -734,7 +754,7 @@ export class Cars {
     if (brk > 0) a -= fwd > 0.5 ? 14 * brk : 5 * brk;
     if (!thr && !brk) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 1.6 + Math.abs(fwd) * 0.03);
     if (input.handbrake) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 9);
-    const onSand = car.x > 266;
+    const onSand = car.x > 266 && hwHeight(car.x, car.z) === null;
     if (onSand) a -= fwd * 0.6;
     car.v = clamp(car.v + a * dt, -9, maxV);
     car.brake = brk > 0 || input.handbrake ? 1 : 0;
@@ -794,7 +814,7 @@ export class Cars {
       if (touched && ctx.onCarHit) ctx.onCarHit(o, Math.abs(car.v - o.v * Math.cos(o.h - car.h)));
     }
     // keep out of the deep sea, and inside the world
-    if (car.x > WATERLINE + 4) {
+    if (car.x > WATERLINE + 4 && hwHeight(car.x, car.z) === null) {
       car.x = WATERLINE + 4;
       hit = Math.max(hit, 0.5);
     }

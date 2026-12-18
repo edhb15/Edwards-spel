@@ -6,6 +6,9 @@
 // textures are painted on a canvas when the game starts. Smoke is lit like the rest of the city
 // (bright by day, dark at night) and glows orange from the fire inside it. A light flashes with
 // explosions and shots, and burning cars light up the street at night (not on phones).
+// People bleed when they are shot or killed: a spray of drops that land and leave little splats,
+// and a pool that slowly spreads under a body (marks on the ground have their own batch, so the
+// smoke never pushes them out). It can be turned off in the pause menu (Blood).
 import * as THREE from '../lib/three.min.js';
 import { groundHeight, WATER_Y } from './city.js';
 import { clamp, rng } from './util.js';
@@ -16,8 +19,8 @@ const Z = new THREE.Vector3(0, 0, 1), _e = new THREE.Euler();
 const R = (a, b) => a + Math.random() * (b - a);
 const WIND_X = -0.8, WIND_Z = 0.3; // a sea breeze, blowing inland
 
-// atlas cells (4 x 2)
-const PUFF = [0, 1, 2, 3], DOT = 4, STAR = 5, SCORCH = 6, RING = 7;
+// atlas cells (4 x 4)
+const PUFF = [0, 1, 2, 3], DOT = 4, STAR = 5, SCORCH = 6, RING = 7, POOL = 8, SPLAT = 9, DROP = 10, SMEAR = 11;
 const puffCell = () => PUFF[(Math.random() * 4) | 0];
 
 // colour over life (r, g, b can go above 1: it glows)
@@ -41,10 +44,10 @@ const smooth = (a, b, x) => {
 function atlas() {
   const C = 128, cv = document.createElement('canvas');
   cv.width = C * 4;
-  cv.height = C * 2;
+  cv.height = C * 4;
   const g = cv.getContext('2d');
   // cells 0-3 are in the bottom row of the canvas (the texture is flipped)
-  const at = (cell) => [(cell % 4) * C + C / 2, (cell < 4 ? 1 : 0) * C + C / 2];
+  const at = (cell) => [(cell % 4) * C + C / 2, (3 - Math.floor(cell / 4)) * C + C / 2];
   const blob = (x, y, r, rgb, a) => {
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, `rgba(${rgb},${a})`);
@@ -156,6 +159,88 @@ function atlas() {
     g.fillStyle = gr;
     g.fillRect(cx - C / 2, cy - C / 2, C, C);
   }
+  // blood: a pool with a darker rim and a glossy middle, splats of drops, a single drop, a smear
+  {
+    const [cx, cy] = at(POOL), r = rng(311);
+    g.save();
+    g.beginPath();
+    g.rect(cx - C / 2, cy - C / 2, C, C);
+    g.clip();
+    // an uneven puddle: overlapping blobs, solid in the middle
+    for (let i = 0; i < 26; i++) {
+      const a = r() * 6.283, d = Math.pow(r(), 0.8) * C * 0.2;
+      const rr = C * (0.1 + r() * 0.12);
+      g.fillStyle = 'rgba(255,255,255,1)';
+      g.beginPath();
+      g.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d, rr, rr * (0.7 + r() * 0.3), r() * 3, 0, 7);
+      g.fill();
+    }
+    // runs out from the edge
+    for (let i = 0; i < 7; i++) {
+      const a = r() * 6.283, d0 = C * 0.22, L = C * (0.05 + r() * 0.16);
+      g.strokeStyle = 'rgba(255,255,255,1)';
+      g.lineWidth = 3 + r() * 6;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0);
+      g.lineTo(cx + Math.cos(a) * (d0 + L), cy + Math.sin(a) * (d0 + L));
+      g.stroke();
+    }
+    // the rim dries darker, the middle is wet: a little lighter (the shader multiplies by the colour)
+    g.globalCompositeOperation = 'source-atop';
+    const gr = g.createRadialGradient(cx - C * 0.04, cy - C * 0.05, 0, cx, cy, C * 0.42);
+    gr.addColorStop(0, 'rgba(255,235,235,1)');
+    gr.addColorStop(0.55, 'rgba(225,205,205,1)');
+    gr.addColorStop(1, 'rgba(120,95,95,1)');
+    g.fillStyle = gr;
+    g.fillRect(cx - C / 2, cy - C / 2, C, C);
+    g.globalCompositeOperation = 'source-over';
+    g.restore();
+  }
+  {
+    const [cx, cy] = at(SPLAT), r = rng(77);
+    g.save();
+    g.beginPath();
+    g.rect(cx - C / 2, cy - C / 2, C, C);
+    g.clip();
+    g.fillStyle = 'rgba(255,255,255,1)';
+    g.beginPath();
+    g.arc(cx, cy, C * 0.11, 0, 7);
+    g.fill();
+    for (let i = 0; i < 30; i++) {
+      const a = r() * 6.283, d = C * (0.08 + Math.pow(r(), 1.6) * 0.36), rr = C * (0.008 + r() * 0.035) * (1 - d / (C * 0.5));
+      g.beginPath();
+      g.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d, rr * 1.8, rr, a, 0, 7);
+      g.fill();
+    }
+    g.restore();
+  }
+  {
+    const [cx, cy] = at(DROP);
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, C * 0.42);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.6, 'rgba(255,255,255,0.95)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(cx, cy, C * 0.42, 0, 7);
+    g.fill();
+  }
+  {
+    const [cx, cy] = at(SMEAR), r = rng(19);
+    g.save();
+    g.beginPath();
+    g.rect(cx - C / 2, cy - C / 2, C, C);
+    g.clip();
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    for (let i = 0; i < 14; i++) {
+      const y = cy + (r() - 0.5) * C * 0.22, x0 = cx - C * 0.4 + r() * C * 0.1, x1 = cx + C * (0.05 + r() * 0.35);
+      g.beginPath();
+      g.ellipse((x0 + x1) / 2, y, (x1 - x0) / 2, C * (0.012 + r() * 0.03), 0, 0, 7);
+      g.fill();
+    }
+    g.restore();
+  }
   const tex = new THREE.CanvasTexture(cv);
   tex.anisotropy = 2;
   return tex;
@@ -185,7 +270,7 @@ void main() {
       mvPosition.xy += vec2(c.x * cs - c.y * sn, c.x * sn + c.y * cs) * s;
     }
   }
-  vUv = (vec2(mod(aC.y, 4.0), floor(aC.y / 4.0)) + uv) * vec2(0.25, 0.5);
+  vUv = (vec2(mod(aC.y, 4.0), floor(aC.y / 4.0)) + uv) * vec2(0.25, 0.25);
   vCol = aB;
   // fade out what comes right up to the camera
   vCol.a *= smoothstep(0.15, 0.8 + s * 0.3, -mvPosition.z);
@@ -266,7 +351,7 @@ class Sprites {
 function P(o) {
   return Object.assign({ t: 0, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 1, grow: 1, rot: Math.random() * 6.283, spin: 0, cell: DOT,
     drag: 0, grav: 0, buoy: 0, wind: 0, a: 1, fin: 0.05, fout: 0.6, r: 1, g: 1, b: 1, r1: null, ramp: null, heat: 0, heatT: 0.3,
-    stretch: 0, flat: 0, keep: false, bounce: 0, fy: -99, lift: 0.32 }, o);
+    stretch: 0, flat: 0, keep: false, bounce: 0, fy: -99, lift: 0.32, gT: 0 }, o);
 }
 const _col = [0, 0, 0];
 
@@ -281,6 +366,14 @@ export class FX {
     this.uLight = new THREE.Color(1, 1, 1);
     this.smoke = new Sprites(scene, tex, this.uLight, this.q.low ? 380 : 640, false, 4);
     this.glow = new Sprites(scene, tex, this.uLight, this.q.low ? 480 : 800, true, 5);
+    // marks on the ground that stay a while (blood)
+    this.marks = new Sprites(scene, tex, this.uLight, this.q.low ? 90 : 180, false, 3);
+    this.marks.mesh.material.polygonOffset = true;
+    this.marks.mesh.material.polygonOffsetFactor = -2;
+    this.marks.mesh.material.polygonOffsetUnits = -2;
+    this.bloodOn = true;
+    this.P = P; // (destroy.js makes its own dust)
+    this.puffCell = puffCell;
     // solid bits that fly about: debris and chips of stone
     const dm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.2, flatShading: true });
     this.debris = { im: new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), dm, 200), list: [], cap: 200 };
@@ -359,6 +452,9 @@ export class FX {
       }
       this.glow.add(P({ x: x + nx * 0.05, y: y + ny * 0.05, z: z + nz * 0.05, life: 0.06, size: 0.22, cell: STAR, r: 3, g: 2.4, b: 1.4, fin: 0, fout: 0.2 }));
       this.puff(x + nx * 0.1, y + ny * 0.1, z + nz * 0.1, nx * 0.8, ny * 0.8 + 0.4, nz * 0.8, 0.9, 0.1, 0.55, 4, 0, 2, 0.4);
+    } else if (kind === 'person' && this.bloodOn) {
+      // the bullet goes on through: a spray out of the far side, a little back toward the gun
+      this.blood(x, y, z, -nx, -ny, -nz, 1);
     } else if (kind === 'person') {
       for (let i = 0; i < 6; i++) {
         const a = Math.random() * 6.28;
@@ -411,6 +507,68 @@ export class FX {
     const D = this.debris;
     if (D.list.length >= D.cap) D.list.shift();
     D.list.push({ x, y, z, vx, vy, vz, t: 0, life, size, sx, sy, sz, color, trail, trailT: 0, rx: R(0, 6), ry: R(0, 6), rz: R(0, 6), wx: R(-9, 9), wy: R(-9, 9), wz: R(-9, 9), fy: groundHeight(x, z), rest: false });
+  }
+
+  // ------------------------------------------------------------------ blood
+  // a spray of blood from (x, y, z), mostly along (dx, dy, dz): fine mist, drops that fly and fall,
+  // and where the drops land a splat on the ground (they are worked out now and appear on time)
+  blood(x, y, z, dx, dy, dz, amount = 1) {
+    if (!this.bloodOn) return;
+    const L = Math.hypot(dx, dy, dz) || 1;
+    dx /= L;
+    dy /= L;
+    dz /= L;
+    const gy = groundHeight(x, z);
+    const n = Math.round((this.q.low ? 10 : 18) * amount);
+    for (let i = 0; i < n; i++) {
+      const back = i < n * 0.2 ? -0.5 : 1; // a little comes back out of the entry wound
+      const sp = R(2.5, 7) * (back < 0 ? 0.45 : 1) * Math.sqrt(amount);
+      const vx = (dx * back + R(-0.45, 0.45)) * sp, vy = (dy * back + R(-0.15, 0.55)) * sp, vz = (dz * back + R(-0.45, 0.45)) * sp;
+      const life = R(0.5, 1.1);
+      this.smoke.add(P({ x, y, z, vx, vy, vz, life, size: R(0.025, 0.06), cell: DROP, grav: -9.8, stretch: 0.025, r: 0.42, g: 0.02, b: 0.03, a: 1, fin: 0, fout: 0.85, fy: gy, lift: 0 }));
+      // where it lands (no drag on drops: a plain throw)
+      if (i % 3 === 0) {
+        const h = y - gy, t = (vy + Math.sqrt(vy * vy + 2 * 9.8 * Math.max(h, 0))) / 9.8;
+        if (t > 0 && t < life + 0.4) this.splat(x + vx * t, z + vz * t, R(0.12, 0.3) * Math.sqrt(amount), t, SPLAT);
+      }
+    }
+    // a puff of fine red mist
+    for (let i = 0; i < 2 + amount; i++)
+      this.smoke.add(P({ x: x + dx * 0.15, y: y + dy * 0.15, z: z + dz * 0.15, vx: dx * R(0.8, 2), vy: dy * R(0.8, 2) + 0.2, vz: dz * R(0.8, 2), life: R(0.35, 0.6), size: R(0.12, 0.2) * Math.sqrt(amount),
+        grow: R(3, 4.5), drag: 3.5, cell: puffCell(), spin: R(-1, 1), r: 0.45, g: 0.04, b: 0.05, a: 0.55, fin: 0.02, fout: 0.3, fy: gy }));
+  }
+  // a mark on the ground (in `delay` seconds)
+  splat(x, z, size, delay = 0, cell = SPLAT, life = 70) {
+    if (!this.bloodOn) return;
+    const y = groundHeight(x, z);
+    if (y < WATER_Y - 0.05) return;
+    this.marks.add(P({ x, y: y + 0.035, z, t: -delay, life, size, grow: 1.15, gT: 0.25, rot: R(0, 6.283), cell, flat: 1, keep: true, r: 0.3, g: 0.012, b: 0.02, a: 0.92, fin: 0.004, fout: 0.85 }));
+  }
+  // a pool of blood spreading slowly under somebody lying on the ground
+  bloodPool(x, z, size = 1, delay = 0) {
+    if (!this.bloodOn) return;
+    const y = groundHeight(x, z);
+    if (y < WATER_Y - 0.05) return; // the sea washes it away
+    this.marks.add(P({ x, y: y + 0.04, z, t: -delay, life: 110, size: 0.35 * size, grow: 4.2, gT: R(7, 11), rot: R(0, 6.283), cell: POOL, flat: 1, keep: true,
+      r: 0.26, g: 0.008, b: 0.016, a: 0.95, fin: 0.002, fout: 0.88 }));
+    // a few smears and drops round it
+    for (let i = 0; i < 3; i++) {
+      const a = R(0, 6.283), d = R(0.4, 1.1) * size;
+      this.marks.add(P({ x: x + Math.cos(a) * d, y: y + 0.038, z: z + Math.sin(a) * d, t: -delay, life: 100, size: R(0.25, 0.55) * size, grow: 1.1, gT: 0.5, rot: a, cell: i ? SPLAT : SMEAR, flat: 1, keep: true,
+        r: 0.3, g: 0.012, b: 0.02, a: 0.9, fin: 0.004, fout: 0.88 }));
+    }
+  }
+  // somebody caught in a blast or crushed: blood thrown all round, and splats on the ground
+  bloodBurst(x, y, z, amount = 1.5) {
+    if (!this.bloodOn) return;
+    for (let k = 0; k < 3; k++) {
+      const a = R(0, 6.283);
+      this.blood(x, y, z, Math.cos(a), R(0.2, 0.8), Math.sin(a), amount / 2);
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = R(0, 6.283), d = R(0.4, 1.8);
+      this.splat(x + Math.cos(a) * d, z + Math.sin(a) * d, R(0.3, 0.7), R(0.2, 0.6), SPLAT);
+    }
   }
 
   // ------------------------------------------------------------------ a car blows up
@@ -546,6 +704,7 @@ export class FX {
     this.stepDebris(dt);
     this.step(this.glow, dt, false);
     this.step(this.smoke, dt, true);
+    this.step(this.marks, dt, false);
     this.stepTracers(dt);
     this.stepLight(dt);
   }
@@ -634,8 +793,8 @@ export class FX {
     let k = 0;
     for (const p of list) {
       if (p.t < 0) continue;
-      const f = p.t / p.life;
-      const s = p.size * (1 + (p.grow - 1) * (1 - (1 - f) * (1 - f)));
+      const f = p.t / p.life, fg = p.gT ? Math.min(1, p.t / p.gT) : f;
+      const s = p.size * (1 + (p.grow - 1) * (1 - (1 - fg) * (1 - fg)));
       const al = p.a * (p.fin > 0 ? smooth(0, p.fin, f) : 1) * (1 - smooth(p.fout, 1, f));
       if (al <= 0.003) continue;
       if (p.ramp) ramp(p.ramp, f, _col);

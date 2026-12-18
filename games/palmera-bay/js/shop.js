@@ -70,7 +70,9 @@ export class Shops {
     this.owned = new Set();
     const saved = store('palmera:biz');
     if (Array.isArray(saved)) for (const b of saved) {
-      const U = this.city && this.city.units[b && b.i];
+      let U = this.city && this.city.units[b && b.i];
+      // (the town has grown since some were bought, so look for it by its name if it has moved)
+      if (this.city && b && (!U || U.name !== b.name)) U = this.city.units.find((u) => u.name === b.name && !this.owned.has(u));
       if (U && U.name === b.name) this.owned.add(U);
     }
   }

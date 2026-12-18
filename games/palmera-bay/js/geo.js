@@ -36,6 +36,17 @@ class Grow {
   }
 }
 
+// Every vertex remembers which building it belongs to (0: none), so that a building can fall down
+// on its own even though a whole district is one mesh (see destroy.js). tag(id) sets the building
+// that the next vertices go to, whichever builder they are added to.
+let TAG = 0;
+export function tag(id = 0) {
+  const was = TAG;
+  TAG = id;
+  return was;
+}
+export const tagNow = () => TAG;
+
 export class GB {
   constructor(colors = false) {
     this.p = new Grow(Float32Array);
@@ -43,11 +54,19 @@ export class GB {
     this.u = new Grow(Float32Array);
     this.c = colors ? new Grow(Float32Array) : null;
     this.i = new Grow(Uint32Array);
+    this.b = null; // building ids (made the first time a tagged vertex comes in)
   }
   get count() {
     return this.p.length / 3;
   }
   vert(x, y, z, nx, ny, nz, u, v, col) {
+    if (TAG || this.b) {
+      if (!this.b) {
+        this.b = new Grow(Float32Array);
+        for (let k = this.p.length / 3; k > 0; k--) this.b.push(0);
+      }
+      this.b.push(TAG);
+    }
     this.p.push(x, y, z);
     this.n.push(nx, ny, nz);
     this.u.push(u, v);
@@ -195,6 +214,7 @@ export class GB {
     g.setAttribute('normal', new THREE.BufferAttribute(this.n.take(), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(this.u.take(), 2));
     if (this.c) g.setAttribute('color', new THREE.BufferAttribute(this.c.take(), 3));
+    if (this.b) g.setAttribute('bid', new THREE.BufferAttribute(this.b.take(), 1));
     g.setIndex(new THREE.BufferAttribute(this.count > 65535 ? this.i.take() : this.i.take(Uint16Array), 1));
     g.computeBoundingSphere();
     g.computeBoundingBox();

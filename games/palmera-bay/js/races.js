@@ -2,16 +2,19 @@
 // glowing checkpoints at the crossings against the clock. Gold, silver and bronze times pay cash and
 // your best times are kept.
 import * as THREE from '../lib/three.min.js';
-import { roadX, roadZ, NX, NZ, groundHeight } from './city.js';
+import { roadX, roadZ, gridZ, NX, NZ, groundHeight } from './city.js';
 import { clamp } from './util.js';
 
-// a: the crossing you start from, b: the first checkpoint (the start beam is half way between them)
+// a: the crossing you start from, b: the first checkpoint (the start beam is half way between them).
+// The rows are as they were when the town was 8 blocks from north to south (the street at z = 0 was
+// row 4). The town has grown to the north since, so ROW moves them onto the grid as it is now.
+const ROW = Math.round(gridZ(0)) - 4;
 const RACES = [
   { name: 'Palm Sprint', a: [2, 2], b: [3, 2], steps: 10, seed: 11 },
   { name: 'Harbor Dash', a: [6, 1], b: [6, 2], steps: 12, seed: 5 },
   { name: 'Sunset Loop', a: [1, 6], b: [2, 6], steps: 11, seed: 23 },
   { name: 'Neon Mile', a: [7, 6], b: [7, 5], steps: 14, seed: 42 },
-];
+].map((R) => ({ ...R, a: [R.a[0], R.a[1] + ROW], b: [R.b[0], R.b[1] + ROW] }));
 const MEDALS = [
   { icon: '🥇', name: 'Gold', pay: 1 },
   { icon: '🥈', name: 'Silver', pay: 0.6 },
@@ -34,7 +37,8 @@ function rng(seed) {
 // a random drive through the street grid that never comes back to a crossing (the same every time)
 function makeRoute(R) {
   const rnd = rng(R.seed);
-  const ok = (x, z) => x >= 0 && x <= NX && z >= 0 && z <= NZ;
+  // (inside the rows the town had then, so every race keeps its route)
+  const ok = (x, z) => x >= 0 && x <= NX && z >= ROW && z <= Math.min(NZ, ROW + 8);
   for (let tries = 0; tries < 80; tries++) {
     const pts = [R.b];
     const seen = new Set([R.a.join(), R.b.join()]);

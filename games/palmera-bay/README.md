@@ -19,7 +19,7 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 | F | 🚗 | köra en parkerad bil, sno en bil från någon som kör, sno ett flygplan / gå ur |
 | G | ✋ / 🔫 | sno något i en affär, eller råna affären om du håller ett vapen (sikta på expediten går också) |
 | H | 📯 | tuta (sirenen på och av i en polisbil) |
-| Esc | ❚❚ | meny: tid på dygnet, väder, volym, grafik |
+| Esc | ❚❚ | meny: tid på dygnet, väder, volym, grafik, blod på/av |
 
 ### Flyga
 
@@ -31,19 +31,27 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 | ↑ | skjut joysticken uppåt | nosen ner (dyka) |
 | Mellanslag | ⤒ | bromsa på marken |
 | Mushjulet | – | kameran närmare eller längre bort |
+| B eller vänster musknapp | 💣 | släppa en bomb (bara stridsflygplanen) |
 
 Ge full gas, styr ut på landningsbanan och dra nosen uppåt när farten räcker (ett litet plan lyfter vid ungefär 50 knop, ett jetplan vid ungefär 120). Släpper du spaken rätar planet upp sig av sig själv. För att landa: dra ner på gasen, sänk nosen lite och sikta på banan. Planet tar upp nosen själv precis innan hjulen tar i marken. Landar du för hårt, för snett, i vattnet eller flyger in i ett hus kraschar du. Du kan bara gå ur när planet står still på marken.
 
+### Stridsflygplan och bomber
+
+På flygbasen Fort Palmera (🛩️ på kartan) står åtta stridsflygplan uppställda på plattan framför skyddsvärnen. Gå fram till ett och tryck F. Stridsflygplanen är snabba och svänger skarpt, och de har efterbrännkammare som lyser när du ger gas. Under vingarna och kroppen hänger sex bomber. När du flyger visar en röd ring var en bomb skulle slå ner om du släppte den just nu, och raden med 💣 bredvid farten visar hur många du har kvar. Bomberna faller med samma fart som planet och i en båge mot marken, så släpp dem en bit innan du är över målet. Nya bomber laddas av sig själva, snabbare om du står på marken. Ställer du planet på basen igen hamnar det tillbaka på sin plats efter en stund.
+
 ## Vad finns i staden?
 
-- Åtta stadsdelar: Mango Heights (villor), Coral Quarter, Downtown (skyskrapor), Palm Grove Park, Flamingo Park, Sunset Plaza (foodtrucks), Neon Mile (art deco-hotell med neon) och Harbor Yards (lagerhus och containrar). Staden är nu ungefär dubbelt så stor som förut, med fler kvarter åt alla håll, och runt den finns ängar, buskar och torra fält.
+- Många stadsdelar: Mango Heights och North Shore (villor), Coral Quarter, Downtown och Midtown (skyskrapor), **Bayfront** (de allra högsta tornen, runda eller åttkantiga, upp till över 60 våningar, med avsatser, en lysande krona och en spira med rött ljus i toppen), Palm Grove Park, Flamingo Park, Sunset Plaza (foodtrucks), Neon Mile (art deco-hotell med neon), South Point, Harbor Yards (lagerhus och containrar) och **Palmera Arena**, en oval arena med läktare och strålkastare. Staden är mycket större än förut, med fler kvarter åt alla håll och en skyline som syns långt bortifrån. Runt den finns The Glades: ängar, kullar och dungar med träd och palmer.
+- **Motorvägen Palmera Expressway** går runt hela staden: tre filer åt varje håll, mitträcke, vägräcken, gatlyktor, gröna vägskyltar och påfarter från stadens stora avenyer. På östra sidan går den ut över havet på en lång bro på pelare, **Palmera Causeway**. Bilarna kör mycket fortare på motorvägen än inne i stan, och du kan köra där själv.
+- **Flygbasen Fort Palmera** väster om motorvägen, med en egen väg dit: en lång landningsbana med ljus, taxibana, stridsflygplan, skyddsvärn av betong, två hangarer, flygledartorn, högkvarter med flagga, kaserner, verkstad, bränsletankar, radar, vakttorn och ett staket med grind och vaktkur runt alltihop.
 - Strand med parasoller, solstolar, livräddartorn, strandbaren Sandbar och en lång pir.
 - **Flygplatsen Palmera Bay International** väster om staden (✈️ på kartan): en lång landningsbana med ljus, taxibanor, en terminal du kan gå in i (incheckning, sittplatser, kafé, taxfree och en avgångstavla som visar riktiga avgångar), fem gater med jetbryggor, bagagevagnar och tankbilar, flygledartorn med en snurrande radar, två hangarer, småflygplan, en parkering och ett staket runt alltihop.
 - **Flygtrafik:** jetplan från tre påhittade flygbolag stiger ombord, backas ut, taxar till banan, väntar på sin tur, lyfter och flyger iväg över staden. Andra kommer in för landning, bromsar in och taxar till en ledig gate. Avgångstavlan visar BOARDING, TAXIING, DEPARTED och ibland CANCELLED.
 - **Sno ett flygplan:** gå fram till dörren på ett jetplan vid en gate eller till vingen på ett småflygplan och tryck F. Det ger stjärnor. Kraschar du exploderar planet, och skjuter du tillräckligt på ett plan på marken sprängs det också.
+- **Hus som rasar:** alla hus i staden kan förstöras: villor, tegelhus, hotell, lagerhus, skyskrapor, tornen i Bayfront och arenan. En bomb, en raket, en granat, en bil som exploderar eller ett flygplan som kraschar skadar husen runt omkring. Ett skadat hus blir svart av sot, brinner och ryker en stund. Får det tillräckligt mycket skada rasar det: det skakar, lutar sig bort från smällen och sjunker ihop våning för våning, medan väggarna veckas och krossas. Ett stort moln av damm väller ut längs gatorna, bitar av betong och stål flyger iväg och kvar blir en hög med bråte, balkar och betongblock. Små hus rasar av ett par granater eller raketer, de flesta hus av en bomb rakt i taket, och de högsta tornen behöver två eller tre. Den som är i huset, eller står bredvid när det rasar, klarar sig sällan, och bilar under raset blir mosade. Husen byggs upp igen efter en stund när du är långt borta. På kartan syns ett rasat hus som en brun fläck.
 - **Saker som välter:** gatlyktor, trafikljus, brandposter och papperskorgar välter om du skjuter på dem, om något exploderar bredvid eller om du kör in i dem i full fart. Lyktan slocknar, trafikljuset slocknar och en brandpost sprutar vatten högt upp i luften en stund. Efter en stund, när du är långt borta, står allt upprätt igen.
 - Dygnscykel: soluppgång över havet, solnedgång bakom hotellen, stjärnor och neon på natten.
-- Människor med skelett och procedurell animation: de håller till höger på trottoaren, väntar på grönt, pratar med varandra, tittar i mobilen, sitter på bänkar och kaféer, solar, badar, joggar, dansar på natten och säljer tacos. De tittar på dig, svarar när du pratar med dem, blir sura om du springer in i dem och hoppar undan om du kör för nära (bilar skadar ingen).
+- Människor med skelett och procedurell animation: de håller till höger på trottoaren, väntar på grönt, pratar med varandra, tittar i mobilen, sitter på bänkar och kaféer, solar, badar, joggar, dansar på natten och säljer tacos. De tittar på dig, svarar när du pratar med dem, blir sura om du springer in i dem och hoppar undan om du kör för nära. Kör du på någon i låg fart ramlar hen bara omkull, men i hög fart kastas hen iväg och blir liggande.
 - Trafik som håller sig i filen, stannar vid rödljus, köar och bromsar för fotgängare.
 - Många sorters hus: villor med veranda, staket och tegeltak, tegelhus med brandtrappor och vattentorn, betonghus med balkonger, butiksgator, hotell och kontorstorn.
 - Du kan gå in i husen. Villornas ytterdörrar öppnar du med E, affärernas glasdörrar glider upp av sig själva. Inne finns vardagsrum, kök, sovrum, barnrum och badrum, och ett 15-tal sorters affärer: kafé, bageri, pizzeria, diner, glassbar, juicebar, livsmedelsbutik, apotek, klädbutik, bokhandel, blomsteraffär, spelhall, surfbutik, leksaksaffär, elektronikbutik och frisör. Hotell och kontor har reception, trappor och hissar.
@@ -52,7 +60,9 @@ Ge full gas, styr ut på landningsbanan och dra nosen uppåt när farten räcker
 
 ## Brott, stjärnor och polisen
 
-Allt är tecknat och utan blod. Den som blir träffad för många gånger ramlar ihop och blir liggande en stund ("knockad"), och försvinner sedan.
+Den som blir träffad för många gånger ramlar ihop och blir liggande en stund ("knockad"), och försvinner sedan.
+
+**Blod:** när någon blir skjuten sprutar det blod från träffen, i den riktning kulan gick. Dropparna faller i en båge och lämnar stänk där de landar. Den som blir knockad blir liggande i en blodpöl som sakta breder ut sig under kroppen. Den som sprängs eller blir påkörd i hög fart lämnar blod runt omkring, och du blöder själv när du blir träffad. Blodet ligger kvar på marken en stund och bleknar sedan bort, och havet sköljer bort det. Vill du inte se blod kan du stänga av det i menyn (❚❚ eller Esc, rutan Blood).
 
 - **Sno bilar:** gå fram till en bil som står still eller kör sakta i trafiken och tryck F. Föraren hoppar ur och skriker efter dig. Parkerade bilar kan få larmet att tjuta, och en polisbil är det allra värsta att sno.
 - **Andra brott:** att skjuta (även i luften när folk hör det), slå folk, knocka någon, spränga bilar, sno flygplan, välta gatlyktor och trafikljus, köra omkull folk, knuffa folk när du springer, krocka med polisbilar, köra för fort förbi en polisbil, sno saker i affärer (G), råna affärer och att stanna kvar i någons hus när de ber dig gå. Att ge sig på en polis är värst av allt.
@@ -104,19 +114,22 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/npc.js` – vad människorna gör och hur de reagerar
 - `js/cars.js` – bilmodeller, polisbilar, billarm, trafik och körning
 - `js/airport.js` – flygplatsen: banor, ljus, terminalen, gater med jetbryggor, tornet, hangarerna och avgångstavlan
-- `js/planes.js` – flygplanen: modeller, flygtrafiken (avgångar och landningar) och att flyga själv
+- `js/planes.js` – flygplanen: modeller, flygtrafiken (avgångar och landningar), att flyga själv, stridsflygplanen och bomberna
+- `js/highway.js` – motorvägen runt staden och bron över havet: körbanor, linjer, räcken, pelare, lyktor och vägskyltar
+- `js/base.js` – flygbasen Fort Palmera: bana, skyddsvärn, hangarer, torn, kaserner, staket och platserna för stridsflygplanen
+- `js/destroy.js` – hus som skadas, brinner och rasar (en shader som får varje hus att skaka, luta och sjunka ihop), dammet och bråtet, och husen som byggs upp igen
 - `js/topple.js` – gatlyktor, trafikljus, brandposter och papperskorgar som välter
 - `js/police.js` – stjärnor, brott, polisjakter, poliser till fots (som kan skjuta, öppna dörrar, leta igenom hus och ta hissen efter dig), helikoptern och polisstationen
 - `js/guns.js` – alla vapens namn, egenskaper, priser och modeller (byggda av lådor, rör och koner), och bilderna av dem i menyn
 - `js/weapons.js` – vapnen: att sikta och skjuta, basebollträet, granater och raketer, träffar, pengarna, saker att plocka upp och sjukhuset
 - `js/shop.js` – allt man kan köpa (vapen, mat, kläder, frisör, hotellrum och företag), lönen från företagen och rånen
 - `js/races.js` – gatuloppen: start, kontroller, tid, medaljer och pengar
-- `js/fx.js` – effekter: mynningsflammor, kulor, gnistor, damm, stänk, rök, eld och explosioner (mjuka partiklar som alltid är vända mot kameran, med texturer som ritas när spelet startar)
+- `js/fx.js` – effekter: mynningsflammor, kulor, gnistor, damm, stänk, rök, eld, explosioner och blod (mjuka partiklar som alltid är vända mot kameran, och märken på marken, med texturer som ritas när spelet startar)
 - `js/env.js` – himmel, sol, måne, dimma och hav
 - `js/weather.js` – vädret: moln, regn, blöta gator, blixtar och åska
 - `js/look.js` – färgsättningen, molnskuggorna och skuggorna vid husväggarna (små tillägg i three.js skuggningsprogram)
 - `js/player.js` – du (hälsa, att sikta) och kameran
-- `js/audio.js` – allt ljud (stadsbrus, vågor, fåglar, motor, radio, sirener, helikopter, jetmotorer och propellrar, billarm, skott, explosioner, dörrar, hissen, regn och åska)
+- `js/audio.js` – allt ljud (stadsbrus, vågor, fåglar, motor, radio, sirener, helikopter, jetmotorer och propellrar, billarm, skott, explosioner, hus som rasar, dörrar, hissen, regn och åska)
 - `js/main.js` – startar allt och kör spelet
 - `lib/three.min.js` – three.js r186 (MIT, se `lib/three-LICENSE.txt`)
 
@@ -126,7 +139,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=12`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=13`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

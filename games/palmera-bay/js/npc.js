@@ -682,7 +682,8 @@ export class People {
     }
   }
 
-  // ------------------------------------------------------------------ action (nobody bleeds: people fall over)
+  // ------------------------------------------------------------------ action
+  // (the blood is main.js and fx.js: onKO when somebody goes down for good, onPool once they lie still)
   // hit by a bullet: flinch and run (officers keep going), or get knocked out when it was too much
   hurt(n, dmg, dx, dz) {
     if (!n.active || n.state === 'ko' || n.state === 'off' || n.state === 'swim') return null;
@@ -742,6 +743,9 @@ export class People {
     n.gunOut = false;
     n.aimAt = null;
     n.goal = null;
+    n.koT = 0;
+    n.pooled = false;
+    if (this.onKO) this.onKO(n, dx, dz);
   }
   // off the bench, the towel or out of the conversation (people inside keep their chair to go back to)
   unsit(n, release) {
@@ -1220,6 +1224,12 @@ export class People {
         if (Math.abs(n.vx) + Math.abs(n.vz) > 0.05) this.city.collide(n, 0.3, n.y);
         n.speed = n.turn = 0;
         st.mode = 'ko';
+        // once the body lies still, blood spreads out from under it
+        n.koT = (n.koT || 0) + dt;
+        if (!n.pooled && n.koT > 0.9 && Math.abs(n.vx) + Math.abs(n.vz) < 0.4) {
+          n.pooled = true;
+          if (this.onPool) this.onPool(n);
+        }
         if (!n.unit) n.y = damp(n.y, n.level != null ? n.level : Math.max(groundHeight(n.x, n.z), WATER_Y - 0.2), 8, dt);
         if (n.t <= 0) {
           const d = Math.hypot(n.x - ctx.camPos.x, n.z - ctx.camPos.z);
@@ -1355,7 +1365,18 @@ export class People {
           const out = Math.sign(l) || 1;
           n.x += fz * out * (hw - Math.abs(l) + 0.05);
           n.z += -fx * out * (hw - Math.abs(l) + 0.05);
-          if (Math.abs(v) > 3 && n.state !== 'down') {
+          if (Math.abs(v) > 14 && n.state !== 'ko') {
+            // hit hard: thrown along in front of the car, and they don't get up again
+            n.hitBy = 'car';
+            this.knockOut(n, fx * Math.sign(v), fz * Math.sign(v));
+            n.vx = fx * v * 0.45 + fz * out * 2;
+            n.vz = fz * v * 0.45 - fx * out * 2;
+            n.hp = 0;
+            car.v *= 0.8;
+            if (ctx.onHit) ctx.onHit(n, true);
+            continue;
+          }
+          if (Math.abs(v) > 3 && n.state !== 'down' && n.state !== 'ko') {
             if (n.seat) {
               this.taken.delete(n.seat);
               n.seat = null;

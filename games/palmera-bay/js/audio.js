@@ -498,6 +498,33 @@ export class Sound {
   }
   // an explosion: a sharp crack, a deep blast that rolls on, a thump you feel, bits clattering down
   // and the fire crackling (far away it comes later, softer and duller)
+  // a building coming down: a deep roar that rolls on for seconds, with concrete cracking in it
+  collapse(dist, size = 1) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    const t = c.currentTime + Math.min(dist / 340, 2.5);
+    const v = Math.pow(clamp(1 - dist / 1000, 0.04, 1), 1.1) * clamp(size, 0.35, 1.3), dull = clamp(1 - dist / 500, 0.2, 1);
+    const dur = 3.5 + size * 3;
+    const long = (buf, f0, f1, peak, a) => {
+      const s = c.createBufferSource();
+      s.buffer = buf;
+      s.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.Q.value = 0.6;
+      f.frequency.setValueAtTime(f0, t);
+      f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      const g = c.createGain();
+      s.connect(f).connect(g).connect(this.sfx);
+      this.env(g, t, a, peak, dur);
+      s.start(t, Math.random() * 2);
+      s.stop(t + a + dur + 0.1);
+    };
+    long(this.brownNoise, 380, 90, 1.4 * v, 0.5);
+    long(this.white, 1400 * dull, 160, 0.45 * v, 0.8);
+    this.tone(t, 'sine', 48, 24, 0.9 * v, dur * 0.7, this.sfx, 0.4);
+    for (let i = 0; i < 22; i++) this.noiseHit(t + Math.random() * dur * 0.85, 'bandpass', 250 + Math.random() * 2200 * dull, 1.6, (0.08 + Math.random() * 0.16) * v, 0.05 + Math.random() * 0.18);
+  }
   boom(dist) {
     if (!this.ctx) return;
     const c = this.ctx;

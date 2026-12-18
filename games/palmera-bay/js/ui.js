@@ -123,7 +123,8 @@ export class UI {
     const el = this.el.speed;
     el.hidden = false;
     const n = Math.round(p.throttle * 10);
-    const html = `${Math.round(p.v * 1.944)}<small>kt</small><span class="alt">${Math.max(0, Math.round(p.y * 3.281))} ft</span><span class="thr"><i style="width:${n * 10}%"></i></span>`;
+    const bombs = p.bombs ? `<span class="bombs">${'💣'.repeat(p.ammo)}${'·'.repeat(p.bombs.length - p.ammo)}</span>` : '';
+    const html = `${Math.round(p.v * 1.944)}<small>kt</small><span class="alt">${Math.max(0, Math.round(p.y * 3.281))} ft</span><span class="thr"><i style="width:${n * 10}%"></i></span>${bombs}`;
     if (html !== this._flightHTML) {
       this._flightHTML = html;
       el.innerHTML = html;
