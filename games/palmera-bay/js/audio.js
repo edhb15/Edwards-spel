@@ -87,6 +87,9 @@ export class Sound {
     this.ocean = loop(brown, 'lowpass', 700);
     this.surf = loop(white, 'bandpass', 1400, 0.4);
     this.wind = loop(pink, 'highpass', 2500);
+    // rain: a hiss and a softer rumble of drops (on a car roof it drums)
+    this.rainHiss = loop(white, 'bandpass', 5200, 0.5);
+    this.rainLow = loop(pink, 'lowpass', 900);
     this.squeal = loop(white, 'bandpass', 2600, 6);
     // jets: a deep roar and a high whine
     this.jetRoar = loop(brown, 'lowpass', 520);
@@ -340,6 +343,22 @@ export class Sound {
     const t = this.ctx.currentTime;
     [523, 659, 784, 1046].forEach((f, i) => this.tone(t + i * 0.11, 'triangle', f, f, 0.14, 0.18));
   }
+  // thunder: a crack when it is close, then a long rumble
+  thunder(dist = 1) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, k = clamp(1.2 - dist, 0.25, 1);
+    if (dist < 0.5) this.noiseHit(t, 'highpass', 1800, 0.5, 0.35 * k, 0.25);
+    this.noiseHit(t + 0.05, 'lowpass', 260, 0.7, 0.9 * k, 2.6);
+    this.noiseHit(t + 0.4, 'lowpass', 140, 0.7, 0.7 * k, 3.4);
+    this.tone(t, 'sine', 60, 32, 0.5 * k, 2.2, this.sfx, 0.02);
+  }
+  // a bite or two (food from a shop)
+  eat() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 3; i++) this.noiseHit(t + 0.05 + i * 0.17, 'bandpass', 900 + Math.random() * 700, 1.2, 0.22, 0.07);
+    this.tone(t + 0.62, 'sine', 380, 240, 0.12, 0.12);
+  }
   grab() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
@@ -591,6 +610,13 @@ export class Sound {
     }
   }
   // the lift is here
+  // the race countdown: three short beeps and a high one for GO
+  beep(go = false) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'square', go ? 1760 : 880, go ? 1760 : 880, 0.07, go ? 0.5 : 0.16, this.sfx, 0.003);
+    this.tone(t, 'sine', go ? 3520 : 1760, go ? 3520 : 1760, 0.03, go ? 0.4 : 0.12, this.sfx, 0.003);
+  }
   ding() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
@@ -631,7 +657,11 @@ export class Sound {
     const swell = 0.55 + 0.45 * Math.pow(Math.sin(this.waveT * 0.85) * 0.5 + 0.5, 3);
     set(this.ocean.g.gain, beach * 0.32 * swell * (s.inCar ? 0.5 : 1), 0.2);
     set(this.surf.g.gain, beach * 0.07 * swell * swell, 0.2);
-    set(this.wind.g.gain, 0.012 + beach * 0.02 + (s.underwater ? 0 : 0) + (s.inCar ? Math.min(Math.abs(s.carV) / 40, 1) * 0.05 : 0));
+    // rain (muffled indoors), and more wind in a storm
+    const rain = s.rain || 0, cover = s.indoors ? 0.25 : 1;
+    set(this.rainHiss.g.gain, rain * 0.09 * cover * (s.inCar ? 0.6 : 1), 0.4);
+    set(this.rainLow.g.gain, rain * (s.inCar ? 0.2 : 0.09) * cover, 0.4);
+    set(this.wind.g.gain, (s.storm || 0) * 0.05 * cover + 0.012 + beach * 0.02 + (s.underwater ? 0 : 0) + (s.inCar ? Math.min(Math.abs(s.carV) / 40, 1) * 0.05 : 0));
 
     // birds and gulls by day, crickets at night
     this.chirpT -= dt;

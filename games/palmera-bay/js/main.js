@@ -26,6 +26,9 @@ import { loadBodyTemplate } from './body.js';
 import { setAniso, setTexScale } from './textures.js';
 import { clamp, lerp, smoothstep, store, nextFrame } from './util.js';
 import { tickPlayTime } from './playtime.js';
+import { setupLook } from './look.js';
+import { Weather } from './weather.js';
+import { Races } from './races.js';
 
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -36,7 +39,7 @@ const QUALITY = {
   low: { name: 'low', low: true, shadows: true, shadowSize: 1024, shadowRange: 45, bloom: false, maxDpr: 1.25, aa: false },
 };
 const settings = Object.assign(
-  { quality: touch ? 'low' : 'high', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, look: 7, hour: 17.6, blood: true },
+  { quality: touch ? 'low' : 'high', weather: 'auto', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, look: 7, hour: 17.6, blood: true },
   store('palmera:settings') || {},
 );
 if (params.get('q')) settings.quality = params.get('q');
@@ -45,6 +48,9 @@ const q = QUALITY[settings.quality] || QUALITY.high;
 // phones and tablets (and the low setting) get the textures at half size: a quarter of the memory.
 // Memory is what runs out on an iPhone, whatever the graphics setting.
 setTexScale(touch || q.low ? 0.5 : 1);
+// the colour grade, cloud shadows and the shade along the ground (in the shaders, before anything is drawn)
+const LOOK = params.get('look') !== '0';
+if (LOOK) setupLook({ clouds: params.get('clouds') !== '0', contact: params.get('ao') !== '0' });
 
 // ------------------------------------------------------------------ renderer
 const canvas = document.getElementById('c');
@@ -63,7 +69,7 @@ canvas.addEventListener('webglcontextlost', (e) => {
   const m = document.getElementById('lost');
   if (m) m.hidden = false;
 });
-renderer.toneMapping = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping }[params.get('tm') || 'neutral'];
+renderer.toneMapping = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, graded: THREE.CustomToneMapping }[params.get('tm') || (LOOK ? 'graded' : 'neutral')];
 renderer.shadowMap.enabled = q.shadows;
 renderer.shadowMap.type = q.low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 const maxPr = Math.min(devicePixelRatio || 1, q.maxDpr);
@@ -82,6 +88,13 @@ if (q.bloom) {
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.35, 0.55, 0.92);
+  // the glow only gets so much from any pixel: the midday sky is so bright that it used to wash out the
+  // whole picture (looking out over the sea at noon everything went white)
+  const hp = bloom.materialHighPassFilter;
+  if (hp && hp.fragmentShader.includes('vec4 texel = texture2D( tDiffuse, vUv );')) {
+    hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); texel.rgb = min( texel.rgb, vec3( luminosityThreshold * 1.6 + 1.0 ) );');
+    hp.needsUpdate = true;
+  }
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 }
@@ -166,7 +179,7 @@ const airport = new Airport(city);
 const highway = new Highway(city);
 const base = new Base(city);
 const people = new People(scene, city, q);
-let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, demolition;
+let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition;
 let state = 'loading';
 let time = 0;
 let car = null; // the car you are driving
@@ -204,6 +217,10 @@ async function boot() {
   ui.progress('Fueling the cars', 0.6);
   await nextFrame();
   cars = new Cars(scene, city, q);
+  weather = new Weather(scene, env, city, q);
+  weather.setMode(settings.weather);
+  if (params.get('weather')) weather.set(params.get('weather'), true);
+  else if (settings.weather !== 'auto') weather.set(settings.weather, true);
   // real reflections on glass towers, car paint and car windows
   for (const m of city.allFacades) if (m.userData.family === 'glass') {
     m.envMapIntensity = 0.75;
@@ -216,7 +233,14 @@ async function boot() {
   env.reflective.add(cars.glassMat);
   await people.build((m, f) => ui.progress(m, f));
   player = new Player(scene, city, q);
-  player.setLook(settings.look);
+  if (settings.lookSpec && typeof settings.lookSpec === 'object') {
+    try {
+      player.setSpec(settings.lookSpec);
+    } catch (e) {
+      settings.lookSpec = null;
+      player.setLook(settings.look);
+    }
+  } else player.setLook(settings.look);
   if (params.get('pos')) {
     const [x, z] = params.get('pos').split(',').map(Number);
     player.x = x;
@@ -260,7 +284,9 @@ async function boot() {
   };
   MARKS.push({ x: arsenal.hospital.x, z: arsenal.hospital.z, icon: '🏥' });
   // the gun shops (buy guns there – or rob them)
-  shops = new Shops({ arsenal, people, police, sound, ui });
+  shops = new Shops({ arsenal, people, police, sound, ui, city });
+  hookShops();
+  races = new Races(scene, { ui, sound, arsenal });
   for (const U of Shops.gunShops(city)) {
     const p = U.F.p(U.door.dc, -2);
     GUN_MARKS.push({ x: p[0], z: p[1], icon: '🔫', local: true });
@@ -386,7 +412,7 @@ function pause() {
 function hookEvents() {
   input.onJoy = (on, x, y, dx, dy) => ui.joy(on, x, y, dx, dy);
   input.onUnlock = () => {
-    if (state === 'play' && !touch) pause();
+    if (state === 'play' && !touch && !menuMouse) pause();
   };
   input.bindButtons(document.getElementById('touch'));
   player.onStep = (side, s, p) => {
@@ -413,6 +439,7 @@ function hookEvents() {
   };
   document.getElementById('newLook').onclick = () => {
     settings.look = Math.floor(Math.random() * 1e6);
+    settings.lookSpec = null;
     save();
     player.setLook(settings.look);
   };
@@ -439,6 +466,7 @@ function hookEvents() {
   bind('radio', 'radio', (e) => e.checked, () => (sound.radioOn = settings.radio));
   bind('blood', 'blood', (e) => e.checked, () => fx && (fx.bloodOn = settings.blood));
   bind('tspeed', 'timeSpeed', (e) => parseFloat(e.value), () => (env.speed = settings.timeSpeed));
+  bind('weather', 'weather', (e) => e.value, () => weather.setMode(settings.weather));
   bind('quality', 'quality', (e) => e.value, () => {
     document.getElementById('qnote').hidden = false;
   });
@@ -648,6 +676,68 @@ function respawn() {
   sound.respawn();
 }
 
+// ------------------------------------------------------------------ shopping: new looks, a night in a hotel, paydays
+let sleepT = -1;
+// a menu on a computer: the mouse is let go so you can click in it (it is caught again afterwards)
+let menuMouse = false;
+function freeMouse(on) {
+  if (touch) return;
+  input.menu = on;
+  if (on) {
+    menuMouse = true;
+    input.unlock();
+  } else {
+    menuMouse = false;
+    if (state === 'play' && !document.pointerLockElement && canvas.requestPointerLock) {
+      try {
+        const p = canvas.requestPointerLock();
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) {
+        /* a click on the game catches it again */
+      }
+    }
+  }
+}
+function hookShops() {
+  // the action buttons go away while a menu is open: nothing may stay "held" behind it
+  shops.onOpen = () => {
+    input.release();
+    freeMouse(true);
+  };
+  shops.onClose = () => freeMouse(false);
+  shops.onStyle = (what) => {
+    settings.lookSpec = player.restyle(what);
+    save();
+  };
+  weather.onThunder = (d) => sound.thunder(d);
+  weather.onChange = (kind, was) => {
+    if (state !== 'play' || weather.mode !== 'auto') return;
+    const say = { rain: 'It\'s starting to rain! ☔', storm: 'A thunderstorm is coming! ⛈️', cloudy: was === 'clear' ? 'Clouds are rolling in. ☁️' : null, clear: was === 'rain' || was === 'storm' ? 'The sun is back! ☀️' : null };
+    if (say[kind]) ui.toast(say[kind], 3);
+  };
+  shops.onPayday = (n, count) => ui.toast(`💼 Payday! Your ${count === 1 ? 'business' : count + ' businesses'} made $${n.toLocaleString('en-US')}.`, 3.2);
+  shops.onSleep = () => {
+    sleepT = 0;
+    ui.fade(1, 0.8);
+  };
+}
+// a night in a hotel: black, the clock jumps to the morning, full health
+function sleepStep(dt) {
+  if (sleepT < 0) return;
+  sleepT += dt;
+  if (sleepT > 1.2 && sleepT - dt <= 1.2) {
+    env.setHour(env.hour > 4 && env.hour < 8 ? 12 : 8.25);
+    settings.hour = env.hour;
+    player.hp = 100;
+    sound.respawn();
+  }
+  if (sleepT > 2.2) {
+    sleepT = -1;
+    ui.fade(0, 1.2);
+    ui.toast('Good morning, Palmera Bay! ☀️ You feel great.', 3.5);
+  }
+}
+
 // ------------------------------------------------------------------ upstairs: the lift and the stairs
 let travel = null; // on the way to another floor: { t, hold, bld, li, via, done }
 let lift = null; // the lift's buttons are showing: { bld, list, sel, cur }
@@ -681,9 +771,11 @@ function openLift(bld, cur) {
   const want = cur === 0 ? Math.min(1, bld.levels.length) : 0;
   lift = { bld, list, sel: Math.max(0, list.indexOf(want)), cur };
   ui.lift(lift, (li) => go(bld, li, 'lift'), closeLift);
+  freeMouse(true);
   sound.click(0.6);
 }
 function closeLift() {
+  if (lift) freeMouse(false);
   lift = null;
   ui.lift(null);
 }
@@ -852,6 +944,7 @@ function syncSettingsUI() {
   setv('radio', settings.radio);
   setv('blood', settings.blood !== false);
   setv('tspeed', settings.timeSpeed);
+  setv('weather', settings.weather);
   setv('quality', settings.quality);
   for (const b of document.querySelectorAll('[data-hour]')) b.classList.toggle('sel', Math.abs(parseFloat(b.dataset.hour) - env.hour) < 2.5);
 }
@@ -871,6 +964,10 @@ function enterCar(c) {
   rig.pitch = 0.2;
   sound.bump();
   ui.toast(touch ? 'Joystick to drive · ⤒ handbrake' + (c.police ? ' · 📯 siren' : '') : 'W/S drive · A/D steer · Space handbrake · H ' + (c.police ? 'siren' : 'horn'), 3.5);
+  if (!store('palmera:seenRaceHelp')) {
+    store('palmera:seenRaceHelp', 1);
+    setTimeout(() => car && ui.toast('🏁 Street races! Drive into a pink beam (🏁 on the map) and stop to race for cash.', 5), 4000);
+  }
 }
 function exitCar(force = false) {
   if (!force && Math.abs(car.v) > 2.5) {
@@ -1109,11 +1206,12 @@ function frame(now) {
   grabT -= wdt;
   // on the way to another floor, or at the lift's buttons: you stand still
   travelStep(playing ? dt : 0);
+  sleepStep(playing ? dt : 0);
   if (lift && (!live || car)) closeLift();
   if (lift) liftKeys();
   if (shops.menu && (car || plane)) shops.closeMenu();
   if (shops.menu && live) shops.menuKeys(input);
-  const free = live && !travel && !lift && !shops.menu;
+  const free = live && !travel && !lift && !shops.menu && sleepT < 0;
   if (plane) {
     if (playing && !player.dead) {
       flyPlane(wdt, caught);
@@ -1134,16 +1232,22 @@ function frame(now) {
       const nearPlane = !near && player.level == null && !player.unit && !player.seat ? planes.nearest(player.x, player.z, player.y) : null;
       const stealable = near && near.state !== 'parked' && Math.abs(near.v) < 7;
       const shop = player.unit && player.unit.kind === 'shop' && !player.seat ? player.unit : null;
-      // the person behind the counter: in a gun shop you can buy from them, in any shop you can rob them
+      // the person behind the counter: you can buy from them (in shops, hotels, offices and at the food
+      // trucks), and in any shop you can rob them
       const clerk = shop ? shops.clerkOf(shop) : null;
-      const seller = clerk && shop.sub === 'guns' && talkTo === clerk && clerk.state === 'vendor' ? clerk : null;
+      // (the one behind the counter goes first, even when a customer stands closer)
+      const U0 = player.unit && !player.seat && (player.unit.kind === 'hotel' || player.unit.kind === 'office') ? player.unit : shop;
+      const desk = U0 === shop ? clerk : U0 ? shops.clerkOf(U0) : null;
+      const cand = desk && Math.hypot(desk.x - player.x, desk.z - player.z) < TALK_R + 0.4 && Math.abs(desk.y - player.y) < 1.5 ? desk : talkTo;
+      const sells = !shops.rob && cand ? shops.seller(cand, player) : null;
+      const seller = sells ? cand : null;
       const robbable = !!(clerk && !shops.rob && shops.robbable(shop, clerk) && Math.hypot(clerk.x - player.x, clerk.z - player.z) < 7.5);
       const k = touch ? '' : '<b>E</b> ';
       const f = touch ? '' : '<b>F</b> ';
       if (player.seat) prompt = k + 'Stand up';
       else if (vert) prompt = k + (vert.kind === 'lift' ? 'Take the elevator' : vert.kind === 'up' ? 'Go upstairs' : 'Go downstairs');
       else if (doorFirst) prompt = k + (door.target > 0.5 ? 'Close the door' : 'Open the door');
-      else if (seller) prompt = k + 'Buy guns 🛒';
+      else if (seller) prompt = k + Shops.promptFor(sells, seller.unit);
       else if (talkTo && !shops.rob) prompt = k + 'Talk';
       else if (city.benches.some((s) => Math.abs(s.x - player.x) + Math.abs(s.z - player.z) < 1.8 && Math.abs(s.y - player.y) < 1 && !people.taken.has(s))) prompt = k + 'Sit down';
       const add = (t) => (prompt = (prompt ? prompt + '&nbsp;&nbsp; ' : '') + t);
@@ -1160,7 +1264,7 @@ function frame(now) {
         if (player.seat) player.standUp({ people });
         else if (vert) useVertical(vert);
         else if (doorFirst) interiors.toggle(door);
-        else if (seller) shops.openMenu(shop, seller, player);
+        else if (seller) shops.openMenu(seller.unit || null, seller, player, sells);
         else if (shops.rob) {
           // (no chatting in the middle of a hold-up)
         } else if (!people.talk(player.x, player.z, player.dir, { hour: env.hour, player })) player.trySit(people);
@@ -1216,8 +1320,12 @@ function frame(now) {
         if (o.police && v > 4) police.crime('ram', car.x, car.z);
       },
     });
-    prompt = Math.abs(car.v) < 2.5 ? (touch ? 'Get out' : '<b>F</b> Get out') : null;
+    prompt = Math.abs(car.v) < 2.5 && !races.racing ? (touch ? 'Get out' : '<b>F</b> Get out') : null;
     if (input.hit('KeyF', 'btn:car')) exitCar();
+  }
+  if (state !== 'loading') {
+    races.update(wdt, { car, camera, live: live && !travel, time });
+    if (races.prompt) prompt = races.prompt;
   }
   if (state !== 'loading') shops.update(wdt, { player, live: live && !travel, aiming: arsenal.aiming && free && !car && !plane, aimTarget: arsenal.aimTarget });
   if (state === 'title') {
@@ -1227,6 +1335,8 @@ function frame(now) {
   crashT -= dt;
 
   env.update(wdt, focusVec());
+  const indoors = !car && !plane && !!(interiors.inside || (floors.cur && player.level != null));
+  weather.update(wdt, { camera, indoors, night: env.night });
   city.update(wdt, env.night, time);
   airport.update(wdt, env.night);
   if (Math.abs(player.x + 674) < 160 && Math.abs(player.z) < 220) airport.doorsUpdate(wdt, [car ? null : player, ...people.near(-674, 0, 110)]);
@@ -1277,7 +1387,7 @@ function frame(now) {
     ui.clock(env.hour);
     const f = focusVec();
     ui.setPlace(!car && interiors.inside ? interiors.inside.name : placeName(f.x, f.z));
-    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(gunMarks(f.x, f.z), arsenal.radarDots(f.x, f.z), police.blips()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
+    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(gunMarks(f.x, f.z), shops.marks(), arsenal.radarDots(f.x, f.z), police.blips(), races.marks(f.x, f.z)), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
     if (plane) ui.flight(plane);
     else ui.speed(car ? car.v : null);
     reticle();
@@ -1318,6 +1428,7 @@ function frame(now) {
   for (const c of cars.cars) if (c.state === 'traffic') trafficDist = Math.min(trafficDist, Math.hypot(c.x - player.x, c.z - player.z));
   const bar = city.bar;
   sound.update(dt, {
+    rain: weather.rain, storm: weather.storm, indoors,
     x: player.x, night, inCar: !!car, carV: car ? car.v : 0, throttle: carInput.throttle * (car ? 1 : 0),
     prop: plane && plane.kind === 'light' ? plane.throttle : null, jet: Math.max(planes.noise.jet, plane && plane.kind === 'jet' ? 0.25 + plane.throttle * 0.45 : 0), jetPitch: plane ? plane.throttle : 0.6, skid: car && carInput.handbrake && Math.abs(car.v) > 5,
     horn: car && !car.police && input.down('KeyH', 'btn:horn') && playing, trafficDist, barDist: bar ? Math.hypot(bar.x - player.x, bar.z - player.z) : undefined,
@@ -1326,7 +1437,7 @@ function frame(now) {
   });
 
   if (bloom) {
-    bloom.strength = 0.18 + night * 0.62;
+    bloom.strength = 0.05 + night * 0.75;
     bloom.threshold = lerp(6, 0.85, night); // HDR values before tone mapping: by day only real highlights glow
   }
   if (grade.enabled) gradeChain().render();
@@ -1404,4 +1515,4 @@ function sim(n, dt = 0.05) {
     demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { get shops() { return shops; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, settings, play, enterCar, exitCar };
+window.palmera = { get shops() { return shops; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
