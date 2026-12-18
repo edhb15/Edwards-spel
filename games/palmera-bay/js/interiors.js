@@ -1464,7 +1464,8 @@ export class Interiors {
       const th = th0 + sgn * d.open * 1.5;
       _q.setFromAxisAngle(_up, th);
       _p.set(hx, d.y, hz);
-      _s.set(lw, d.h, 1);
+      if (d.gone) _s.set(0, 0, 0); // the building fell down (destroy.js)
+      else _s.set(lw, d.h, 1);
       _m.compose(_p, _q, _s);
       if (L.mesh) {
         L.mesh.matrix.copy(_m);
@@ -1573,14 +1574,14 @@ export class Interiors {
       this.queue.length = 0;
       for (const U of this.city.units) {
         const d = this.dist(U, px, pz);
-        if (!U.built && d < this.rIn) this.queue.push([d, U]);
-        else if (U.built && d > this.rOut) this.clear(U);
+        if (!U.built && d < this.rIn && !U.gone) this.queue.push([d, U]);
+        else if (U.built && (d > this.rOut || U.gone)) this.clear(U);
       }
       this.queue.sort((a, b) => a[0] - b[0]);
     }
     if (this.queue.length) {
       const [, U] = this.queue.shift();
-      if (!U.built) this.build(U);
+      if (!U.built && !U.gone) this.build(U);
     }
     // where are you?
     let inside = null;
@@ -1604,6 +1605,12 @@ export class Interiors {
   }
 
   stepDoor(d, dt, player, inCar, changed) {
+    if (!!d.gone !== !!d.wasGone) {
+      d.wasGone = !!d.gone;
+      this.placeDoor(d);
+      if (changed) changed[d.type] = true;
+    }
+    if (d.gone) return;
     const dx = d.x - player.x, dz = d.z - player.z;
     const dd = dx * dx + dz * dz;
     if (dd > 900 && d.open === 0 && d.target === 0) return;
@@ -1626,7 +1633,7 @@ export class Interiors {
     let best = null, bd = 1.7;
     for (const list of [this.city.doors, this.extra])
       for (const d of list) {
-        if (d.auto) continue;
+        if (d.auto || d.gone) continue;
         const dx = d.x - p.x, dz = d.z - p.z;
         if (Math.abs(dx) > 2 || Math.abs(dz) > 2) continue;
         const dist = Math.hypot(dx, dz);

@@ -4,6 +4,9 @@ import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from '../lib/
 import { City, groundHeight, onPier, placeName, BEACH_X, WATER_Y, WATERLINE } from './city.js';
 import { Env } from './env.js';
 import { Airport } from './airport.js';
+import { Highway } from './highway.js';
+import { Base } from './base.js';
+import { Demolition } from './destroy.js';
 import { Planes } from './planes.js';
 import { Topple } from './topple.js';
 import { People, TALK_R } from './npc.js';
@@ -33,7 +36,7 @@ const QUALITY = {
   low: { name: 'low', low: true, shadows: true, shadowSize: 1024, shadowRange: 45, bloom: false, maxDpr: 1.25, aa: false },
 };
 const settings = Object.assign(
-  { quality: touch ? 'low' : 'high', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, look: 7, hour: 17.6 },
+  { quality: touch ? 'low' : 'high', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, look: 7, hour: 17.6, blood: true },
   store('palmera:settings') || {},
 );
 if (params.get('q')) settings.quality = params.get('q');
@@ -160,8 +163,10 @@ const env = new Env(renderer, scene, q);
 env.speed = settings.timeSpeed;
 const city = new City(scene, q);
 const airport = new Airport(city);
+const highway = new Highway(city);
+const base = new Base(city);
 const people = new People(scene, city, q);
-let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops;
+let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, demolition;
 let state = 'loading';
 let time = 0;
 let car = null; // the car you are driving
@@ -229,14 +234,17 @@ async function boot() {
   rig.pivotJump = true;
   cars.populate(player);
   planes = new Planes(scene, city, airport);
+  planes.addFighters(base.fighterSpots);
   env.reflective.add(planes.mat);
   MARKS.push({ x: -674, z: 0, icon: '✈️' });
+  MARKS.push({ x: base.center.x, z: base.center.z, icon: '🛩️' });
   police = new Police(scene, city, cars, people, q);
   police.init(player);
   police.interiors = interiors;
   police.floors = floors;
   MARKS.push({ x: police.station.x, z: police.station.z, icon: '🚓' });
   fx = new FX(scene, { env, camera, q });
+  fx.bloodOn = settings.blood !== false;
   arsenal = new Arsenal(scene, city, fx, q);
   arsenal.init({ cars, people, police, player, sound });
   police.arsenal = arsenal;
@@ -257,10 +265,15 @@ async function boot() {
     const p = U.F.p(U.door.dc, -2);
     GUN_MARKS.push({ x: p[0], z: p[1], icon: '🔫', local: true });
   }
+  // every building can come down (it has to know them all: after everything is built)
+  demolition = new Demolition(scene, city, fx, q);
+  demolition.sound = sound;
   hookEvents();
   hookPolice();
   hookWeapons();
   hookPlanes();
+  hookDemolition();
+  hookBlood();
   ui.progress('Opening the beach bar', 0.95);
   // a first frame so that the people spawn around you
   env.update(0, focusVec());
@@ -424,6 +437,7 @@ function hookEvents() {
   bind('vol', 'volume', (e) => parseFloat(e.value), () => sound.setVolume(settings.volume));
   bind('music', 'music', (e) => parseFloat(e.value), () => (sound.musicVol = settings.music));
   bind('radio', 'radio', (e) => e.checked, () => (sound.radioOn = settings.radio));
+  bind('blood', 'blood', (e) => e.checked, () => fx && (fx.bloodOn = settings.blood));
   bind('tspeed', 'timeSpeed', (e) => parseFloat(e.value), () => (env.speed = settings.timeSpeed));
   bind('quality', 'quality', (e) => e.value, () => {
     document.getElementById('qnote').hidden = false;
@@ -516,14 +530,24 @@ function hookWeapons() {
     if (kind === 'gunfire' && !people.active.some((n) => n.state !== 'off' && n.state !== 'ko' && Math.abs(n.x - player.x) + Math.abs(n.z - player.z) < 60) && police.sirenDist(player.x, player.z) > 70) return;
     police.crime(kind, player.x, player.z);
   };
-  arsenal.onPlayerHit = (dmg) => hurtPlayer(dmg);
+  arsenal.onPlayerHit = (dmg) => {
+    if (!car && !plane && !player.dead) {
+      const a = Math.random() * Math.PI * 2;
+      fx.blood(player.x, player.y + 1.15, player.z, Math.cos(a), 0.2, Math.sin(a), 0.6);
+    }
+    hurtPlayer(dmg);
+  };
+  // killed by a blast: blood thrown all round
+  arsenal.onKO = (n) => fx.bloodBurst(n.x, n.y + 0.9, n.z, 1.3);
   arsenal.onPickup = (msg) => ui.toast(msg, 2.4);
   // a grenade or a rocket of your own (too close and it gets you too)
   arsenal.onBlast = (x, y, z, power) => {
     if (Math.abs(y - player.y) < 6) blastHits(x, z, power);
+    demolition.blast(x, y, z, power);
   };
   cars.onExplode = (c) => {
     arsenal.explode(c, { camera, rig });
+    demolition.blast(c.x, c.y + 0.8, c.z, 0.9);
     const d = Math.hypot(c.x - player.x, c.z - player.z);
     if (d < 120) police.crime('explosion', c.x, c.z);
     if (car === c) {
@@ -568,6 +592,7 @@ function hurtPlayer(dmg) {
   if (player.hp <= 0) die();
 }
 function die() {
+  if (!car && !plane && !player.swimming && player.level == null && !player.unit) fx.bloodPool(player.x - Math.sin(player.dir) * 0.5, player.z - Math.cos(player.dir) * 0.5, 1.3, 1.1);
   shops.closeMenu();
   if (shops.rob) shops.endRobbery(false);
   player.hp = 0;
@@ -825,6 +850,7 @@ function syncSettingsUI() {
   setv('vol', settings.volume);
   setv('music', settings.music);
   setv('radio', settings.radio);
+  setv('blood', settings.blood !== false);
   setv('tspeed', settings.timeSpeed);
   setv('quality', settings.quality);
   for (const b of document.querySelectorAll('[data-hour]')) b.classList.toggle('sel', Math.abs(parseFloat(b.dataset.hour) - env.hour) < 2.5);
@@ -895,7 +921,9 @@ function enterPlane(p) {
   rig.pivotJump = true;
   sound.bump();
   if (stolen) police.crime('plane', p.x, p.z);
-  ui.toast(touch ? '▲▼ throttle · joystick to steer · pull it down to climb' : 'W/S throttle · A/D steer and bank · ↓ climb · ↑ dive · Space brakes', 5);
+  if (p.kind === 'fighter')
+    ui.toast(touch ? '▲▼ throttle · joystick to steer · 💣 drops a bomb (the red ring shows where it lands)' : 'W/S throttle · A/D bank · ↓ climb · ↑ dive · B or left click: drop a bomb (the red ring shows where)', 6);
+  else ui.toast(touch ? '▲▼ throttle · joystick to steer · pull it down to climb' : 'W/S throttle · A/D steer and bank · ↓ climb · ↑ dive · Space brakes', 5);
 }
 function exitPlane(force = false) {
   const p = plane;
@@ -926,6 +954,14 @@ function flyPlane(dt, caught) {
     inp.roll = clamp((input.down('KeyD', 'ArrowRight') ? 1 : 0) - (input.down('KeyA', 'ArrowLeft') ? 1 : 0) + (joy ? joy.x : 0), -1, 1);
     inp.pitch = clamp((input.down('ArrowDown') ? 1 : 0) - (input.down('ArrowUp') ? 1 : 0) + (joy ? joy.y : 0), -1, 1);
     inp.brake = input.down('Space', 'btn:jump');
+    // bombs away
+    if (p.kind === 'fighter' && p.air && input.hit('KeyB', 'Mouse0', 'btn:bomb') && planes.drop(p)) {
+      sound.bump();
+      if (!p.warned) {
+        p.warned = true;
+        police.crime('plane', p.x, p.z);
+      }
+    }
   }
   planes.fly(p, dt, inp, {
     onLand: (q, vy) => {
@@ -949,6 +985,80 @@ function planeBoom(q, x, y, z) {
   // anything else close to it goes up too
   for (const o of planes.list) if (o !== q && o.state !== 'off' && o.owner !== 'player' && Math.hypot(o.x - x, o.z - z) < 14) planes.damage(o, 200);
   if (!plane && !car && d < 16 && !player.dead) hurtPlayer(150 * (1 - d / 16) + 20);
+  // a plane flown into a building brings it down (an airliner full of fuel even a tower)
+  demolition.blast(x, y, z, q.kind === 'jet' ? 3.4 : q.kind === 'fighter' ? 2.6 : 1.5);
+}
+// a bomb goes off: a huge fireball, a crater's worth of dust, everything round it hurt, and the
+// buildings near it damaged or brought down (arsenal.blast calls demolition.blast via onBlast)
+function bombHit(x, y, z, what) {
+  // straight through the roof: the building it hits takes the worst of it (most come down to
+  // one bomb, a tower to two or three)
+  const B = what === 'building' ? demolition.at(x, y - 1, z, 1.5) : null;
+  arsenal.blast(x, y + 0.5, z, 3.2, { camera, rig });
+  if (B && (B.state === 'ok' || B.state === 'hurt')) demolition.hurt(B, 900, x, Math.min(y, B.top - 1), z);
+  fx.explosion(x + (Math.random() - 0.5) * 6, y + 3, z + (Math.random() - 0.5) * 6, 2);
+  if (what === 'sea') for (let i = 0; i < 6; i++) fx.impact(x + (Math.random() - 0.5) * 8, WATER_Y, z + (Math.random() - 0.5) * 8, 0, 1, 0, 'water');
+  if (!plane) police.crime('explosion', x, z);
+}
+// the red ring: where a bomb let go now would hit the ground
+const _ret = new THREE.Vector3();
+let retEl = null;
+function reticle() {
+  retEl = retEl || document.getElementById('reticle');
+  const p = plane;
+  const hit = p && p.kind === 'fighter' && p.air && p.ammo > 0 ? planes.predict(p, _ret) : null;
+  if (hit) _ret.project(camera);
+  if (!hit || _ret.z > 1 || Math.abs(_ret.x) > 1.05 || Math.abs(_ret.y) > 1.05) {
+    if (!retEl.hidden) retEl.hidden = true;
+    return;
+  }
+  retEl.hidden = false;
+  retEl.style.transform = `translate(${((_ret.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_ret.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
+}
+function hookDemolition() {
+  demolition.onCollapse = (B) => {
+    city.showBeacons(B, false);
+    const cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2;
+    const inside = (x, z, pad) => x > B.x0 - pad && x < B.x1 + pad && z > B.z0 - pad && z < B.z1 + pad;
+    // whoever was inside is buried; people close by are hit by the falling walls
+    for (const n of people.near(cx, cz, Math.hypot(B.x1 - B.x0, B.z1 - B.z0) / 2 + 12)) {
+      if (n.state === 'off') continue;
+      if ((n.unit && B.units.includes(n.unit)) || inside(n.x, n.z, 0.3)) {
+        people.despawn(n);
+        continue;
+      }
+      if (n.state === 'ko' || !inside(n.x, n.z, 7)) continue;
+      const d = Math.hypot(n.x - cx, n.z - cz) || 1;
+      if (Math.random() < 0.6) {
+        people.hurt(n, 300, (n.x - cx) / d, (n.z - cz) / d);
+        fx.bloodBurst(n.x, n.y + 0.9, n.z, 1);
+      } else people.knockDown(n, (n.x - cx) / d, (n.z - cz) / d);
+    }
+    people.panic(cx, cz, 90, null);
+    for (const o of cars.cars) {
+      if (o.hidden || o.state === 'wreck' || o === car) continue;
+      if (inside(o.x, o.z, 1.5)) cars.damage(o, 500);
+      else if (inside(o.x, o.z, 6)) cars.damage(o, 45);
+    }
+    if (player.dead) return;
+    if (car && inside(car.x, car.z, 1)) cars.damage(car, 500);
+    else if (!car && !plane && ((player.unit && B.units.includes(player.unit)) || inside(player.x, player.z, 0.3) || (player.level != null && inside(player.x, player.z, 2)))) {
+      ui.toast('The building came down on you!', 3);
+      hurtPlayer(9999);
+    } else if (!car && !plane && inside(player.x, player.z, 6)) hurtPlayer(40);
+  };
+  demolition.onRestore = (B) => city.showBeacons(B, true);
+}
+// blood: a pool under everybody who goes down for good (once they lie still)
+function hookBlood() {
+  people.onKO = (n, dx, dz) => {
+    if (n.hitBy === 'car') fx.blood(n.x, n.y + 0.9, n.z, dx, 0.35, dz, 1.6);
+  };
+  people.onPool = (n) => {
+    if (n.unit || n.level != null || n.y < WATER_Y + 0.1) return;
+    const tx = n.x - Math.sin(n.dir) * 0.85, tz = n.z - Math.cos(n.dir) * 0.85;
+    fx.bloodPool(tx, tz, 0.9 + Math.random() * 0.5);
+  };
 }
 function hookPlanes() {
   planes.onCrash = (q, x, y, z, why) => {
@@ -961,6 +1071,7 @@ function hookPlanes() {
     }
   };
   planes.onExplode = (q, x, y, z) => planeBoom(q, x, y, z);
+  planes.onBomb = (x, y, z, what) => bombHit(x, y, z, what);
 }
 
 function nearest(list, x, z, r, filter) {
@@ -1135,6 +1246,7 @@ function frame(now) {
   if (player.h && player.h.pose) player.h.pose.visible = !inScope;
   arsenal.update(wdt, { player, car: car || plane, camera, rig, inView, live, touch, scoped: inScope, wantAim: live && input.down('Mouse2'), fireHeld: live && !car && !plane && !shops.menu && input.down('Mouse0', 'btn:fire') });
   fx.update(wdt);
+  demolition.update(wdt, { camera, rig, inView });
   // health comes back slowly when nothing has hit you for a while; knocked out: off to hospital
   hurtT += wdt;
   if (!player.dead && player.hp < 100 && hurtT > 7) player.hp = Math.min(100, player.hp + wdt * 5);
@@ -1168,6 +1280,7 @@ function frame(now) {
     ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(gunMarks(f.x, f.z), arsenal.radarDots(f.x, f.z), police.blips()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
     if (plane) ui.flight(plane);
     else ui.speed(car ? car.v : null);
+    reticle();
     ui.prompt(live ? prompt : null);
     ui.health(player.hp, player.armor);
     ui.cash(arsenal.cash);
@@ -1183,6 +1296,7 @@ function frame(now) {
     if (ride) document.body.classList.remove('cangrab');
     document.body.classList.toggle('driving', !!car);
     document.body.classList.toggle('flying', !!plane);
+    document.body.classList.toggle('fighter', !!(plane && plane.kind === 'fighter'));
     ui.update(dt);
     const list = [];
     for (const n of people.active) {
@@ -1287,6 +1401,7 @@ function sim(n, dt = 0.05) {
     interiors.update(dt, player, !!car);
     arsenal.update(dt, { player, car, camera, rig, inView, live: false, touch });
     fx.update(dt);
+    demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { get shops() { return shops; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, settings, play, enterCar, exitCar };
+window.palmera = { get shops() { return shops; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, settings, play, enterCar, exitCar };

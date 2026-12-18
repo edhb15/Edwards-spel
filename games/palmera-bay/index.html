@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&family=Inter:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=11">
+  <link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
   <canvas id="c"></canvas>
@@ -28,6 +28,7 @@
     </div>
     <canvas id="radar" width="200" height="200"></canvas>
     <div id="speed" hidden></div>
+    <div id="reticle" hidden></div>
     <div id="prompt" hidden></div>
     <div id="lift" hidden><div class="lhead">Elevator</div><div class="lbtns"></div><div class="lhint"><span class="k"><b>W</b><b>S</b> choose &nbsp;<b>E</b> go &nbsp;<b>Q</b> close</span><span class="t">Tap a floor</span></div><button class="lclose" aria-label="Close">✕</button></div>
     <div id="toast" hidden></div>
@@ -68,6 +69,7 @@
       <button data-btn="horn" class="b-horn drive" aria-label="Horn">📯</button>
       <button data-btn="up" class="b-up fly" aria-label="More throttle">▲</button>
       <button data-btn="down" class="b-down fly" aria-label="Less throttle">▼</button>
+      <button data-btn="bomb" id="bombBtn" class="b-bomb fly" aria-label="Drop a bomb">💣</button>
       <button data-btn="grab" class="b-grab foot" aria-label="Grab something">✋</button>
     </div>
   </div>
@@ -145,6 +147,7 @@
       <p id="qnote" hidden>New graphics setting is used after a restart. <button id="reload">Restart now</button></p>
       <label class="check"><input id="invert" type="checkbox"> Invert look up/down</label>
       <label class="check"><input id="radio" type="checkbox"> Car radio</label>
+      <label class="check"><input id="blood" type="checkbox"> Blood</label>
       <a class="back" href="../../">← Edwards och Johns spel</a>
       <p class="credits">The people are shaped from the 3D model <a href="https://sketchfab.com/3d-models/topology-practice-0adf49f7cad14f8080d236d90a293b90" target="_blank" rel="noopener">“TOPOLOGY PRACTICE”</a> by <a href="https://sketchfab.com/nguyenducthanhst16" target="_blank" rel="noopener">nguyenducthanhst16</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (changed for this game).</p>
     </div>
@@ -155,38 +158,41 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/airport.js": "./js/airport.js?v=11",
-      "./js/anim.js": "./js/anim.js?v=11",
-      "./js/audio.js": "./js/audio.js?v=11",
-      "./js/body.js": "./js/body.js?v=11",
-      "./js/cars.js": "./js/cars.js?v=11",
-      "./js/city.js": "./js/city.js?v=11",
-      "./js/env.js": "./js/env.js?v=11",
-      "./js/floors.js": "./js/floors.js?v=11",
-      "./js/fx.js": "./js/fx.js?v=11",
-      "./js/geo.js": "./js/geo.js?v=11",
-      "./js/guns.js": "./js/guns.js?v=11",
-      "./js/houses.js": "./js/houses.js?v=11",
-      "./js/human.js": "./js/human.js?v=11",
-      "./js/input.js": "./js/input.js?v=11",
-      "./js/interiors.js": "./js/interiors.js?v=11",
-      "./js/main.js": "./js/main.js?v=11",
-      "./js/npc.js": "./js/npc.js?v=11",
-      "./js/player.js": "./js/player.js?v=11",
-      "./js/playtime.js": "./js/playtime.js?v=11",
-      "./js/planes.js": "./js/planes.js?v=11",
-      "./js/topple.js": "./js/topple.js?v=11",
-      "./js/police.js": "./js/police.js?v=11",
-      "./js/props.js": "./js/props.js?v=11",
-      "./js/shop.js": "./js/shop.js?v=11",
-      "./js/textures.js": "./js/textures.js?v=11",
-      "./js/ui.js": "./js/ui.js?v=11",
-      "./js/util.js": "./js/util.js?v=11",
-      "./js/weapons.js": "./js/weapons.js?v=11"
+      "./js/airport.js": "./js/airport.js?v=12",
+      "./js/anim.js": "./js/anim.js?v=12",
+      "./js/audio.js": "./js/audio.js?v=12",
+      "./js/body.js": "./js/body.js?v=12",
+      "./js/base.js": "./js/base.js?v=12",
+      "./js/cars.js": "./js/cars.js?v=12",
+      "./js/city.js": "./js/city.js?v=12",
+      "./js/destroy.js": "./js/destroy.js?v=12",
+      "./js/env.js": "./js/env.js?v=12",
+      "./js/floors.js": "./js/floors.js?v=12",
+      "./js/fx.js": "./js/fx.js?v=12",
+      "./js/geo.js": "./js/geo.js?v=12",
+      "./js/guns.js": "./js/guns.js?v=12",
+      "./js/highway.js": "./js/highway.js?v=12",
+      "./js/houses.js": "./js/houses.js?v=12",
+      "./js/human.js": "./js/human.js?v=12",
+      "./js/input.js": "./js/input.js?v=12",
+      "./js/interiors.js": "./js/interiors.js?v=12",
+      "./js/main.js": "./js/main.js?v=12",
+      "./js/npc.js": "./js/npc.js?v=12",
+      "./js/player.js": "./js/player.js?v=12",
+      "./js/playtime.js": "./js/playtime.js?v=12",
+      "./js/planes.js": "./js/planes.js?v=12",
+      "./js/topple.js": "./js/topple.js?v=12",
+      "./js/police.js": "./js/police.js?v=12",
+      "./js/props.js": "./js/props.js?v=12",
+      "./js/shop.js": "./js/shop.js?v=12",
+      "./js/textures.js": "./js/textures.js?v=12",
+      "./js/ui.js": "./js/ui.js?v=12",
+      "./js/util.js": "./js/util.js?v=12",
+      "./js/weapons.js": "./js/weapons.js?v=12"
     }
   }
   </script>
-  <script src="js/config.js?v=11"></script>
-  <script type="module" src="js/main.js?v=11"></script>
+  <script src="js/config.js?v=12"></script>
+  <script type="module" src="js/main.js?v=12"></script>
 </body>
 </html>
