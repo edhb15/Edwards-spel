@@ -18,7 +18,8 @@
     "text": "Skapa ett enkelt, fartfyllt och roligt 3D-bilspel sett uppifrån (top-down) anpassat för mobilskärmar.\nSpelidé:\nSpelaren styr en flyktbil och målet är att överleva så länge som möjligt medan allt fler polisbilar jagar en. Spelet ska vara lätt att förstå direkt (\"easy to learn, hard to master\") med fokus på arkadkänsla och sladdar.\nKontroller (Mobilanpassade):\n• Bilen gasar automatiskt framåt.\n• Spelaren styr genom att hålla ner fingret på vänster eller höger halva av skärmen för att svänga.\n• Ju längre man håller in svängen, desto mer sladdar (driftar) bilen.\nSpelmekanik & Funktioner:\n• Polis-A"
    },
    "title": "The cops are coming",
-   "status": "queued"
+   "status": "failed",
+   "note": "Det blev tekniskt fel när spelet skulle byggas. Försök igen!"
   },
   {
    "id": "81zysz",
@@ -511,7 +512,7 @@
  "adminCheck": "v-FodyzEeo4I6aQcS8C0RJLpOrQudMDz",
  "stats": {
   "date": "2026-12-19",
-  "built": 4,
+  "built": 5,
   "limit": 10
  },
  "reviewIdeas": true
