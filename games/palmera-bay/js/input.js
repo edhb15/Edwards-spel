@@ -9,6 +9,7 @@ export class Input {
     this.lookY = 0;
     this.wheel = 0;
     this.joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
+    this.noJoy = false; // (in a car the buttons steer: see setJoy)
     this.lookTouch = null;
     this.held = new Set();
     this.locked = false;
@@ -78,7 +79,7 @@ export class Input {
       if (!this.enabled) return;
       for (const t of e.changedTouches) {
         if (t.target.closest && t.target.closest('[data-btn]')) continue;
-        if (t.clientX < innerWidth * 0.45 && this.joy.id === null) {
+        if (t.clientX < innerWidth * 0.45 && this.joy.id === null && !this.noJoy) {
           this.joy.id = t.identifier;
           this.joy.ox = t.clientX;
           this.joy.oy = t.clientY;
@@ -124,6 +125,17 @@ export class Input {
     };
     area.addEventListener('touchend', end);
     area.addEventListener('touchcancel', end);
+  }
+
+  // the joystick on or off (off in a car, where ◀ ▶ ▲ ▼ buttons drive instead)
+  setJoy(on) {
+    if (this.noJoy === !on) return;
+    this.noJoy = !on;
+    if (!on && this.joy.id !== null) {
+      this.joy.id = null;
+      this.joy.x = this.joy.y = 0;
+      if (this.onJoy) this.onJoy(false);
+    }
   }
 
   // on-screen buttons: <button data-btn="jump">

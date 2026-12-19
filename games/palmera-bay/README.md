@@ -6,7 +6,9 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 
 | Dator | iPhone / iPad | Vad |
 |---|---|---|
-| WASD / piltangenter | vänster tumme | gå (och köra) |
+| WASD / piltangenter | vänster tumme | gå (på datorn även köra) |
+| W / S i bilen | ▲ / ▼ | gasa / bromsa och backa (på mobilen styr knapparna bilen, inte joysticken) |
+| A / D i bilen | ◀ / ▶ | svänga |
 | Shift | » | springa |
 | Mellanslag | ⤒ | hoppa (handbroms i bil) |
 | Mus (klicka först) | höger tumme | titta runt |
@@ -139,7 +141,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=13`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=14`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

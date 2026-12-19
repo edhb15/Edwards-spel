@@ -963,7 +963,7 @@ function enterCar(c) {
   rig.yaw = car.h;
   rig.pitch = 0.2;
   sound.bump();
-  ui.toast(touch ? 'Joystick to drive · ⤒ handbrake' + (c.police ? ' · 📯 siren' : '') : 'W/S drive · A/D steer · Space handbrake · H ' + (c.police ? 'siren' : 'horn'), 3.5);
+  ui.toast(touch ? '▲ gas · ▼ brake and reverse · ◀ ▶ steer · ⤒ handbrake' + (c.police ? ' · 📯 siren' : '') : 'W/S drive · A/D steer · Space handbrake · H ' + (c.police ? 'siren' : 'horn'), 3.5);
   if (!store('palmera:seenRaceHelp')) {
     store('palmera:seenRaceHelp', 1);
     setTimeout(() => car && ui.toast('🏁 Street races! Drive into a pink beam (🏁 on the map) and stop to race for cash.', 5), 4000);
@@ -1293,6 +1293,11 @@ function frame(now) {
     carInput.throttle = Math.max(0, a.y);
     carInput.brake = Math.max(0, -a.y);
     carInput.steer = a.x;
+    // on a touch screen: ▲ gas, ▼ brake (and reverse when stopped), ◀ ▶ steer
+    if (input.down('btn:gas')) carInput.throttle = 1;
+    if (input.down('btn:back')) carInput.brake = 1;
+    const sb = (input.down('btn:right') ? 1 : 0) - (input.down('btn:left') ? 1 : 0);
+    if (sb) carInput.steer = clamp(carInput.steer + sb, -1, 1);
     carInput.handbrake = input.down('Space', 'btn:jump');
     // a police car has a siren instead of a horn
     if (input.hit('KeyH', 'btn:horn')) {
@@ -1405,6 +1410,7 @@ function frame(now) {
     ui.bust(police.stars > 0 ? police.bustT / 2.4 : 0);
     if (ride) document.body.classList.remove('cangrab');
     document.body.classList.toggle('driving', !!car);
+    input.setJoy(!car); // in a car the buttons steer
     document.body.classList.toggle('flying', !!plane);
     document.body.classList.toggle('fighter', !!(plane && plane.kind === 'fighter'));
     ui.update(dt);
