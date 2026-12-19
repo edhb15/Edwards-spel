@@ -38,7 +38,8 @@
  "tries": {
   "tzsa2n": 4,
   "0izcme": 4,
-  "zzq1cn": 4
+  "zzq1cn": 4,
+  "6qp9dt": 1
  },
  "usedTokens": [
   "oVbIwE0DQDvSKZ96XfxmEMIwgiMy9wP5",
@@ -100,7 +101,7 @@
  ],
  "daily": {
   "date": "2026-12-19",
-  "count": 1,
+  "count": 2,
   "names": {},
   "games": []
  }
