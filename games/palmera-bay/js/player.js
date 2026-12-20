@@ -389,6 +389,22 @@ export class CameraRig {
         this.pitch = damp(this.pitch, 0.2, 1.5, dt);
       }
       this.pivot.lerp(_t, 1 - Math.exp(-14 * dt));
+    } else if (target.showcase) {
+      // choosing who you are: the camera in front of you, a little to the side so that you stand
+      // next to the menu (above it on a phone held upright), swaying slowly
+      const p = target.player, cam = this.camera, upright = cam.aspect < 0.9;
+      this.yaw = dampAngle(this.yaw, p.dir + Math.PI + Math.sin(time * 0.3) * 0.32, 2.4, dt);
+      this.pitch = damp(this.pitch, upright ? 0.04 : 0.07, 3, dt);
+      const rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
+      const side = upright ? 0 : clamp(0.32 + (cam.aspect - 1.2) * 0.55, 0.3, 0.85);
+      _t.set(p.x + rx * side, p.y + (upright ? -0.3 : 0.98), p.z + rz * side);
+      dist = upright ? 6.4 : 3.1;
+      fov = 40;
+      this.pivot.lerp(_t, 1 - Math.exp(-6 * dt));
+      if (this.pivotJump) {
+        this.pivot.copy(_t);
+        this.pivotJump = false;
+      }
     } else if (target.player.dead) {
       // down: the camera drifts up and away and slowly circles you, zooming in a little as it goes
       const p = target.player, t = Math.max(0, target.deathT || 0);

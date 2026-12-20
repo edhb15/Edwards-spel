@@ -964,6 +964,30 @@ export class Arsenal {
     }
   }
 
+  // one round from something that is not a hand gun (the cannon of a fighter jet): what it hits
+  // gets hurt the way a bullet hurts it; returns the hit
+  bullet(o, d, max, dmg, skip = null) {
+    const hit = this.cast(o, d, max, skip);
+    if (!hit.kind) return hit;
+    const ex = o.x + d.x * hit.t, ey = o.y + d.y * hit.t, ez = o.z + d.z * hit.t;
+    this.fx.impact(ex, ey, ez, hit.nx, hit.ny, hit.nz, impactKind(hit.kind));
+    let crime = null;
+    if (hit.kind === 'person') {
+      const n = hit.obj, res = this.people.hurt(n, dmg, d.x, d.z);
+      if (res) crime = n.kind === 'police' ? (res === 'ko' ? 'copko' : 'shootcop') : res === 'ko' ? 'ko' : 'shoot';
+      if (res === 'ko' && this.onKO) this.onKO(n);
+    } else if (hit.kind === 'car') {
+      this.cars.damage(hit.obj, dmg * 0.6);
+      if (hit.obj.police) crime = 'shootcop';
+    } else if (hit.kind === 'heli') {
+      this.police.hitHeli(dmg * 0.4);
+      crime = 'shootcop';
+    } else if (hit.kind === 'plane') this.planes.damage(hit.obj, dmg * 0.4);
+    else if (hit.kind === 'prop') this.props.hit(hit.obj, d.x, d.z, dmg, ex, ey, ez);
+    if (crime && this.onCrime) this.onCrime(crime);
+    return hit;
+  }
+
   // ------------------------------------------------------------------ police officers' pistols
   copGun(o) {
     let m = this.copGuns.get(o);

@@ -346,7 +346,7 @@ class Plane {
     if (this.gear) this.gear.visible = !this.gearUp;
     if (this.bombs) this.bombs.forEach((m, k) => (m.visible = k < this.ammo));
     if (this.flame) {
-      const k = this.throttle > 0.05 && this.state === 'player' ? this.throttle : 0;
+      const k = this.throttle > 0.05 && (this.state === 'player' || this.owner === 'enemy') ? this.throttle : 0;
       this.flame.visible = k > 0;
       this.flame.scale.set(0.6 + k * 0.5, 0.6 + k * 0.5, 0.2 + k * k * 1.1);
     }
@@ -415,6 +415,17 @@ export class Planes {
   }
   jets() {
     return this.list.filter((p) => p.kind === 'jet');
+  }
+  // a fighter for the air force to fly at you (dogfight.js flies it): one that is free, or a new one
+  enemy() {
+    let p = this.list.find((q) => q.owner === 'enemy' && q.state === 'off' && !q.busy);
+    if (!p) {
+      p = new Plane(this, 'fighter', null);
+      this.list.push(p);
+    }
+    Object.assign(p, { owner: 'enemy', state: 'enemy', air: true, gearUp: true, hp: 100, v: 150, throttle: 0.8, pitch: 0, roll: 0, sink: 0, ammo: 0, busy: true });
+    p.root.visible = true;
+    return p;
   }
 
   // the fixed routes (gate routes are made per gate)
@@ -832,6 +843,11 @@ export class Planes {
   }
   damage(q, dmg, ctx) {
     if (q.state === 'off') return;
+    // the air force's fighters: dogfight.js decides what a hit does to them
+    if (q.owner === 'enemy') {
+      if (this.onEnemyHit) this.onEnemyHit(q, dmg);
+      return;
+    }
     q.hp -= dmg;
     if (q.hp <= 0 && q.owner !== 'player') this.destroy(q, ctx);
   }
@@ -934,7 +950,7 @@ export class Planes {
       const dc = Math.hypot(p.x - ctx.camPos.x, p.z - ctx.camPos.z);
       p.root.visible = p.state !== 'off' && dc < (p.kind === 'jet' ? 5000 : 1800);
       // a fighter in the air gets more bombs fitted (it is a game)
-      if (p.bombs && p.ammo < BOMBS) {
+      if (p.bombs && p.ammo < BOMBS && p.owner !== 'enemy') {
         p.reload += dt;
         if (p.reload > (p.air ? 3.5 : 1)) {
           p.reload = 0;

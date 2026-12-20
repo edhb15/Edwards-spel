@@ -105,6 +105,24 @@ export class People {
       }
   }
 
+  // somebody from the story (story.js): their own look, never one of the extras, and only out when the
+  // story puts them somewhere
+  addStory(spec) {
+    const h = createHuman(spec);
+    h.mesh.frustumCulled = true;
+    h.mesh.castShadow = false;
+    h.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, h.dims.H * 0.5, 0), h.dims.H * 0.75);
+    h.root.visible = false;
+    this.scene.add(h.root);
+    const npc = {
+      id: this.all.length, h, kind: 'story', spec, anim: new Animator(h), active: false, x: 0, y: 0, z: 0, dir: 0, vx: 0, vz: 0, speed: 0, turn: 0,
+      state: 'off', t: 0, st: { speed: 0, turn: 0, mode: null, arms: null, look: null, seatH: 0.46, beat: undefined },
+      look: { yaw: 0, pitch: 0 }, bubble: null, bubbleT: 0, mood: 0, curious: true, animAcc: 0, cool: 0, kid: false, old: false, walkSpeed: 1.3,
+    };
+    this.all.push(npc);
+    return npc;
+  }
+
   // ------------------------------------------------------------------ spawning
   rolesFor(n, hour) {
     const day = hour > 8 && hour < 18.5, eve = hour >= 19 || hour < 2.5, late = hour >= 1 && hour < 5.5;
@@ -619,6 +637,7 @@ export class People {
 
   contextLine(n, ctx) {
     const h = ctx.hour;
+    if (n.lines) return pick(n.lines); // (the people of the story have their own)
     if (n.kind === 'police') return pick(n.state === 'chase' ? L.cop : L.copTalk);
     if (n.seat && n.seat.lines && Math.random() < 0.85) return pick(n.seat.lines);
     if (n.kid && Math.random() < 0.6) return pick(L.kid);
@@ -765,7 +784,7 @@ export class People {
     let k = 0;
     for (const n of this.hash.query(x, z, r, this._pan || (this._pan = []))) {
       const s = n.state;
-      if (n.kind === 'police' || s === 'ko' || s === 'swim' || s === 'off' || s === 'flee' || s === 'cower' || s === 'stumble' || s === 'down' || s === 'handsup') continue;
+      if (n.kind === 'police' || n.kind === 'story' || s === 'ko' || s === 'swim' || s === 'off' || s === 'flee' || s === 'cower' || s === 'stumble' || s === 'down' || s === 'handsup') continue;
       const d = Math.hypot(n.x - x, n.z - z);
       if ((n.unit || null) !== (unit || null) && d > r * 0.35) continue; // walls muffle it
       const duck = !!n.unit || s === 'vendor' || (n.seat && n.seat.indoor);
@@ -825,10 +844,10 @@ export class People {
       let spawned = 0;
       for (const n of this.all) {
         if (n.active) {
-          if (n.unit) continue;
+          if (n.unit || n.kind === 'story') continue;
           const d = Math.hypot(n.x - focus.x, n.z - focus.z);
           if (d > 125 || (d > 70 && !ctx.inView(n.x, n.z) && Math.random() < 0.01)) this.despawn(n);
-        } else if (n.kind !== 'police' && spawned < (ctx.initial ? 999 : 2)) {
+        } else if (n.kind !== 'police' && n.kind !== 'story' && spawned < (ctx.initial ? 999 : 2)) {
           if (this.trySpawn(n, ctx, ctx.initial)) spawned++;
         }
       }
@@ -1071,6 +1090,31 @@ export class People {
         n.talking = (n.talking || 0) - dt;
         st.arms = n.talking > 0 ? 'talk' : (n.id + o.id) % 3 === 0 ? 'drink' : null;
         wantLook = this.lookAt(n, o.x, o.y + o.h.dims.eyeY, o.z);
+        break;
+      }
+      case 'story': {
+        // waiting for you where the story put them: they turn to you, wave when you come closer and
+        // talk with their hands while you talk
+        n.vx = damp(n.vx, 0, 6, dt);
+        n.vz = damp(n.vz, 0, 6, dt);
+        n.speed = Math.hypot(n.vx, n.vz);
+        const p = ctx.playerCar || ctx.player;
+        const d = p ? Math.hypot(p.x - n.x, p.z - n.z) : 99;
+        if (p && d < 14) {
+          this.face(n, Math.atan2(p.x - n.x, p.z - n.z), dt, 4);
+          if (!n.greeted && d < 12) {
+            n.greeted = true;
+            n.waveT = 2.2;
+          }
+          wantLook = this.lookAt(n, p.x, (p.y || 0) + 1.55, p.z);
+        } else {
+          if (n.home) this.face(n, n.home.dir, dt, 2);
+          else n.turn = 0;
+          if (d > 30) n.greeted = false;
+        }
+        n.waveT = (n.waveT || 0) - dt;
+        st.arms = n.talking ? (Math.sin(this.time * 1.3 + n.id) > -0.2 ? 'talk' : 'point') : n.waveT > 0 ? 'wave' : n.idleArms || null;
+        gy();
         break;
       }
       case 'talk': {
