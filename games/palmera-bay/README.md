@@ -57,6 +57,7 @@ Klarar du ett uppdrag blir det **MISSION PASSED!** och pengar ($300 för det fö
 | W / S och E (eller 0–9) | tryck på en knapp | välja våning i hissen (Q stänger) |
 | F | 🚗 | köra en parkerad bil, sno en bil från någon som kör, sno ett flygplan / gå ur |
 | G | ✋ / 🔫 | sno något i en affär, eller råna affären om du håller ett vapen (sikta på expediten går också) |
+| R i bilen (Shift R bakåt) | 📻 | byta radiostation |
 | R | knappen på skärmen | försöka igen när ett uppdrag har misslyckats |
 | H | 📯 | tuta (sirenen på och av i en polisbil) |
 | Esc | ❚❚ | meny: tid på dygnet, väder, volym, grafik, blod på/av |
@@ -146,6 +147,26 @@ Den som blir träffad för många gånger ramlar ihop och blir liggande en stund
 - **Hotellrum:** i receptionen på ett hotell hyr du ett rum för $80. Du sover till nästa morgon och vaknar med full hälsa. Är du efterlyst får du inget rum.
 - **Köp företaget:** längst ner i varje affärs meny kan du köpa hela affären (från $2 000 för en glassbar till $12 000 för en vapenaffär), ett hotell ($40 000) eller ett kontorshus ($90 000). Varje minut du spelar får du betalt från dina företag (💼 Payday!), 4 % av priset per minut, alltså $120 i minuten för ett kafé och $3 600 för ett kontorshus. I en affär du äger är allt till halva priset, och personalen kallar dig "boss". Dina företag syns med 💼 på kartan och sparas i webbläsaren. Din egen affär kan du inte råna.
 
+## Bilradion
+
+När du sätter dig i en bil sätts radion på, och nere till höger (uppe till vänster på mobilen) står det vilken station som spelar. Tryck R (📻 på mobilen) för nästa station och Shift R för att gå tillbaka. Det finns nio lägen:
+
+| Station | Vad som spelas |
+|---|---|
+| 🌴 Palmera FM | spelets egen synthwave, som görs i webbläsaren (fungerar utan internet) |
+| Radio Paradise: Main Mix | rock, pop, elektroniskt och lite av allt |
+| Radio Paradise: Rock Mix | rock |
+| Radio Paradise: Global Mix | musik från hela världen |
+| Radio Paradise: ParaSoul | soul och glad musik |
+| Radio Paradise: Mellow Mix | lugn musik |
+| Radio Paradise: Velvet | mjuk musik för neonkvällar |
+| Sveriges Radio P3 | P3 direkt från Sverige |
+| Radio off | tyst |
+
+Alla utom Palmera FM är riktiga radiostationer som spelas direkt över internet. [Radio Paradise](https://radioparadise.com) är en radiostation utan reklam som lyssnarna betalar för. Den lägger själv ut länkarna till sina strömmar så att man kan lyssna i andra spelare ([radioparadise.com/listen/stream-links](https://radioparadise.com/listen/stream-links)). P3:s ström kommer från [Sveriges Radios öppna API](https://api.sr.se/api/documentation/v2/index.html). Radion laddar bara medan du sitter i en bil och stängs av så fort du går ur. Den använder ungefär 1 MB i minuten, alltså lite mobildata. Utan internet står det *No signal*, och då kan du byta till Palmera FM.
+
+När någon pratar med dig, eller hörs i radion i ett uppdrag, blir musiken tystare. Volymen ändrar du med Music i menyn. Stänger du av *Car radio* där börjar radion avstängd när du sätter dig i en bil, och då sätter du på den med R.
+
 ## Gatulopp
 
 Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon Mile. Starten är en rosa ljuspelare mitt på gatan (🏁 på kartan, den närmaste syns alltid). Kör in i den med en bil och stanna. Bilen ställer in sig mot första kontrollen, och efter 3-2-1-GO! kör du mot klockan genom gula ljuspelare i korsningarna. Den blå pelaren visar kontrollen efter, och målet är grönt. Uppe på skärmen ser du kontrollerna, tiden, vilken medalj du fortfarande kan få och en pil mot nästa kontroll. Guld ger mest pengar ($360–$510 beroende på loppet), silver och brons mindre, och den som bara tar sig i mål får $40. Dina bästa tider sparas. Går du ur bilen eller tar det för lång tid är loppet slut, men du kan köra igen direkt (kör ut ur ljuspelaren och in igen).
@@ -177,6 +198,7 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/guns.js` – alla vapens namn, egenskaper, priser och modeller (byggda av lådor, rör och koner), och bilderna av dem i menyn
 - `js/weapons.js` – vapnen: att sikta och skjuta, basebollträet, granater och raketer, träffar, pengarna, saker att plocka upp och sjukhuset
 - `js/shop.js` – allt man kan köpa (vapen, mat, kläder, frisör, hotellrum och företag), lönen från företagen och rånen
+- `js/radio.js` – bilradion: stationerna, att byta station, strömmarna från Radio Paradise och Sveriges Radio och stationens namn på skärmen
 - `js/races.js` – gatuloppen: start, kontroller, tid, medaljer och pengar (och ljuspelarna som berättelsen också använder)
 - `js/characters.js` – personerna du kan spela (kropp, ansikte, frisyr och tre uppsättningar kläder var) och personerna i berättelsen
 - `js/story.js` – berättelsen: de åtta uppdragen, samtalen och radion, målet på skärmen, ljuspelarna, Victors bil och flykt, MISSION PASSED och MISSION FAILED
@@ -196,7 +218,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=15`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=16`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

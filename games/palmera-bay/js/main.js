@@ -30,6 +30,7 @@ import { setupLook } from './look.js';
 import { Weather } from './weather.js';
 import { Races } from './races.js';
 import { Story, MISSION_COUNT } from './story.js';
+import { CarRadio } from './radio.js';
 import { AirForce } from './dogfight.js';
 import { CHARACTERS, characterById, characterLook } from './characters.js';
 
@@ -42,7 +43,7 @@ const QUALITY = {
   low: { name: 'low', low: true, shadows: true, shadowSize: 1024, shadowRange: 45, bloom: false, maxDpr: 1.25, aa: false },
 };
 const settings = Object.assign(
-  { quality: touch ? 'low' : 'high', weather: 'auto', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, look: 7, hour: 17.6, blood: true, char: 'rico', outfit: 0, mode: 'story' },
+  { quality: touch ? 'low' : 'high', weather: 'auto', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, station: 'rp-main', look: 7, hour: 17.6, blood: true, char: 'rico', outfit: 0, mode: 'story' },
   store('palmera:settings') || {},
 );
 if (params.get('q')) settings.quality = params.get('q');
@@ -174,7 +175,14 @@ const input = new Input(canvas, document.getElementById('touchArea'));
 const sound = new Sound();
 sound.volume = settings.volume;
 sound.musicVol = settings.music;
-sound.radioOn = settings.radio;
+// the car radio: Palmera FM and real stations streamed live (R / 📻 turns the dial)
+const radio = new CarRadio(sound, {
+  touch, station: settings.station, auto: settings.radio,
+  onChange: (id) => {
+    settings.station = id;
+    save();
+  },
+});
 const env = new Env(renderer, scene, q);
 env.speed = settings.timeSpeed;
 const city = new City(scene, q);
@@ -399,6 +407,7 @@ function play() {
   if (state === 'play') return;
   state = 'play';
   sound.start();
+  radio.unlock();
   ui.show('title', false);
   ui.show('pause', false);
   ui.show('hud', true);
@@ -636,7 +645,7 @@ function hookEvents() {
   bind('invert', 'invert', (e) => e.checked);
   bind('vol', 'volume', (e) => parseFloat(e.value), () => sound.setVolume(settings.volume));
   bind('music', 'music', (e) => parseFloat(e.value), () => (sound.musicVol = settings.music));
-  bind('radio', 'radio', (e) => e.checked, () => (sound.radioOn = settings.radio));
+  bind('radio', 'radio', (e) => e.checked, () => (radio.auto = settings.radio));
   bind('blood', 'blood', (e) => e.checked, () => fx && (fx.bloodOn = settings.blood));
   bind('tspeed', 'timeSpeed', (e) => parseFloat(e.value), () => (env.speed = settings.timeSpeed));
   bind('weather', 'weather', (e) => e.value, () => weather.setMode(settings.weather));
@@ -1146,7 +1155,7 @@ function enterCar(c) {
   rig.yaw = car.h;
   rig.pitch = 0.2;
   sound.bump();
-  ui.toast(touch ? '▲ gas · ▼ brake and reverse · ◀ ▶ steer · ⤒ handbrake' + (c.police ? ' · 📯 siren' : '') : 'W/S drive · A/D steer · Space handbrake · H ' + (c.police ? 'siren' : 'horn'), 3.5);
+  ui.toast(touch ? '▲ gas · ▼ brake and reverse · ◀ ▶ steer · ⤒ handbrake' + (c.police ? ' · 📯 siren' : '') + ' · 📻 radio' : 'W/S drive · A/D steer · Space handbrake · H ' + (c.police ? 'siren' : 'horn') + ' · R radio', 3.5);
   if (!store('palmera:seenRaceHelp')) {
     store('palmera:seenRaceHelp', 1);
     setTimeout(() => car && ui.toast('🏁 Street races! Drive into a pink beam (🏁 on the map) and stop to race for cash.', 5), 4000);
@@ -1554,6 +1563,8 @@ function frame(now) {
       }
       people.honk(car);
     }
+    // the radio: R for the next station, Shift R to go back (R is "try again" after a failed mission)
+    if (input.hit('KeyR', 'btn:radio') && !(story.retryAt >= 0)) radio.turn(input.down('ShiftLeft', 'ShiftRight') ? -1 : 1);
     if (car.siren) {
       sirenT -= wdt;
       if (sirenT <= 0) {
@@ -1692,12 +1703,17 @@ function frame(now) {
   }
 
   // sound
+  if (!!car !== radio.inCar) {
+    if (car) radio.enter();
+    else radio.leave();
+  }
+  radio.update(dt, { duck: story.talking ? 1 : story.radioOn ? 0.6 : 0, paused: state === 'pause' });
   let trafficDist = 99;
   for (const c of cars.cars) if (c.state === 'traffic') trafficDist = Math.min(trafficDist, Math.hypot(c.x - player.x, c.z - player.z));
   const bar = city.bar;
   sound.update(dt, {
     rain: weather.rain, storm: weather.storm, indoors,
-    x: player.x, night, inCar: !!car, carV: car ? car.v : 0, throttle: carInput.throttle * (car ? 1 : 0),
+    x: player.x, night, inCar: !!car, carMusic: radio.synth, carV: car ? car.v : 0, throttle: carInput.throttle * (car ? 1 : 0),
     prop: plane && plane.kind === 'light' ? plane.throttle : null, jet: Math.max(planes.noise.jet, plane && plane.kind === 'jet' ? 0.25 + plane.throttle * 0.45 : 0), jetPitch: plane ? plane.throttle : 0.6, skid: car && carInput.handbrake && Math.abs(car.v) > 5,
     horn: car && !car.police && input.down('KeyH', 'btn:horn') && playing, trafficDist, barDist: bar ? Math.hypot(bar.x - player.x, bar.z - player.z) : undefined,
     siren: state === 'play' ? police.sirenDist(player.x, player.z) : 999, heli: state === 'play' ? police.heliDist(player.x, player.z) : 999,
@@ -1783,4 +1799,4 @@ function sim(n, dt = 0.05) {
     demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
+window.palmera = { radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };

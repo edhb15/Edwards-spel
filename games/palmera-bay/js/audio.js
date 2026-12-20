@@ -15,7 +15,6 @@ export class Sound {
     this.ctx = null;
     this.volume = 0.8;
     this.musicVol = 0.7;
-    this.radioOn = true;
     this.beat = undefined;
     this.lastStep = 0;
   }
@@ -94,6 +93,9 @@ export class Sound {
     // jets: a deep roar and a high whine
     this.jetRoar = loop(brown, 'lowpass', 520);
     this.jetWhine = loop(white, 'bandpass', 2400, 4);
+    // the car radio between stations (and when there is no signal)
+    this.hiss = loop(white, 'bandpass', 2600, 0.7);
+    this.hissLevel = 0;
 
     // engine of the player's car
     this.eng = c.createGain();
@@ -662,6 +664,16 @@ export class Sound {
     this.tone(t + 0.13, 'triangle', 587, 587, 0.11, 0.5);
     this.tone(t + 0.13, 'sine', 1175, 1175, 0.03, 0.4);
   }
+  // the car radio: a burst of static as you turn the dial, a soft hiss while it tunes in
+  dial() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.noiseHit(t, 'bandpass', 2600, 0.7, 0.12 * this.musicVol + 0.02, 0.22, this.master);
+    this.tone(t, 'square', 2400, 2400, 0.012, 0.03, this.master, 0.002);
+  }
+  setHiss(v) {
+    this.hissLevel = v;
+  }
   // a radio call starts: a click and a breath of static
   radio() {
     if (!this.ctx) return;
@@ -798,9 +810,10 @@ export class Sound {
     const hd = s.heli === undefined ? 999 : s.heli;
     set(this.heli.g.gain, hd < 250 ? Math.pow(clamp(1 - hd / 250, 0, 1), 1.3) * 0.5 : 0, 0.3);
 
-    // music: the car radio, or the beach bar at night
+    // music: the car radio (on Palmera FM, the station made right here), or the beach bar at night
     const bar = s.barDist !== undefined ? clamp(1 - s.barDist / 70, 0, 1) * s.party : 0;
-    const want = s.inCar && this.radioOn ? 1 : bar;
+    const want = s.carMusic ? s.carMusic : bar;
+    set(this.hiss.g.gain, this.hissLevel * (0.25 + this.musicVol * 0.5) * 0.05, 0.08);
     set(this.music.gain, want * this.musicVol * 0.55, 0.4);
     set(this.musicF.frequency, s.inCar ? 16000 : lerp(500, 6000, bar), 0.3);
     if (want > 0.01) this.schedule();
