@@ -2,6 +2,43 @@
 
 En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av människor. Nästan allt (staden, bilarna, ljudet och musiken) skapas i webbläsaren med kod. Människorna formas av en skulpterad 3D-modell av en kropp (se Tack nedan) som spelet gör om till varje person: kvinnor, män, barn och äldre, smala och kraftiga, med egna ansikten, frisyrer, kläder och skor.
 
+## Startskärmen: berättelse eller fritt spel
+
+På startskärmen väljer du först hur du vill spela:
+
+- **🦈 Story** – en kriminalhistoria i åtta uppdrag (se *Berättelsen* nedan). Stapeln på knappen visar hur långt du har kommit.
+- **🌴 Free Roam** – inga uppdrag, gör vad du vill i staden.
+
+Sedan väljer du vem du är. Kameran vänder sig mot dig så att du ser personen du väljer. Det finns sex personer, var och en med tre olika kläder att välja mellan:
+
+| | Vem | Kläder |
+|---|---|---|
+| 🏎️ | Rico, The Driver | Street, Miami, Night |
+| 💎 | Jade, The Thief | Stealth, Street, Beach |
+| 💪 | Marcus, The Muscle | Gym, Suit, Track |
+| 💻 | Luna, The Hacker | Neon, Party, Comfy |
+| 🏄 | Kai, The Surfer | Surf, Chill, Town |
+| 👑 | Nova, The Boss | Boss, Street, Beach |
+
+Eller 🎲 Random: någon helt ny varje gång du slår tärningen. Ditt val sparas i webbläsaren. Kläder du köper i klädbutiken eller en ny frisyr hos frisören gäller tills du väljer en person på startskärmen igen. I menyn (❚❚ eller Esc) kommer du tillbaka till startskärmen med 🏠 Main menu.
+
+## Berättelsen
+
+Victor "The Shark" Salazar äger halva Palmera Bay, och han betalar översten på flygbasen, Colonel Hawk, för stridsflygplan. Tre vänner hjälper dig att stoppa honom: **Flamingo** 🦩 (som säljer "begagnade" bilar på Flamingo Motors i Harbor Yards), tjuven **Ghost** 👻 (i Palm Grove Park) och piloten **Ace** ✈️ (vid grinden till Fort Palmera).
+
+Den som har nästa jobb väntar på sin plats under en ljuspelare i sin färg, och syns med sin ikon på kartan. Gå fram och tryck E för att prata (E, Enter, mellanslag, ett klick eller ett tryck på pratbubblan för nästa rad). Under uppdraget står det uppe på skärmen vad du ska göra och hur långt det är dit, och en gul ljuspelare (och en gul prick på kartan) visar vart du ska. Ibland hör du någon i radion uppe på skärmen medan du spelar vidare.
+
+1. **Welcome to Palmera Bay** (Flamingo vid strandbaren) – sno en bil och kör den till Flamingo Motors, utan polisen efter dig.
+2. **Sticky Fingers** (Ghost) – gå in i en elektronikaffär och sno något (G), skaka av dig polisen och kom tillbaka.
+3. **House Call** (Ghost) – ta dig in i huset där Victors revisor bor i Mango Heights och hitta den svarta boken. Ett tyst larm går, och polisen kommer.
+4. **Hot Pursuit** (Flamingo) – sno en polisbil och lämna den hos Flamingo, utan stjärnor. Går polisbilen sönder misslyckas uppdraget.
+5. **Stick 'Em Up** (Ghost) – råna vapenaffären som Victor äger. Ghost ger dig en pistol om du inte har något vapen.
+6. **Penthouse** (Ghost) – Colonel Hawk har ett nyckelkort till flygbasen i ett kassaskåp. Ta hissen upp till hans lägenhet på översta våningen i ett höghus, hitta kassaskåpet och knäck det (håll E), ta dig ut, skaka av dig polisen och lämna nyckelkortet till Ace.
+7. **Sky Thief** (Ace) – sno ett stridsflygplan på flygbasen och lyft. Två Vipers kommer efter dig, och sedan Colonel Hawk själv. Skjut ner alla tre (se *Luftstrid* nedan).
+8. **Shark Bait** (Flamingo) – hoppa in i Flamingos rosa sportbil och jaga Victors svarta, bepansrade bil genom staden. Kör in i den eller skjut på den tills den börjar brinna. Då hoppar Victor ur och springer: stoppa honom innan han kommer undan!
+
+Klarar du ett uppdrag blir det **MISSION PASSED!** och pengar ($300 för det första, $10 000 för det sista). Åker du fast, blir knockad eller förstör det du skulle ta hand om blir det **MISSION FAILED**: tryck R (eller knappen) för att försöka igen från där du fick uppdraget. Vill du sluta mitt i ett uppdrag väljer du 🏳️ Give up the mission i menyn. Hur långt du har kommit sparas i webbläsaren. På startskärmen kan du börja om berättelsen från början (pengarna och vapnen har du kvar).
+
 ## Styrning
 
 | Dator | iPhone / iPad | Vad |
@@ -20,6 +57,7 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 | W / S och E (eller 0–9) | tryck på en knapp | välja våning i hissen (Q stänger) |
 | F | 🚗 | köra en parkerad bil, sno en bil från någon som kör, sno ett flygplan / gå ur |
 | G | ✋ / 🔫 | sno något i en affär, eller råna affären om du håller ett vapen (sikta på expediten går också) |
+| R | knappen på skärmen | försöka igen när ett uppdrag har misslyckats |
 | H | 📯 | tuta (sirenen på och av i en polisbil) |
 | Esc | ❚❚ | meny: tid på dygnet, väder, volym, grafik, blod på/av |
 
@@ -33,13 +71,27 @@ En öppen 3D-värld i tredjepersonsvy: gå runt i en solig kuststad full av män
 | ↑ | skjut joysticken uppåt | nosen ner (dyka) |
 | Mellanslag | ⤒ | bromsa på marken |
 | Mushjulet | – | kameran närmare eller längre bort |
-| B eller vänster musknapp | 💣 | släppa en bomb (bara stridsflygplanen) |
+| Vänster musknapp (håll) | 🔫 | kanonen (bara stridsflygplanen) |
+| Höger musknapp eller R | 🚀 | avfyra en robot (bara stridsflygplanen) |
+| X | ✨ | släppa facklor (bara stridsflygplanen) |
+| B | 💣 | släppa en bomb (bara stridsflygplanen) |
 
 Ge full gas, styr ut på landningsbanan och dra nosen uppåt när farten räcker (ett litet plan lyfter vid ungefär 50 knop, ett jetplan vid ungefär 120). Släpper du spaken rätar planet upp sig av sig själv. För att landa: dra ner på gasen, sänk nosen lite och sikta på banan. Planet tar upp nosen själv precis innan hjulen tar i marken. Landar du för hårt, för snett, i vattnet eller flyger in i ett hus kraschar du. Du kan bara gå ur när planet står still på marken.
 
 ### Stridsflygplan och bomber
 
 På flygbasen Fort Palmera (🛩️ på kartan) står åtta stridsflygplan uppställda på plattan framför skyddsvärnen. Gå fram till ett och tryck F. Stridsflygplanen är snabba och svänger skarpt, och de har efterbrännkammare som lyser när du ger gas. Under vingarna och kroppen hänger sex bomber. När du flyger visar en röd ring var en bomb skulle slå ner om du släppte den just nu, och raden med 💣 bredvid farten visar hur många du har kvar. Bomberna faller med samma fart som planet och i en båge mot marken, så släpp dem en bit innan du är över målet. Nya bomber laddas av sig själva, snabbare om du står på marken. Ställer du planet på basen igen hamnar det tillbaka på sin plats efter en stund.
+
+### Luftstrid
+
+Flygvapnet på Fort Palmera kommer efter dig i uppdraget *Sky Thief*, och i fritt spel när du flyger ett stridsflygplan och har fyra stjärnor eller fler (två jaktplan, tre från sju stjärnor). Landar du, eller skakar du av dig polisen, vänder de hem.
+
+- **Rutorna:** varje fientligt plan har en röd ruta med namn, avstånd och en stapel för hur skadat det är. Är det utanför skärmen pekar en röd pil åt det håll det är. Den gröna ringen visar vart kanonen skjuter.
+- **Kanonen:** håll vänster musknapp (🔫 på mobilen). Kulor som missar flygplanen kan träffa bilar, folk och hus där nere.
+- **Robotarna:** när ett plan är framför nosen blir rutan gul och det piper. När det piper snabbt och det står LOCK är roboten låst: avfyra med höger musknapp eller R (🚀). Du har sex robotar, och en ny laddas var sjunde sekund. Utan lås flyger roboten rakt fram och smäller om den passerar nära ett plan.
+- **De skjuter tillbaka:** jaktplanen lägger sig bakom dig och skjuter med kanonen när du är framför dem. Håller de dig i siktet länge står det LOCKED ON, och sedan kommer en robot: ⚠ MISSILE! blinkar och det tjuter. Släpp facklor (X eller ✨), så går roboten oftast efter dem i stället, eller sväng hårt. Fienderna släpper också facklor ibland.
+- **Ditt plan:** stapeln JET visar hur skadat ditt plan är. Ett skadat plan ryker och sedan brinner det, och tar det slut kraschar du. Klarar du dig en stund utan att bli träffad lagar planet sig självt lite.
+- Ett nedskjutet plan brinner, snurrar och faller, och exploderar där det slår ner, också på hus och gator.
 
 ## Vad finns i staden?
 
@@ -125,14 +177,17 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/guns.js` – alla vapens namn, egenskaper, priser och modeller (byggda av lådor, rör och koner), och bilderna av dem i menyn
 - `js/weapons.js` – vapnen: att sikta och skjuta, basebollträet, granater och raketer, träffar, pengarna, saker att plocka upp och sjukhuset
 - `js/shop.js` – allt man kan köpa (vapen, mat, kläder, frisör, hotellrum och företag), lönen från företagen och rånen
-- `js/races.js` – gatuloppen: start, kontroller, tid, medaljer och pengar
+- `js/races.js` – gatuloppen: start, kontroller, tid, medaljer och pengar (och ljuspelarna som berättelsen också använder)
+- `js/characters.js` – personerna du kan spela (kropp, ansikte, frisyr och tre uppsättningar kläder var) och personerna i berättelsen
+- `js/story.js` – berättelsen: de åtta uppdragen, samtalen och radion, målet på skärmen, ljuspelarna, Victors bil och flykt, MISSION PASSED och MISSION FAILED
+- `js/dogfight.js` – flygvapnet: fientliga jaktplan som jagar dig, kanoner, robotar med låsning, facklor och siktet och rutorna på skärmen
 - `js/fx.js` – effekter: mynningsflammor, kulor, gnistor, damm, stänk, rök, eld, explosioner och blod (mjuka partiklar som alltid är vända mot kameran, och märken på marken, med texturer som ritas när spelet startar)
 - `js/env.js` – himmel, sol, måne, dimma och hav
 - `js/weather.js` – vädret: moln, regn, blöta gator, blixtar och åska
 - `js/look.js` – färgsättningen, molnskuggorna och skuggorna vid husväggarna (små tillägg i three.js skuggningsprogram)
 - `js/player.js` – du (hälsa, att sikta) och kameran
 - `js/audio.js` – allt ljud (stadsbrus, vågor, fåglar, motor, radio, sirener, helikopter, jetmotorer och propellrar, billarm, skott, explosioner, hus som rasar, dörrar, hissen, regn och åska)
-- `js/main.js` – startar allt och kör spelet
+- `js/main.js` – startar allt och kör spelet (och startskärmen)
 - `lib/three.min.js` – three.js r186 (MIT, se `lib/three-LICENSE.txt`)
 
 **Minnet på mobilen:** en iPhone får slut på minne långt innan den blir för långsam, och då stänger Safari av grafiken ("The graphics took a little break") eller hela fliken ("Ett problem uppstod flera gånger"). Därför målas texturerna i halv storlek på mobiler och surfplattor, varje canvas töms så fort bilden ligger på grafikkortet (`tex()` i `js/textures.js`, alla texturer laddas upp medan spelet startar), och stadens stora former släpper sin kopia i JavaScript när de ligger på grafikkortet (`lean()` i `js/geo.js`). En canvas som ritas om medan man spelar (som avgångstavlan) skapas med `tex(c, { dynamic: true })`.
@@ -141,7 +196,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=14`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=15`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

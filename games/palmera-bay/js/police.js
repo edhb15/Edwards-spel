@@ -230,6 +230,16 @@ export class Police {
       if (this.onLevel) for (let k = was + 1; k <= s; k++) if (k > 5) this.onLevel(k);
     }
   }
+  // the story raises the alarm: at least n stars, and the police know where you are
+  atLeast(n, x, z) {
+    const need = STAR_AT[Math.min(n, MAX_STARS) - 1];
+    if (this.heat < need) this.addHeat(need - this.heat + 1e-3);
+    if (x !== undefined) {
+      this.mark(x, z);
+      this.unseenT = 0;
+      this.trackT = 4 + this.stars * 2;
+    }
+  }
   loseTime() {
     // (they take longer to give up when they are searching a building for you)
     return (8 + this.stars * 4) * (this.lastSeen.inside || this.lastSeen.level != null ? 1.5 : 1);

@@ -634,6 +634,78 @@ export class Sound {
     const t = this.ctx.currentTime;
     [659, 880, 1319].forEach((f, i) => this.tone(t + i * 0.07, 'triangle', f, f, 0.14, 0.14));
   }
+  // ------------------------------------------------------------------ the story and the air force
+  // mission passed: a bright little fanfare
+  fanfare() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [523, 659, 784, 1047].forEach((f, i) => {
+      this.tone(t + i * 0.11, 'square', f, f, 0.05, 0.18);
+      this.tone(t + i * 0.11, 'triangle', f, f, 0.12, 0.22);
+    });
+    this.tone(t + 0.46, 'triangle', 1047, 1047, 0.14, 0.9);
+    this.tone(t + 0.46, 'square', 1568, 1568, 0.035, 0.7);
+    this.noiseHit(t + 0.46, 'highpass', 6000, 0.7, 0.05, 0.5);
+  }
+  // mission failed: down it goes
+  failTone() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [392, 330, 262].forEach((f, i) => this.tone(t + i * 0.2, 'triangle', f, f * 0.98, 0.14, 0.3));
+    this.tone(t + 0.6, 'sawtooth', 196, 98, 0.05, 0.9);
+  }
+  // a new mission: a short sting
+  sting() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'triangle', 392, 392, 0.1, 0.16);
+    this.tone(t + 0.13, 'triangle', 587, 587, 0.11, 0.5);
+    this.tone(t + 0.13, 'sine', 1175, 1175, 0.03, 0.4);
+  }
+  // a radio call starts: a click and a breath of static
+  radio() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.noiseHit(t, 'highpass', 3000, 1, 0.1, 0.03);
+    this.noiseHit(t + 0.02, 'bandpass', 2200, 0.8, 0.05, 0.25);
+  }
+  // the missile seeker: slow beeps while it looks for the target, a steady high tone once it has it
+  lockTone(locked) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'square', locked ? 1760 : 1175, locked ? 1760 : 1175, 0.035, locked ? 0.09 : 0.06, this.sfx, 0.002);
+  }
+  // somebody has a missile on you
+  warnTone() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'sawtooth', 1320, 1320, 0.05, 0.08, this.sfx, 0.002);
+    this.tone(t + 0.1, 'sawtooth', 990, 990, 0.05, 0.08, this.sfx, 0.002);
+  }
+  // a missile leaves the rail
+  missile(dist = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const v = Math.pow(clamp(1 - dist / 900, 0.05, 1), 1.2);
+    this.noiseHit(t, 'lowpass', 1800, 0.6, 0.6 * v, 0.25);
+    const f = this.noiseHit(t + 0.04, 'bandpass', 3000, 0.9, 0.3 * v, 1.4);
+    f.frequency.exponentialRampToValueAtTime(600, t + 1.4);
+  }
+  // flares: a row of pops and a hiss
+  flare() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 6; i++) this.noiseHit(t + i * 0.07, 'bandpass', 2600, 1.2, 0.16, 0.06);
+    this.noiseHit(t, 'highpass', 4500, 0.7, 0.06, 0.8);
+  }
+  // the fighter's cannon: a very fast, deep buzz
+  cannon(dist = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const v = Math.pow(clamp(1 - dist / 700, 0.04, 1), 1.3);
+    this.noiseHit(t, 'bandpass', 900, 0.9, 0.5 * v, 0.07);
+    this.tone(t, 'square', 80, 55, 0.12 * v, 0.06, this.sfx, 0.002);
+  }
   respawn() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

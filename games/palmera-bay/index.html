@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&family=Inter:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=14">
+  <link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body>
   <canvas id="c"></canvas>
@@ -54,6 +54,14 @@
       <div class="shint"><span class="k"><b>W</b><b>A</b><b>S</b><b>D</b> choose &nbsp;<b>E</b> buy &nbsp;<b>Q</b> close</span><span class="t">Tap something to buy it</span></div>
       <button class="sclose" aria-label="Close">✕</button>
     </div>
+    <div id="objective" hidden></div>
+    <div id="mtitle" hidden><small></small><b></b></div>
+    <div id="mresult" hidden><b></b><span class="why"></span><span class="pay"></span><button class="retry" hidden>↻ Retry mission</button></div>
+    <div id="dialog" hidden><div class="dface"></div><div class="dbody"><div class="dname"></div><div class="dtext"></div></div><div class="dhint"><span class="k"><b>E</b> next</span><span class="t">Tap to continue</span></div></div>
+    <div id="tgts"></div>
+    <div id="gunsight" hidden></div>
+    <div id="warn" hidden></div>
+    <div id="arms" hidden></div>
     <div id="hurt"></div>
     <div id="dead" hidden><div class="wasted" aria-label="Wasted"></div><p>You'll wake up at the hospital…</p></div>
     <div id="fade"></div>
@@ -82,6 +90,9 @@
       <button data-btn="up" class="b-up fly" aria-label="More throttle">▲</button>
       <button data-btn="down" class="b-down fly" aria-label="Less throttle">▼</button>
       <button data-btn="bomb" id="bombBtn" class="b-bomb fly" aria-label="Drop a bomb">💣</button>
+      <button data-btn="gun" class="b-gun fly" aria-label="Fire the cannon">🔫</button>
+      <button data-btn="missile" class="b-missile fly" aria-label="Fire a missile">🚀</button>
+      <button data-btn="flare" class="b-flare fly" aria-label="Drop flares">✨</button>
       <button data-btn="grab" class="b-grab foot" aria-label="Grab something">✋</button>
     </div>
   </div>
@@ -98,14 +109,23 @@
     <p class="hint">Building a whole city in your browser – this takes a few seconds.</p>
   </div>
 
-  <!-- title screen -->
+  <!-- title screen: first story or free roam, then who you are -->
   <div id="title" hidden>
-    <div class="panel">
-      <div class="logo">Palmera Bay</div>
-      <p class="tag">A sunny coastal city that never sleeps.</p>
-      <button id="play" class="big">Play</button>
-      <div class="row">
-        <button id="newLook">👕 New look</button>
+    <div class="tscreen" id="tMain">
+      <div class="tlogo">
+        <div class="logo">Palmera Bay</div>
+        <p class="tag">A sunny coastal city that never sleeps.</p>
+      </div>
+      <div class="modes">
+        <button class="mode story" id="modeStory">
+          <span class="mi">🦈</span>
+          <span class="mt"><b>Story</b><small id="storyInfo">8 missions · a crime story</small></span>
+          <span class="mbar"><i id="storyBar"></i></span>
+        </button>
+        <button class="mode free" id="modeFree">
+          <span class="mi">🌴</span>
+          <span class="mt"><b>Free Roam</b><small>No missions – do whatever you want</small></span>
+        </button>
       </div>
       <div class="row hours">
         <button data-hour="7.4">🌅 Morning</button>
@@ -124,6 +144,22 @@
       </div>
       <a class="back" href="../../">← Edwards och Johns spel</a>
     </div>
+    <div class="tscreen" id="tChar" hidden>
+      <div class="cpanel">
+        <div class="chead"><button class="cback" id="charBack" aria-label="Back">←</button><h2>Who are you?</h2><span class="cmode" id="charMode"></span></div>
+        <div class="clist" id="charList"></div>
+        <div class="cinfo">
+          <div class="cname"><span id="charEmoji"></span> <b id="charName"></b> <span class="crole" id="charRole"></span></div>
+          <p class="cbio" id="charBio"></p>
+        </div>
+        <div class="outfits" id="outfitList"></div>
+        <button id="play" class="big">Play ▶</button>
+        <div class="cstory" id="storyOpts" hidden>
+          <span id="storyNext"></span>
+          <button id="storyReset">↺ Start the story over</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- pause menu -->
@@ -131,6 +167,10 @@
     <div class="panel">
       <h2>Paused</h2>
       <button id="resume" class="big">Resume</button>
+      <div class="row">
+        <button id="toMenu">🏠 Main menu</button>
+        <button id="quitMission" hidden>🏳️ Give up the mission</button>
+      </div>
       <div class="row hours">
         <button data-hour="7.4">🌅 Morning</button>
         <button data-hour="12.5">☀️ Noon</button>
@@ -179,44 +219,47 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/airport.js": "./js/airport.js?v=14",
-      "./js/anim.js": "./js/anim.js?v=14",
-      "./js/audio.js": "./js/audio.js?v=14",
-      "./js/body.js": "./js/body.js?v=14",
-      "./js/base.js": "./js/base.js?v=14",
-      "./js/cars.js": "./js/cars.js?v=14",
-      "./js/city.js": "./js/city.js?v=14",
-      "./js/destroy.js": "./js/destroy.js?v=14",
-      "./js/env.js": "./js/env.js?v=14",
-      "./js/floors.js": "./js/floors.js?v=14",
-      "./js/fx.js": "./js/fx.js?v=14",
-      "./js/geo.js": "./js/geo.js?v=14",
-      "./js/guns.js": "./js/guns.js?v=14",
-      "./js/highway.js": "./js/highway.js?v=14",
-      "./js/houses.js": "./js/houses.js?v=14",
-      "./js/human.js": "./js/human.js?v=14",
-      "./js/input.js": "./js/input.js?v=14",
-      "./js/interiors.js": "./js/interiors.js?v=14",
-      "./js/look.js": "./js/look.js?v=14",
-      "./js/main.js": "./js/main.js?v=14",
-      "./js/npc.js": "./js/npc.js?v=14",
-      "./js/player.js": "./js/player.js?v=14",
-      "./js/playtime.js": "./js/playtime.js?v=14",
-      "./js/planes.js": "./js/planes.js?v=14",
-      "./js/topple.js": "./js/topple.js?v=14",
-      "./js/police.js": "./js/police.js?v=14",
-      "./js/props.js": "./js/props.js?v=14",
-      "./js/shop.js": "./js/shop.js?v=14",
-      "./js/textures.js": "./js/textures.js?v=14",
-      "./js/ui.js": "./js/ui.js?v=14",
-      "./js/util.js": "./js/util.js?v=14",
-      "./js/weather.js": "./js/weather.js?v=14",
-      "./js/races.js": "./js/races.js?v=14",
-      "./js/weapons.js": "./js/weapons.js?v=14"
+      "./js/airport.js": "./js/airport.js?v=15",
+      "./js/anim.js": "./js/anim.js?v=15",
+      "./js/audio.js": "./js/audio.js?v=15",
+      "./js/body.js": "./js/body.js?v=15",
+      "./js/base.js": "./js/base.js?v=15",
+      "./js/cars.js": "./js/cars.js?v=15",
+      "./js/city.js": "./js/city.js?v=15",
+      "./js/destroy.js": "./js/destroy.js?v=15",
+      "./js/env.js": "./js/env.js?v=15",
+      "./js/floors.js": "./js/floors.js?v=15",
+      "./js/fx.js": "./js/fx.js?v=15",
+      "./js/geo.js": "./js/geo.js?v=15",
+      "./js/guns.js": "./js/guns.js?v=15",
+      "./js/highway.js": "./js/highway.js?v=15",
+      "./js/houses.js": "./js/houses.js?v=15",
+      "./js/human.js": "./js/human.js?v=15",
+      "./js/input.js": "./js/input.js?v=15",
+      "./js/interiors.js": "./js/interiors.js?v=15",
+      "./js/look.js": "./js/look.js?v=15",
+      "./js/main.js": "./js/main.js?v=15",
+      "./js/npc.js": "./js/npc.js?v=15",
+      "./js/player.js": "./js/player.js?v=15",
+      "./js/playtime.js": "./js/playtime.js?v=15",
+      "./js/planes.js": "./js/planes.js?v=15",
+      "./js/topple.js": "./js/topple.js?v=15",
+      "./js/police.js": "./js/police.js?v=15",
+      "./js/props.js": "./js/props.js?v=15",
+      "./js/shop.js": "./js/shop.js?v=15",
+      "./js/textures.js": "./js/textures.js?v=15",
+      "./js/ui.js": "./js/ui.js?v=15",
+      "./js/util.js": "./js/util.js?v=15",
+      "./js/weather.js": "./js/weather.js?v=15",
+      "./js/races.js": "./js/races.js?v=15",
+      "./js/weapons.js": "./js/weapons.js?v=15",
+      "./js/characters.js": "./js/characters.js?v=15",
+      "./js/story.js": "./js/story.js?v=15",
+      "./js/dogfight.js": "./js/dogfight.js?v=15"
     }
   }
   </script>
-  <script src="js/config.js?v=14"></script>
-  <script type="module" src="js/main.js?v=14"></script>
+  <script src="js/config.js?v=15"></script>
+  <script type="module" src="js/main.js?v=15"></script>
 </body>
 </html>

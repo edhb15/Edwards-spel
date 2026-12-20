@@ -24,11 +24,14 @@ import { Sound } from './audio.js';
 import * as Human from './human.js';
 import { loadBodyTemplate } from './body.js';
 import { setAniso, setTexScale } from './textures.js';
-import { clamp, lerp, smoothstep, store, nextFrame } from './util.js';
+import { clamp, lerp, smoothstep, store, nextFrame, dampAngle } from './util.js';
 import { tickPlayTime } from './playtime.js';
 import { setupLook } from './look.js';
 import { Weather } from './weather.js';
 import { Races } from './races.js';
+import { Story, MISSION_COUNT } from './story.js';
+import { AirForce } from './dogfight.js';
+import { CHARACTERS, characterById, characterLook } from './characters.js';
 
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -39,7 +42,7 @@ const QUALITY = {
   low: { name: 'low', low: true, shadows: true, shadowSize: 1024, shadowRange: 45, bloom: false, maxDpr: 1.25, aa: false },
 };
 const settings = Object.assign(
-  { quality: touch ? 'low' : 'high', weather: 'auto', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, look: 7, hour: 17.6, blood: true },
+  { quality: touch ? 'low' : 'high', weather: 'auto', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, look: 7, hour: 17.6, blood: true, char: 'rico', outfit: 0, mode: 'story' },
   store('palmera:settings') || {},
 );
 if (params.get('q')) settings.quality = params.get('q');
@@ -179,7 +182,8 @@ const airport = new Airport(city);
 const highway = new Highway(city);
 const base = new Base(city);
 const people = new People(scene, city, q);
-let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition;
+let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce;
+let START = null; // where you begin (and come back to from the main menu)
 let state = 'loading';
 let time = 0;
 let car = null; // the car you are driving
@@ -233,6 +237,9 @@ async function boot() {
   env.reflective.add(cars.glassMat);
   await people.build((m, f) => ui.progress(m, f));
   player = new Player(scene, city, q);
+  START = { x: player.x, z: player.z, dir: player.dir };
+  // the character chosen on the title screen (in the outfit chosen there, or what you bought since)
+  if (!settings.lookSpec && settings.char && characterById(settings.char)) settings.lookSpec = characterLook(settings.char, settings.outfit);
   if (settings.lookSpec && typeof settings.lookSpec === 'object') {
     try {
       player.setSpec(settings.lookSpec);
@@ -291,6 +298,24 @@ async function boot() {
     const p = U.F.p(U.door.dc, -2);
     GUN_MARKS.push({ x: p[0], z: p[1], icon: '🔫', local: true });
   }
+  // the air force (fighter jets that come after you) and the story
+  airforce = new AirForce(scene, { planes, fx, sound, city, arsenal, camera });
+  hookAirForce();
+  story = new Story(scene, {
+    ui, sound, people, police, cars, planes, airforce, arsenal, shops, city, floors, interiors, input, settings, touch,
+    get player() {
+      return player;
+    },
+    get car() {
+      return car;
+    },
+    get plane() {
+      return plane;
+    },
+    teleport,
+    exitCar: (force) => car && exitCar(force),
+    exitPlane: (force) => plane && exitPlane(force),
+  });
   // every building can come down (it has to know them all: after everything is built)
   demolition = new Demolition(scene, city, fx, q);
   demolition.sound = sound;
@@ -321,7 +346,8 @@ async function boot() {
   ui.hideLoading();
   state = 'title';
   ui.show('title', true);
-  if (params.has('auto')) play();
+  setupTitle();
+  if (params.has('auto')) startGame(params.get('mode') || settings.mode || 'free');
   requestAnimationFrame(frame);
 }
 
@@ -406,7 +432,153 @@ function pause() {
   input.enabled = false;
   input.unlock();
   ui.show('pause', true);
+  document.getElementById('quitMission').hidden = !(story && story.cur);
   syncSettingsUI();
+}
+
+// ------------------------------------------------------------------ the title screen: story or free roam, then who you are
+const RANDOM = { id: 'random', name: 'Random', role: 'Anybody', emoji: '🎲', bio: 'Somebody new every time you roll the dice. (You can buy new clothes in the boutiques, too.)' };
+let titleMode = 'story', charOpen = false;
+const $id = (id) => document.getElementById(id);
+function setupTitle() {
+  $id('modeStory').onclick = () => openChar('story');
+  $id('modeFree').onclick = () => openChar('free');
+  $id('charBack').onclick = () => closeChar();
+  $id('storyReset').onclick = () => {
+    if (!confirm('Start the story over from the first mission? (You keep your cash and guns.)')) return;
+    story.reset();
+    refreshTitle();
+  };
+  const list = $id('charList');
+  list.innerHTML = '';
+  for (const c of [...CHARACTERS, RANDOM]) {
+    const b = document.createElement('button');
+    b.className = 'cchar';
+    b.dataset.id = c.id;
+    b.title = c.name;
+    b.innerHTML = `<span class="ce">${c.emoji}</span>${c.name}`;
+    b.onclick = () => pickChar(c.id, c.id === settings.char ? settings.outfit : 0, true);
+    list.appendChild(b);
+  }
+  refreshTitle();
+}
+function refreshTitle() {
+  const P = story.progress();
+  $id('storyInfo').textContent = P.done >= P.total ? 'Story complete! 🎉 Play it again any time' : P.done ? `${P.done} of ${P.total} missions done` : `${P.total} missions · a crime story`;
+  $id('storyBar').style.width = Math.round((P.done / P.total) * 100) + '%';
+  $id('storyNext').textContent = P.next ? (P.done ? `Next: Mission ${P.nextN} – ${P.next}` : 'Mission 1 – ' + P.next) : 'You finished the story! 🎉';
+  $id('storyReset').hidden = P.done === 0;
+}
+function openChar(mode) {
+  titleMode = mode;
+  charOpen = true;
+  $id('tMain').hidden = true;
+  $id('tChar').hidden = false;
+  $id('title').classList.add('char');
+  $id('charMode').textContent = mode === 'story' ? '🦈 Story' : '🌴 Free roam';
+  $id('storyOpts').hidden = mode !== 'story';
+  $id('play').textContent = mode === 'story' ? (story.progress().done ? 'Continue the story ▶' : 'Start the story ▶') : 'Play ▶';
+  refreshTitle();
+  pickChar(settings.char && (characterById(settings.char) || settings.char === 'random') ? settings.char : 'rico', settings.outfit || 0, false);
+  // face the camera, standing on the promenade
+  player.dir = START ? START.dir : player.dir;
+  rig.yaw = player.dir + Math.PI;
+  rig.pivotJump = true;
+  sound.click(0.5);
+}
+function closeChar() {
+  charOpen = false;
+  $id('tMain').hidden = false;
+  $id('tChar').hidden = true;
+  $id('title').classList.remove('char');
+  sound.click(0.4);
+}
+// a character (and an outfit): straight onto you, so you see it
+function pickChar(id, outfit, user) {
+  const c = characterById(id) || RANDOM;
+  const changed = id !== settings.char || outfit !== settings.outfit;
+  settings.char = c.id;
+  settings.outfit = outfit;
+  if (c === RANDOM) {
+    if (user || !settings.lookSpec || changed) {
+      if (user) settings.look = Math.floor(Math.random() * 1e6);
+      settings.lookSpec = null;
+      player.setLook(settings.look);
+    }
+  } else if (changed || user || !settings.lookSpec) {
+    settings.lookSpec = characterLook(c.id, outfit);
+    player.setSpec(settings.lookSpec);
+  }
+  save();
+  for (const b of $id('charList').children) b.classList.toggle('sel', b.dataset.id === c.id);
+  $id('charEmoji').textContent = c.emoji;
+  $id('charName').textContent = c.name;
+  $id('charRole').textContent = c.role;
+  $id('charBio').textContent = c.bio;
+  const ol = $id('outfitList');
+  ol.innerHTML = '';
+  const outs = c === RANDOM ? [{ name: 'Roll again', emoji: '🎲' }] : c.outfits;
+  outs.forEach((o, i) => {
+    const b = document.createElement('button');
+    b.innerHTML = `<span>${o.emoji}</span>${o.name}`;
+    b.classList.toggle('sel', c !== RANDOM && i === outfit);
+    b.onclick = () => {
+      sound.click(0.5);
+      pickChar(c.id, i, true);
+    };
+    ol.appendChild(b);
+  });
+  if (user) sound.click(0.6);
+}
+function startGame(mode) {
+  settings.mode = mode;
+  save();
+  closeChar();
+  story.setMode(mode === 'story');
+  rig.yaw = player.dir;
+  rig.pivotJump = true;
+  play();
+  if (mode === 'story' && story.progress().next) {
+    const P = story.progress();
+    setTimeout(() => {
+      if (state !== 'play' || story.cur) return;
+      const who = ['🦩 Flamingo is waiting for you by the beach bar', '👻 Ghost is waiting for you in Palm Grove Park', '👻 Ghost is waiting for you in Palm Grove Park', '🦩 Flamingo is waiting at Flamingo Motors', '👻 Ghost is waiting for you in Palm Grove Park', '👻 Ghost is waiting for you in Palm Grove Park', '✈️ Ace is waiting at the gate of Fort Palmera', '🦩 Flamingo is waiting at Flamingo Motors'][P.done];
+      if (who) ui.toast(who + ' (look for the beam and the icon on the map)', 5);
+    }, P.done ? 600 : 6200);
+  }
+}
+// back to the title screen (from the pause menu): the mission stops, you are back at the start
+function toTitle() {
+  story.abort();
+  airforce.clear();
+  if (player.dead) respawn();
+  police.clearAll();
+  teleport(START.x, START.z, START.dir);
+  shops.closeMenu();
+  if (shops.rob) shops.endRobbery(false);
+  state = 'title';
+  input.enabled = false;
+  input.unlock();
+  ui.show('pause', false);
+  ui.show('hud', false);
+  ui.show('touch', false);
+  ui.show('title', true);
+  closeChar();
+  refreshTitle();
+  sound.muffle(false);
+}
+// put you somewhere (out of any car or plane, down from any floor)
+function teleport(x, z, dir) {
+  if (car) exitCar(true);
+  if (plane) exitPlane(true);
+  offFloor();
+  if (player.seat) player.standUp({ people });
+  Object.assign(player, { x, z, dir, vx: 0, vz: 0, vy: 0, swimming: false, stumbleT: 0, unit: null, level: null });
+  player.y = groundHeight(x, z);
+  player.sync();
+  rig.yaw = dir;
+  rig.pitch = 0.15;
+  rig.pivotJump = true;
 }
 
 function hookEvents() {
@@ -431,17 +603,18 @@ function hookEvents() {
     if (Math.abs(c.v) > 5) hurtPlayer((Math.abs(c.v) - 4) * 5);
   };
 
-  document.getElementById('play').onclick = () => play();
+  document.getElementById('play').onclick = () => startGame(titleMode);
   document.getElementById('resume').onclick = () => play();
+  document.getElementById('toMenu').onclick = () => toTitle();
+  document.getElementById('quitMission').onclick = () => {
+    story.abort();
+    airforce.clear();
+    ui.toast('Mission cancelled. Talk to them again when you are ready.', 3);
+    play();
+  };
   document.getElementById('pauseBtn').onclick = (e) => {
     e.preventDefault();
     pause();
-  };
-  document.getElementById('newLook').onclick = () => {
-    settings.look = Math.floor(Math.random() * 1e6);
-    settings.lookSpec = null;
-    save();
-    player.setLook(settings.look);
   };
   for (const b of document.querySelectorAll('[data-hour]'))
     b.onclick = () => {
@@ -475,7 +648,10 @@ function hookEvents() {
   addEventListener('keydown', (e) => {
     if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'play') pause();
     else if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'pause' && e.code === 'KeyP') play();
-    else if (e.code === 'Enter' && state === 'title') play();
+    else if (e.code === 'Enter' && state === 'title') {
+      if (charOpen) startGame(titleMode);
+      else openChar(settings.mode === 'free' ? 'free' : 'story');
+    } else if (e.code === 'Escape' && state === 'title' && charOpen) closeChar();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause();
@@ -516,6 +692,7 @@ function hookPolice() {
       ui.busted(true);
       sound.busted();
       if (car) car.siren = false;
+      story.onBusted();
       return;
     }
     // you walk out of the police station
@@ -634,6 +811,8 @@ function die() {
   }
   ui.dead(true);
   ui.busted(false);
+  document.body.classList.add('dying');
+  story.onWasted();
   sound.die();
   sound.muffle(true);
   grade.enabled = true;
@@ -666,6 +845,7 @@ function respawn() {
   rig.pivotJump = true;
   police.clearAll();
   ui.dead(false);
+  document.body.classList.remove('dying');
   ui.fade(0, 0.9);
   sound.muffle(false);
   grade.enabled = false;
@@ -715,6 +895,8 @@ function hookShops() {
     const say = { rain: 'It\'s starting to rain! ☔', storm: 'A thunderstorm is coming! ⛈️', cloudy: was === 'clear' ? 'Clouds are rolling in. ☁️' : null, clear: was === 'rain' || was === 'storm' ? 'The sun is back! ☀️' : null };
     if (say[kind]) ui.toast(say[kind], 3);
   };
+  // a hold-up that worked (the story wants to know)
+  shops.onDone = (U) => story && story.onRobbed(U);
   shops.onPayday = (n, count) => ui.toast(`💼 Payday! Your ${count === 1 ? 'business' : count + ' businesses'} made $${n.toLocaleString('en-US')}.`, 3.2);
   shops.onSleep = () => {
     sleepT = 0;
@@ -909,6 +1091,7 @@ function grab(U) {
     staff.lookAt = player;
   }
   police.crime('shoplift', player.x, player.z);
+  story.onGrab(U);
 }
 // walking into somebody's home: they ask you to leave, then call the police
 function trespass(dt) {
@@ -1019,7 +1202,7 @@ function enterPlane(p) {
   sound.bump();
   if (stolen) police.crime('plane', p.x, p.z);
   if (p.kind === 'fighter')
-    ui.toast(touch ? '▲▼ throttle · joystick to steer · 💣 drops a bomb (the red ring shows where it lands)' : 'W/S throttle · A/D bank · ↓ climb · ↑ dive · B or left click: drop a bomb (the red ring shows where)', 6);
+    ui.toast(touch ? '▲▼ throttle · joystick to steer · 🔫 cannon · 🚀 missile · ✨ flares · 💣 bomb' : 'W/S throttle · A/D bank · ↓ climb · ↑ dive · Left click: cannon · Right click/R: missile · X: flares · B: bomb', 6);
   else ui.toast(touch ? '▲▼ throttle · joystick to steer · pull it down to climb' : 'W/S throttle · A/D steer and bank · ↓ climb · ↑ dive · Space brakes', 5);
 }
 function exitPlane(force = false) {
@@ -1052,13 +1235,18 @@ function flyPlane(dt, caught) {
     inp.pitch = clamp((input.down('ArrowDown') ? 1 : 0) - (input.down('ArrowUp') ? 1 : 0) + (joy ? joy.y : 0), -1, 1);
     inp.brake = input.down('Space', 'btn:jump');
     // bombs away
-    if (p.kind === 'fighter' && p.air && input.hit('KeyB', 'Mouse0', 'btn:bomb') && planes.drop(p)) {
+    if (p.kind === 'fighter' && p.air && input.hit('KeyB', 'btn:bomb') && planes.drop(p)) {
       sound.bump();
       if (!p.warned) {
         p.warned = true;
         police.crime('plane', p.x, p.z);
       }
     }
+  }
+  // a fighter's cannon, missiles and flares (dogfight.js)
+  if (p.kind === 'fighter') {
+    const fire = !caught && !story.talking;
+    airforce.weapons(dt, p, { gun: fire && input.down('Mouse0', 'btn:gun'), missile: fire && input.hit('Mouse2', 'KeyR', 'btn:missile'), flare: fire && input.hit('KeyX', 'btn:flare') });
   }
   planes.fly(p, dt, inp, {
     onLand: (q, vy) => {
@@ -1169,6 +1357,54 @@ function hookPlanes() {
   };
   planes.onExplode = (q, x, y, z) => planeBoom(q, x, y, z);
   planes.onBomb = (x, y, z, what) => bombHit(x, y, z, what);
+  // bullets that hit a jet of the air force (dogfight.js decides)
+  planes.onEnemyHit = (q, dmg) => airforce.hitPlane(q, dmg);
+}
+// the air force: a jet shot down, one coming down somewhere, a hit on your jet
+let scrambleCD = 0;
+function hookAirForce() {
+  airforce.onDown = (e, by) => {
+    if (by !== 'player' && by !== 'crash') return;
+    ui.toast(e.ace ? `🦅 ${e.name} is going down!` : `💥 ${e.name} is going down!`, 2.4);
+    sound.star();
+  };
+  airforce.onBoom = (q, x, y, z, sea, k = 1) => {
+    if (q) {
+      planeBoom(q, x, y, z);
+      if (sea) for (let i = 0; i < 6; i++) fx.impact(x + (Math.random() - 0.5) * 8, WATER_Y, z + (Math.random() - 0.5) * 8, 0, 1, 0, 'water');
+      return;
+    }
+    // a missile that hit the ground or a building
+    arsenal.blast(x, y + 0.5, z, 1.6 * k, { camera, rig });
+    fx.explosion(x, y + 1.5, z, 1.1 * k);
+  };
+  airforce.onPlayerHit = (dmg) => {
+    ui.hurt(dmg * 2);
+    rig.shake = Math.max(rig.shake, Math.min(0.7, 0.12 + dmg / 60));
+    sound.bonk();
+  };
+}
+// in free roam: steal a fighter, get four stars, and the air force comes after you
+function airDefence(dt) {
+  scrambleCD -= dt;
+  if (story.cur && story.cur.def.id === 'sky') return;
+  const P = plane && plane.kind === 'fighter' && plane.air ? plane : null;
+  if (airforce.busy) {
+    if (!P || police.stars === 0) {
+      if (airforce.alive && !airforce.leaving) {
+        airforce.leaving = true;
+        airforce.leave();
+        if (P) ui.toast('The air force jets are turning back. 😎', 3);
+      }
+    }
+    return;
+  }
+  airforce.leaving = false;
+  if (!P || police.stars < 4 || scrambleCD > 0 || P.y < 60) return;
+  scrambleCD = 120;
+  airforce.scramble(police.stars >= 7 ? [{ name: 'Viper 1' }, { name: 'Viper 2' }, { name: 'Viper 3' }] : [{ name: 'Viper 1' }, { name: 'Viper 2' }], P);
+  ui.toast('⚠️ The Air Force is coming for you! Shoot them down – or land and hide.', 4.5);
+  sound.warnTone();
 }
 
 function nearest(list, x, z, r, filter) {
@@ -1203,6 +1439,9 @@ function frame(now) {
   if (playing) tickPlayTime(dt);
   const caught = police.busting > 0;
   const live = playing && !caught && !player.dead;
+  // the story: conversations, the mission and its steps (a conversation keeps you where you are)
+  const wasTalking = story.talking;
+  story.update(playing ? wdt : 0, live && !travel);
   grabT -= wdt;
   // on the way to another floor, or at the lift's buttons: you stand still
   travelStep(playing ? dt : 0);
@@ -1211,7 +1450,7 @@ function frame(now) {
   if (lift) liftKeys();
   if (shops.menu && (car || plane)) shops.closeMenu();
   if (shops.menu && live) shops.menuKeys(input);
-  const free = live && !travel && !lift && !shops.menu && sleepT < 0;
+  const free = live && !travel && !lift && !shops.menu && sleepT < 0 && !story.talking && !wasTalking;
   if (plane) {
     if (playing && !player.dead) {
       flyPlane(wdt, caught);
@@ -1228,7 +1467,10 @@ function frame(now) {
       const vert = vertical();
       const door = player.seat ? null : interiors.doorNear(player);
       const doorFirst = door && (!talkTo || Math.hypot(door.x - player.x, door.z - player.z) < Math.hypot(talkTo.x - player.x, talkTo.z - player.z) - 0.3);
-      const near = player.level == null ? cars.nearestCar(player.x, player.z, 2.4) : null;
+      let near = player.level == null ? cars.nearestCar(player.x, player.z, 2.4) : null;
+      if (near && near.noSteal) near = null; // (Victor's car in the story)
+      // the story first: talk to whoever has the next job, take what you came for
+      const sAct = player.seat ? null : story.interact();
       const nearPlane = !near && player.level == null && !player.unit && !player.seat ? planes.nearest(player.x, player.z, player.y) : null;
       const stealable = near && near.state !== 'parked' && Math.abs(near.v) < 7;
       const shop = player.unit && player.unit.kind === 'shop' && !player.seat ? player.unit : null;
@@ -1245,6 +1487,7 @@ function frame(now) {
       const k = touch ? '' : '<b>E</b> ';
       const f = touch ? '' : '<b>F</b> ';
       if (player.seat) prompt = k + 'Stand up';
+      else if (sAct) prompt = k + sAct.text;
       else if (vert) prompt = k + (vert.kind === 'lift' ? 'Take the elevator' : vert.kind === 'up' ? 'Go upstairs' : 'Go downstairs');
       else if (doorFirst) prompt = k + (door.target > 0.5 ? 'Close the door' : 'Open the door');
       else if (seller) prompt = k + Shops.promptFor(sells, seller.unit);
@@ -1257,12 +1500,16 @@ function frame(now) {
       document.body.classList.toggle('cangrab', !!shop && !shops.rob);
       ui.grabIcon(robbable);
       if (shop && !shops.rob && input.hit('KeyG', 'btn:grab')) {
-        if (robbable) shops.startRobbery(shop, clerk, player);
-        else grab(shop);
+        if (robbable) {
+          shops.startRobbery(shop, clerk, player);
+          if (shops.rob) story.onGrab(shop);
+        } else grab(shop);
       }
       if (input.hit('KeyE', 'btn:act')) {
         if (player.seat) player.standUp({ people });
-        else if (vert) useVertical(vert);
+        else if (sAct) {
+          if (sAct.run) sAct.run();
+        } else if (vert) useVertical(vert);
         else if (doorFirst) interiors.toggle(door);
         else if (seller) shops.openMenu(seller.unit || null, seller, player, sells);
         else if (shops.rob) {
@@ -1285,7 +1532,7 @@ function frame(now) {
       camera, player, touch, car, wantAim: free && input.down('Mouse2'), fireHit: free && input.hit('Mouse0', 'btn:fire'), fireHeld: free && input.down('Mouse0', 'btn:fire'),
     });
     player.update(wdt, free ? input : NO_INPUT, rig.yaw, { cars, people, wave, beat: sound.beat, lookAt: aim ? null : talkingTo(), aim });
-  } else if (playing && caught) {
+  } else if (playing && (caught || story.talking)) {
     Object.assign(carInput, { throttle: 0, brake: 1, steer: 0, handbrake: false });
     cars.playerDrive(car, wdt, carInput, {});
   } else if (playing) {
@@ -1323,6 +1570,7 @@ function frame(now) {
       },
       onCarHit: (o, v) => {
         if (o.police && v > 4) police.crime('ram', car.x, car.z);
+        story.onRam(o, v);
       },
     });
     prompt = Math.abs(car.v) < 2.5 && !races.racing ? (touch ? 'Get out' : '<b>F</b> Get out') : null;
@@ -1333,9 +1581,22 @@ function frame(now) {
     if (races.prompt) prompt = races.prompt;
   }
   if (state !== 'loading') shops.update(wdt, { player, live: live && !travel, aiming: arsenal.aiming && free && !car && !plane, aimTarget: arsenal.aimTarget });
-  if (state === 'title') {
+  // in a conversation: you turn to them, and the camera looks past you at them
+  const mate = story.talking && story.partner && !car && !plane ? story.partner : null;
+  if (mate) {
+    const a = Math.atan2(mate.x - player.x, mate.z - player.z);
+    player.dir = dampAngle(player.dir, a, 6, dt);
+    rig.yaw = dampAngle(rig.yaw, a + 0.6, 2.5, dt);
+    rig.pitch = lerp(rig.pitch, 0.12, 1 - Math.exp(-2.5 * dt));
+  }
+  if (state === 'title' && !charOpen) {
     // slow orbit around you on the title screen
     rig.yaw += dt * 0.08;
+  }
+  // the air force's jets (and their missiles)
+  if (state !== 'loading') {
+    if (playing) airDefence(wdt);
+    airforce.update(wdt, plane && plane.kind === 'fighter' && !player.dead ? plane : null);
   }
   crashT -= dt;
 
@@ -1372,7 +1633,7 @@ function frame(now) {
     player.z = ride.z;
     player.y = ride.y;
   }
-  rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, plane ? { plane } : car ? { car } : { player, aim: arsenal.aiming && !player.dead, scope: scoped, deathT: deadT }, settings, time);
+  rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, plane ? { plane } : car ? { car } : state === 'title' && charOpen ? { player, showcase: true } : { player, aim: arsenal.aiming && !player.dead, scope: scoped, deathT: deadT }, settings, time);
   // high up you see further, through less haze
   const camY = camera.position.y;
   if (camY > 30) scene.fog.density *= lerp(1, 0.4, clamp((camY - 30) / 500, 0, 1));
@@ -1392,10 +1653,11 @@ function frame(now) {
     ui.clock(env.hour);
     const f = focusVec();
     ui.setPlace(!car && interiors.inside ? interiors.inside.name : placeName(f.x, f.z));
-    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(gunMarks(f.x, f.z), shops.marks(), arsenal.radarDots(f.x, f.z), police.blips(), races.marks(f.x, f.z)), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
+    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(gunMarks(f.x, f.z), shops.marks(), arsenal.radarDots(f.x, f.z), police.blips(), races.marks(f.x, f.z), story.marks(), airforce.marks()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
     if (plane) ui.flight(plane);
     else ui.speed(car ? car.v : null);
     reticle();
+    airforce.hud(plane && plane.kind === 'fighter' && playing && !player.dead ? { camera, P: plane, W: innerWidth, H: innerHeight, touch, dt } : null);
     ui.prompt(live ? prompt : null);
     ui.health(player.hp, player.armor);
     ui.cash(arsenal.cash);
@@ -1521,4 +1783,4 @@ function sim(n, dt = 0.05) {
     demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { get shops() { return shops; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
+window.palmera = { get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };

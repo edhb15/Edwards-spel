@@ -61,6 +61,63 @@ function makeRoute(R) {
   return null;
 }
 
+// a column of light: bright at the street and at its edges, fading up into the sky, with soft bands
+// rising through it (the race beams, and the story's markers)
+let beamGeo = null, ringGeo = null;
+const BEAM_VERT = `
+  varying vec2 vUv;
+  varying float vEdge;
+  void main() {
+    vUv = uv;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vec3 n = normalize(normalMatrix * normal);
+    vEdge = 1.0 - abs(dot(n, normalize(-mv.xyz)));
+    gl_Position = projectionMatrix * mv;
+  }`;
+const BEAM_FRAG = `
+  uniform vec3 color;
+  uniform float opacity;
+  uniform float time;
+  varying vec2 vUv;
+  varying float vEdge;
+  void main() {
+    float up = 1.0 - vUv.y;
+    float a = pow(up, 1.6) * (0.34 + 0.66 * vEdge * vEdge);
+    a += up * 0.16 * smoothstep(0.6, 1.0, sin(vUv.y * 60.0 - time * 5.0));
+    a *= smoothstep(0.0, 0.02, vUv.y + 0.001) * opacity;
+    gl_FragColor = vec4(color * (1.0 + up * 0.6), a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+export function makeBeam(scene, color, r, h) {
+  if (!beamGeo) {
+    beamGeo = new THREE.CylinderGeometry(1, 1, 1, 32, 1, true).translate(0, 0.5, 0);
+    ringGeo = new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2);
+  }
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color(color) }, opacity: { value: 0.8 }, time: { value: 0 } },
+    vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const beam = new THREE.Mesh(beamGeo, mat);
+  beam.scale.set(r, h, r);
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+  ring.scale.set(r, 1, r);
+  ring.position.y = 0.12;
+  beam.renderOrder = ring.renderOrder = 2;
+  const o = new THREE.Group();
+  o.add(beam, ring);
+  o.visible = false;
+  o.userData = { beam, ring, base: 0.8 };
+  scene.add(o);
+  return o;
+}
+// the beams breathe a little
+export function pulseBeam(o, time) {
+  const u = o.userData.beam.material.uniforms;
+  u.opacity.value = o.userData.base * (0.85 + Math.sin(time * 4) * 0.15);
+  u.time.value = time;
+}
+
 function fmt(t) {
   const m = Math.floor(t / 60), s = t - m * 60;
   return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
@@ -101,53 +158,10 @@ export class Races {
   }
 
   build(scene) {
-    // a column of light: bright at the street and at its edges, fading up into the sky,
-    // with soft bands rising through it
-    const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 32, 1, true).translate(0, 0.5, 0);
-    const ringGeo = new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2);
-    const vert = `
-      varying vec2 vUv;
-      varying float vEdge;
-      void main() {
-        vUv = uv;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vec3 n = normalize(normalMatrix * normal);
-        vEdge = 1.0 - abs(dot(n, normalize(-mv.xyz)));
-        gl_Position = projectionMatrix * mv;
-      }`;
-    const frag = `
-      uniform vec3 color;
-      uniform float opacity;
-      uniform float time;
-      varying vec2 vUv;
-      varying float vEdge;
-      void main() {
-        float up = 1.0 - vUv.y;
-        float a = pow(up, 1.6) * (0.34 + 0.66 * vEdge * vEdge);
-        a += up * 0.16 * smoothstep(0.6, 1.0, sin(vUv.y * 60.0 - time * 5.0));
-        a *= smoothstep(0.0, 0.02, vUv.y + 0.001) * opacity;
-        gl_FragColor = vec4(color * (1.0 + up * 0.6), a);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`;
     this.mats = [];
     const mk = (color, r, h) => {
-      const mat = new THREE.ShaderMaterial({
-        uniforms: { color: { value: new THREE.Color(color) }, opacity: { value: 0.8 }, time: { value: 0 } },
-        vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      });
-      this.mats.push(mat);
-      const beam = new THREE.Mesh(beamGeo, mat);
-      beam.scale.set(r, h, r);
-      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
-      ring.scale.set(r, 1, r);
-      ring.position.y = 0.12;
-      beam.renderOrder = ring.renderOrder = 2;
-      const o = new THREE.Group();
-      o.add(beam, ring);
-      o.visible = false;
-      o.userData = { beam, ring, base: 0.8 };
-      scene.add(o);
+      const o = makeBeam(scene, color, r, h);
+      this.mats.push(o.userData.beam.material);
       return o;
     };
     this.starts = this.list.map((r) => {

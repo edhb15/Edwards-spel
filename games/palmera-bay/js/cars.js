@@ -437,10 +437,19 @@ export class Cars {
     if (car.hp < 100 || car.state === 'wreck') this.repair(car);
   }
 
+  // a new colour for a car (the story's cars)
+  paintCar(car, hex) {
+    car.color = hex;
+    this.meshes[car.model].body.setColorAt(car.slot, new THREE.Color(hex));
+    this.meshes[car.model].body.instanceColor.needsUpdate = true;
+    car.dirty = true;
+  }
+
   // ------------------------------------------------------------------ damage, fire and wrecks
   // bullets and crashes: a car smokes below half, burns below a quarter and then blows up
   damage(car, dmg) {
     if (car.hidden || car.state === 'wreck' || dmg <= 0) return;
+    if (car.armor) dmg *= car.armor; // (an armoured car in the story takes less)
     const before = car.hp;
     car.hp = Math.max(0, car.hp - dmg);
     if (car.hp <= 0 && !car.fuse) car.fuse = 2.6 + Math.random();
