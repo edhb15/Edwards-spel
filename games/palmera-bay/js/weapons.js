@@ -194,6 +194,15 @@ export class Arsenal {
     }
     return false;
   }
+  // in a car you can only shoot: the next real gun (false: you have none)
+  nextGun() {
+    const i = ORDER.indexOf(this.inv.cur);
+    for (let k = 1; k <= ORDER.length; k++) {
+      const n = ORDER[(i + k) % ORDER.length];
+      if (this.has(n) && !GUNS[n].melee) return n === this.inv.cur || this.select(n);
+    }
+    return false;
+  }
   // a number key: the gun in that slot (pressed again: the other gun in the same slot)
   slot(n) {
     const list = ORDER.filter((k) => SLOT[k] === n && this.has(k));
@@ -474,7 +483,7 @@ export class Arsenal {
     this.hitT -= dt;
     this.queue -= dt;
     if (ctx.fireHit) this.queue = 0.3;
-    const armed = !this.gun.melee && !ctx.car && !player.seat && !player.swimming && !player.dead;
+    const armed = !this.gun.melee && !player.seat && !player.swimming && !player.dead;
     if ((ctx.fireHit || ctx.fireHeld) && armed) this.aimT = 0.7;
     else this.aimT -= dt;
     this.aiming = armed && (wantAim || this.aimT > 0);
@@ -485,13 +494,15 @@ export class Arsenal {
     const along = Math.max(0, (player.x - o.x) * d.x + (player.y + 1.3 - o.y) * d.y + (player.z - o.z) * d.z) + 0.4;
     o.addScaledVector(d, along);
     const range = this.gun.range || 60;
-    const hit = this.cast(o, d, range, null);
+    const hit = this.cast(o, d, range, ctx.car || null);
     this.aimPoint.copy(o).addScaledVector(d, hit.t);
     this.aimTarget = hit.kind === 'person' ? hit.obj : null;
     // touch screens: lock on to somebody near the middle of the screen
     if (touch && this.aiming) {
-      const t = this.assist(o, d, range, player);
-      if (t) {
+      const c = ctx.car ? this.assistCar(d, range, ctx.car) : null;
+      const t = c ? null : this.assist(o, d, range, player);
+      if (c) this.aimPoint.set(c.x, c.y + 0.8, c.z);
+      else if (t) {
         this.aimTarget = t;
         this.aimPoint.set(t.x, t.y + (t.state === 'sit' ? 0.9 : t.state === 'cower' ? 0.7 : t.h.dims.H * 0.72), t.z);
       }
@@ -500,6 +511,23 @@ export class Arsenal {
     const dx = this.aimPoint.x - player.x, dz = this.aimPoint.z - player.z;
     const dy = this.aimPoint.y - (player.y + 1.4);
     return { yaw: Math.atan2(dx, dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), blade: this.gun.two ? BLADE : 0 };
+  }
+  // from a car on a touch screen: the police cars after you and the car you chase, near where you look
+  assistCar(d, range, car) {
+    let best = null, bs = 1e9;
+    for (const c of this.cars.cars) {
+      if (c === car || c.hidden || !(c.state === 'mission' || (c.state === 'police' && this.police.stars > 0))) continue;
+      const dx = c.x - car.x, dz = c.z - car.z, dist = Math.hypot(dx, dz);
+      if (dist > Math.min(range, 80) || dist < 1) continue;
+      const cos = (dx * d.x + dz * d.z) / (dist * Math.hypot(d.x, d.z) || 1);
+      if (cos < 0.8) continue;
+      const score = (1 - cos) * 100 + dist - (c.state === 'mission' ? 40 : 0);
+      if (score < bs && this.police.clear(car.x, car.y + 1.2, car.z, c.x, c.y + 1, c.z)) {
+        bs = score;
+        best = c;
+      }
+    }
+    return best;
   }
   assist(o, d, range, player) {
     let best = null, bs = 1e9;
@@ -521,12 +549,14 @@ export class Arsenal {
 
   // ------------------------------------------------------------------ after the player moved: hands, gun, shots
   update(dt, ctx) {
-    const { player, fireHeld, car } = ctx;
+    const { player, fireHeld, car, drive } = ctx; // drive: the car you drive (you shoot out of its window)
     const G = this.gun;
     // the gun in your hand
     for (const k in this.held) this.held[k].visible = false;
-    const busy = car || player.seat || player.swimming || player.dead || !player.h.root.visible;
-    if (!busy) {
+    const busy = drive ? player.dead || G.melee : car || player.seat || player.swimming || player.dead || !player.h.root.visible;
+    if (drive) {
+      if (!busy) this.windowGun(drive, this.held[this.cur]);
+    } else if (!busy) {
       if (G.swing) this.batPose(dt, ctx);
       else if (G.melee) this.fists(dt, ctx);
       else this.hold(player.h, this.held[this.cur], G, this.aimW > 0.4 ? this.aimPoint : null, player);
@@ -584,6 +614,18 @@ export class Arsenal {
       this.saveT = 4;
       this.save();
     }
+  }
+
+  // out of the window of the car, on the side you aim at
+  windowGun(c, mesh) {
+    if (!mesh) return;
+    const sh = Math.sin(c.h), ch = Math.cos(c.h);
+    const lat = (this.aimPoint.x - c.x) * ch - (this.aimPoint.z - c.z) * sh; // + is the driver's side
+    if (Math.abs(lat) > 1.5 || !this.winSide) this.winSide = lat < 0 ? -1 : 1;
+    const out = this.winSide * (c.m.W / 2 + 0.1);
+    mesh.position.set(c.x + ch * out + sh * 0.15, c.y + Math.min(c.m.cabin[1][1] - 0.25, 1.7), c.z - sh * out + ch * 0.15);
+    mesh.quaternion.copy(frame(_v.subVectors(this.aimPoint, mesh.position)));
+    mesh.visible = this.aimW > 0.3;
   }
 
   // put a gun in somebody's hands: aimed at a point, or held low
@@ -764,13 +806,15 @@ export class Arsenal {
   }
 
   // ------------------------------------------------------------------ grenades and rockets
-  fireShell(kind, mz, dir, G) {
+  fireShell(kind, mz, dir, G, from = null) {
     const mesh = new THREE.Mesh(this.shellGeo[kind], this.mat);
     mesh.castShadow = true;
     mesh.position.copy(mz);
     this.scene.add(mesh);
     const v = G.speed;
-    this.shells.push({ kind, x: mz.x, y: mz.y, z: mz.z, vx: dir.x * v, vy: dir.y * v + (kind === 'grenade' ? 2.2 : 0), vz: dir.z * v, t: 0, mesh, smokeT: 0, bounced: 0 });
+    // (fired from a car: it has the car's speed too, and flies clear of it)
+    const cx = from ? Math.sin(from.h) * from.v : 0, cz = from ? Math.cos(from.h) * from.v : 0;
+    this.shells.push({ from, kind, x: mz.x, y: mz.y, z: mz.z, vx: dir.x * v + cx, vy: dir.y * v + (kind === 'grenade' ? 2.2 : 0), vz: dir.z * v + cz, t: 0, mesh, smokeT: 0, bounced: 0 });
   }
   stepShells(dt, ctx) {
     for (let i = this.shells.length - 1; i >= 0; i--) {
@@ -791,7 +835,7 @@ export class Arsenal {
       const step = sp * dt;
       _rd.set(s.vx, s.vy, s.vz).divideScalar(sp || 1);
       _ro.set(s.x, s.y, s.z);
-      const hit = sp > 0.05 ? this.cast(_ro, _rd, step + 0.06, null, true) : { kind: null };
+      const hit = sp > 0.05 ? this.cast(_ro, _rd, step + 0.06, s.from, true) : { kind: null };
       let boom = false;
       if (hit.kind) {
         const hx = s.x + _rd.x * hit.t, hy = s.y + _rd.y * hit.t, hz = s.z + _rd.z * hit.t;
@@ -895,7 +939,7 @@ export class Arsenal {
     const dir0 = _b.subVectors(this.aimPoint, mz).normalize().clone();
     // spread: aimed shots are tight, shots from the hip and on the run less so
     const moving = Math.hypot(P.vx, P.vz);
-    const spread = (ctx.wantAim || ctx.touch ? G.spread : G.hip) * (1 + moving * 0.12) + this.spreadNow;
+    const spread = (ctx.wantAim || ctx.touch || ctx.drive ? G.spread : G.hip) * (1 + moving * 0.12) + this.spreadNow;
     this.spreadNow = Math.min(this.spreadNow + G.kick * 0.5, 0.06);
     let anyHit = false;
     const crimes = new Set();
@@ -906,7 +950,7 @@ export class Arsenal {
       d.x += Math.cos(a) * r;
       d.y += Math.sin(a) * r;
       d.normalize();
-      this.fireShell(G.proj, mz, d, G);
+      this.fireShell(G.proj, mz, d, G, ctx.drive);
       if (G.proj === 'rocket') for (let i = 0; i < 6; i++) this.fx.trail(mz.x - d.x * (1.2 + i * 0.15), mz.y - d.y * 1.2, mz.z - d.z * (1.2 + i * 0.15), -d.x * 3 + (Math.random() - 0.5) * 2, 0.5, -d.z * 3 + (Math.random() - 0.5) * 2, 0.6); // the back blast
     }
     for (let i = 0; i < (G.proj ? 0 : G.pellets || 1); i++) {
@@ -917,7 +961,7 @@ export class Arsenal {
       ax.normalize();
       const ay = _P.crossVectors(dir0, ax).normalize();
       d.addScaledVector(ax, Math.cos(a) * r).addScaledVector(ay, Math.sin(a) * r).normalize();
-      const hit = this.cast(mz, d, G.range, null);
+      const hit = this.cast(mz, d, G.range, ctx.drive || null);
       const ex = mz.x + d.x * hit.t, ey = mz.y + d.y * hit.t, ez = mz.z + d.z * hit.t;
       if (i < 3 || hit.kind) this.fx.shot(mz.x, mz.y, mz.z, ex, ey, ez);
       if (!hit.kind) continue;

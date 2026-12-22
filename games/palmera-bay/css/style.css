@@ -187,10 +187,12 @@ body:not(.driving) #steer { display: none; }
 .b-right { left: 106px; }
 .b-grab { right: 6px; bottom: 164px; }
 body:not(.cangrab) #btns .b-grab { display: none; }
-body:not(.driving) #btns .drive { display: none; }
-body.driving #btns .foot { display: none; }
+body:not(.driving):not(.flying) #btns .drive { display: none; }
+body.driving #btns .foot:not(.armed) { display: none; }
+/* shooting from the car: 💥 above the horn, the weapon button over the car button */
+body.driving #btns .b-weap { right: 90px; bottom: 168px; }
 body:not(.flying) #btns .fly { display: none; }
-body.flying #btns .foot, body.flying #btns .drive { display: none; }
+body.flying #btns .foot, body.flying #btns .drive:not(.b-radio) { display: none; }
 .b-up { right: 88px; bottom: 4px; }
 .b-down { right: 160px; bottom: 22px; }
 .b-bomb { right: 152px; bottom: 98px; width: 76px !important; height: 76px !important; font-size: 30px !important; border-color: rgba(255,120,120,.75) !important; } /* where the fire button is on foot */
@@ -261,8 +263,9 @@ body.touch #wanted.more ~ #crime { top: max(230px, calc(env(safe-area-inset-top)
 @keyframes lowPulse { 50% { opacity: .45; } }
 #weapon { position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 #weapon img { width: 104px; height: auto; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
+body.driving #weapon { right: max(190px, calc(env(safe-area-inset-right) + 170px)); } /* left of the speed */
 #weapon .ammo { font-weight: 800; font-size: 20px; text-shadow: 0 2px 6px rgba(0,0,0,.7); font-variant-numeric: tabular-nums; }
-body.driving #weapon, body.driving #crosshair, body.flying #weapon, body.flying #crosshair { display: none; }
+body.touch.driving #weapon, body.unarmed #weapon, body.flying #weapon, body.flying #crosshair { display: none; }
 #crosshair { --gap: 6px; position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 #crosshair i { position: absolute; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.9); transition: transform .06s; }
 #crosshair i:nth-child(1) { width: 2px; height: 8px; left: -1px; top: calc(-8px - var(--gap)); }
@@ -625,6 +628,7 @@ body.touch #warn { top: 22%; font-size: 20px; }
 .b-gun { right: 152px; bottom: 98px; width: 76px !important; height: 76px !important; font-size: 30px !important; border-color: rgba(255,120,120,.75) !important; }
 .b-missile { right: 6px; bottom: 88px; }
 .b-flare { right: 6px; bottom: 164px; }
+body.flying #btns .b-radio { right: 82px; bottom: 150px; }
 body.fighter #btns .b-bomb { right: 236px; bottom: 30px; width: 62px !important; height: 62px !important; font-size: 26px !important; }
 body:not(.fighter) #btns .b-gun, body:not(.fighter) #btns .b-missile, body:not(.fighter) #btns .b-flare { display: none; }
 /* the toast makes room for the mission line and the radio */
@@ -654,8 +658,13 @@ body.touch.talking #toast { bottom: max(150px, calc(env(safe-area-inset-bottom) 
 @keyframes onAir { 50% { opacity: .35; } }
 #carRadio .dots::after { content: ''; animation: tuneDots 1.2s steps(4) infinite; }
 @keyframes tuneDots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+body.fighter:not(.touch) #carRadio { bottom: max(262px, calc(env(safe-area-inset-bottom) + 248px)); } /* above the jet's missiles and flares */
 body.dying #carRadio, body.talking #carRadio:not(.big) { display: none !important; }
 body.touch #carRadio { right: auto; left: max(12px, env(safe-area-inset-left)); bottom: auto; top: max(156px, calc(env(safe-area-inset-top) + 150px)); text-align: left; max-width: 62vw; }
+/* (the stars make room for the radio in a car or a plane) */
+body.touch.driving #wanted, body.touch.flying #wanted { top: max(196px, calc(env(safe-area-inset-top) + 190px)); }
+body.touch.driving #crime, body.touch.flying #crime { top: max(228px, calc(env(safe-area-inset-top) + 222px)); }
+body.touch.driving #wanted.more ~ #crime, body.touch.flying #wanted.more ~ #crime { top: max(252px, calc(env(safe-area-inset-top) + 246px)); }
 body.touch #carRadio.big { border-right: 0; border-left: 4px solid var(--c, #fff); }
 body.touch #carRadio .rname { font-size: 24px; }
 body.touch #carRadio .rdial { justify-content: flex-start; }
