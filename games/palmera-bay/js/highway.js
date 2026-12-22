@@ -6,13 +6,14 @@
 // lights on tall poles, big green signs before the exits. Traffic: cars.js (its own lanes).
 import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
-import { GB, col, lean } from './geo.js';
+import { GB, col, lean, setGround } from './geo.js';
+import { ground } from './terrain.js';
 import { HWY, LINKS, hwFrame, hwDeckY, sandH, BEACH_X, Z0, ZE } from './city.js';
 
 const SIGNS = [
   // [link index in LINKS, text]
-  [0, 'North Shore'], [2, 'Bayfront'], [4, 'Palmera Arena'],
-  [1, 'South Point'], [3, 'Midtown'], [5, 'Neon Mile'],
+  [0, 'Eagle Ridge'], [2, 'Vista Hills'], [4, 'Seaview'],
+  [1, 'Mirador'], [3, 'Laguna Heights'], [5, 'Neon Mile'],
   [6, 'Fort Palmera AFB'],
 ];
 
@@ -49,6 +50,7 @@ export class Highway {
     const J = this.junctions(F);
     this.J = J;
     const near = (i, side, gap) => J.some((j) => (side === 0 || j.side === side) && Math.min(Math.abs(i - j.i), n - Math.abs(i - j.i)) <= gap);
+    setGround(null); // (the expressway is level; the roads out to it follow the land)
     const road = new GB(false), mark = new GB(true), conc = new GB(true), steel = new GB(true);
     const P = (i, o) => {
       const f = F[((i % n) + n) % n];
@@ -152,16 +154,17 @@ export class Highway {
       }
     }
     // the roads out to the highway
+    setGround(ground);
     for (const L of LINKS) {
       const along = L.axis === 'z';
       let { x0, z0, x1, z1 } = L;
       if (along) {
         // the town's tarmac reaches this far
-        if (L.end === 'N') z1 = Math.min(z1, Z0 - 94 + 0.5);
-        else z0 = Math.max(z0, ZE + 94 - 0.5);
+        if (L.end === 'N') z1 = Z0 - 6;
+        else z0 = ZE + 6;
       }
-      road.quad([x0, 0.03, z1], [x1, 0.03, z1], [x1, 0.03, z0], [x0, 0.03, z0], [0, 1, 0], [x0 / 10, -z1 / 10], [x1 / 10, -z1 / 10], [x1 / 10, -z0 / 10], [x0 / 10, -z0 / 10]);
-      const m = (a, b, c, d, cc) => mark.quad([a, 0.045, d], [b, 0.045, d], [b, 0.045, c], [a, 0.045, c], [0, 1, 0], [0, 0], [1, 0], [1, 1], [0, 1], cc);
+      road.flat(x0, z0, x1, z1, 0.03, 0.1);
+      const m = (a, b, c, d, cc) => mark.flat(a, c, b, d, 0.045, 0.1, cc);
       if (along) {
         const c = (L.x0 + L.x1) / 2;
         m(c - 0.22, c - 0.1, L.z0, L.z1, yellow);
@@ -179,6 +182,7 @@ export class Highway {
         m(L.x0, L.x1, 0.1, 0.22, yellow);
       }
     }
+    setGround(null);
     // big green signs over the road before each exit
     for (const [li, text] of SIGNS) {
       const j = J[li];
@@ -199,6 +203,7 @@ export class Highway {
     add(mark, M.marking, false);
     add(conc, M.trim);
     add(steel, M.metal);
+    setGround(ground);
     void r;
   }
 

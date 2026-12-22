@@ -1,6 +1,7 @@
 // Palmera Bay – an open-world walk around a sunny (and neon-lit) coastal city.
 import * as THREE from '../lib/three.min.js';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from '../lib/three.min.js';
+import { Hills } from './hills.js';
 import { City, groundHeight, onPier, placeName, BEACH_X, WATER_Y, WATERLINE } from './city.js';
 import { Env } from './env.js';
 import { Airport } from './airport.js';
@@ -43,7 +44,7 @@ const QUALITY = {
   low: { name: 'low', low: true, shadows: true, shadowSize: 1024, shadowRange: 45, bloom: false, maxDpr: 1.25, aa: false },
 };
 const settings = Object.assign(
-  { quality: touch ? 'low' : 'high', weather: 'auto', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, station: 'rp-main', look: 7, hour: 17.6, blood: true, char: 'rico', outfit: 0, mode: 'story' },
+  { quality: touch ? 'low' : 'high', weather: 'auto', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, station: 'rp-main', look: 7, hour: 17.6, blood: true, fps: touch ? 30 : 0, char: 'rico', outfit: 0, mode: 'story' },
   store('palmera:settings') || {},
 );
 if (params.get('q')) settings.quality = params.get('q');
@@ -75,7 +76,7 @@ canvas.addEventListener('webglcontextlost', (e) => {
 });
 renderer.toneMapping = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, graded: THREE.CustomToneMapping }[params.get('tm') || (LOOK ? 'graded' : 'neutral')];
 renderer.shadowMap.enabled = q.shadows;
-renderer.shadowMap.type = q.low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 const maxPr = Math.min(devicePixelRatio || 1, q.maxDpr);
 let pixelRatio = q.low ? Math.min(maxPr, 1) : maxPr;
 renderer.setPixelRatio(pixelRatio);
@@ -189,6 +190,7 @@ const city = new City(scene, q);
 const airport = new Airport(city);
 const highway = new Highway(city);
 const base = new Base(city);
+new Hills(city); // the districts up on the hills
 const people = new People(scene, city, q);
 let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce;
 let START = null; // where you begin (and come back to from the main menu)
@@ -649,6 +651,7 @@ function hookEvents() {
   bind('blood', 'blood', (e) => e.checked, () => fx && (fx.bloodOn = settings.blood));
   bind('tspeed', 'timeSpeed', (e) => parseFloat(e.value), () => (env.speed = settings.timeSpeed));
   bind('weather', 'weather', (e) => e.value, () => weather.setMode(settings.weather));
+  bind('fps', 'fps', (e) => parseInt(e.value, 10) || 0);
   bind('quality', 'quality', (e) => e.value, () => {
     document.getElementById('qnote').hidden = false;
   });
@@ -1138,6 +1141,7 @@ function syncSettingsUI() {
   setv('tspeed', settings.timeSpeed);
   setv('weather', settings.weather);
   setv('quality', settings.quality);
+  setv('fps', settings.fps || 0);
   for (const b of document.querySelectorAll('[data-hour]')) b.classList.toggle('sel', Math.abs(parseFloat(b.dataset.hour) - env.hour) < 2.5);
 }
 
@@ -1359,7 +1363,7 @@ function hookPlanes() {
     planeBoom(q, x, y, z);
     if (plane === q) {
       exitPlane(true);
-      player.y = y > 1 ? Math.max(groundHeight(x, z), y - 3) : player.y;
+      player.y = Math.max(groundHeight(x, z), y - 3);
       hurtPlayer(9999);
       ui.toast(why === 'sea' ? 'Splash! You flew into the sea.' : why === 'plane' ? 'Mid-air collision!' : 'You crashed the plane!', 3);
     }
@@ -1429,8 +1433,17 @@ function nearest(list, x, z, r, filter) {
   return best;
 }
 
+// The phone stays cool when it gets to rest: with a frame rate set, pictures in between are not drawn at all
+// (a phone with a 120 Hz screen would otherwise draw four times as many as it needs). Paused: ten a second.
+const frameRate = () => (settings.fps && state === 'pause' ? 10 : settings.fps || 0);
+let due = 0, shadowTick = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  const cap = frameRate();
+  if (cap && state !== 'loading') {
+    if (now < due - 3) return;
+    due = Math.max(due + 1000 / cap, now + 500 / cap);
+  }
   // a new resolution is set before drawing (resizing after drawing would show one empty frame)
   if (resizeNext) {
     resizeNext = false;
@@ -1620,7 +1633,7 @@ function frame(now) {
   const night = env.night;
   if (state !== 'loading') police.update(wdt, { player, car: car || plane, inView, night, camera });
   cars.update(wdt, {
-    focus: focusVec(), player: car || plane ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night,
+    camera, focus: focusVec(), player: car || plane ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night,
     onHonk: (c) => sound.honk(Math.hypot(c.x - player.x, c.z - player.z)),
   });
   people.update(wdt, peopleCtx(false));
@@ -1724,6 +1737,11 @@ function frame(now) {
     bloom.strength = 0.05 + night * 0.75;
     bloom.threshold = lerp(6, 0.85, night); // HDR values before tone mapping: by day only real highlights glow
   }
+  // on phones the shadows are drawn anew every other picture only: the eye does not notice, the battery does
+  if (q.low) {
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = (shadowTick = (shadowTick + 1) % 2) === 0 || state !== 'play';
+  }
   if (grade.enabled) gradeChain().render();
   else if (composer) composer.render();
   else renderer.render(scene, camera);
@@ -1734,10 +1752,11 @@ function frame(now) {
   if (resT > 1.5 && state === 'play') {
     resT = 0;
     const minPr = Math.max(0.5, maxPr * 0.5);
-    if (frameAvg > 24 && pixelRatio > minPr) {
+    const want = Math.max(16.7, cap ? 1000 / cap : 0); // (milliseconds per picture)
+    if (frameAvg > want * 1.44 && pixelRatio > minPr) {
       pixelRatio = Math.max(minPr, pixelRatio * 0.88);
       resizeNext = true;
-    } else if (frameAvg < 15.5 && pixelRatio < maxPr) {
+    } else if (frameAvg < want * (cap ? 1.03 : 0.93) && pixelRatio < maxPr) {
       pixelRatio = Math.min(maxPr, pixelRatio * 1.07);
       resizeNext = true;
     }
@@ -1752,7 +1771,7 @@ function frame(now) {
 }
 const _bub = new THREE.Vector3();
 const smooth01 = (x) => clamp(x, 0, 1);
-const CULL = { low: 560, medium: 720, high: 900 };
+const CULL = { low: 460, medium: 720, high: 900 };
 const MARKS = [
   { x: 296, z: 22, icon: '🍹' },
   { x: 410, z: 0, icon: '🎣' },
@@ -1789,7 +1808,7 @@ function sim(n, dt = 0.05) {
     env.update(dt, focusVec());
     city.update(dt, env.night, time);
     police.update(dt, { player, car, inView, night: env.night, camera });
-    cars.update(dt, { focus: focusVec(), player: car ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night: env.night });
+    cars.update(dt, { focus: focusVec(), player: car ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night: env.night, camera });
     people.update(dt, peopleCtx(false));
     planes.update(dt, { hour: env.hour, camPos: camera.position, focus: focusVec(), night: env.night });
     topple.update(dt, camera.position);

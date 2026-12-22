@@ -6,82 +6,14 @@
 import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
 import * as P from './props.js';
-import { GB, col, lean, tag, tagNow } from './geo.js';
+import { GB, col, lean, tag, tagNow, place, placeNow, setGround, toWorld, lifted } from './geo.js';
+import { PITCH, NX, NZ, X0, Z0, XE, ZE, roadX, roadZ, gridX, gridZ, WATER_Y, WATERLINE, BEACH_X, PROM_X, PIER, AIRPORT, HWY, BASE, LINKS, BOUNDS, hwDist, hwHeight, inBase } from './layout.js';
+import { initTerrain, ground, range } from './terrain.js';
+import { hillAt, hillPlace, hillFree, plan } from './hills.js';
 import { rng, clamp, lerp, smoothstep, nextFrame } from './util.js';
 import * as Hs from './houses.js';
 
-// the street grid: avenues (along z) at roadX(0..NX), streets (along x) at roadZ(0..NZ)
-export const PITCH = 84, NX = 9, NZ = 18;
-export const X0 = -504, Z0 = -756;
-export const XE = X0 + NX * PITCH, ZE = Z0 + NZ * PITCH;
-export const roadX = (i) => X0 + i * PITCH;
-export const roadZ = (j) => Z0 + j * PITCH;
-export const gridX = (x) => (x - X0) / PITCH;
-export const gridZ = (z) => (z - Z0) / PITCH;
-export const WATER_Y = -0.3, WATERLINE = 326, BEACH_X = 266, PROM_X = 258;
-export const PIER = { x0: 266, x1: 420, hw: 4, ramp: 288, deck: 0.9, endX: 396, endHW: 10 };
-// the airport, west of the city (the road at z = 0 leads there)
-export const AIRPORT = { x0: -1180, x1: -596, z0: -640, z1: 640, gate: 0 };
-// the Palmera Expressway: a loop with rounded corners round the town and the airport; its east side
-// is a causeway out in the bay (the deck rises from the land to DECK metres over the water)
-export const HWY = { xW: -1400, xE: 620, zN: -950, zS: 950, RC: 150, HW: 15.6, DECK: 3.2, LANE: 3.7 };
-// Fort Palmera, the air force base west of the highway
-export const BASE = { x0: -2180, x1: -1460, z0: -660, z1: 660, gateZ: 0 };
-// roads from the town (and the base) out to the highway
-export const LINKS = [];
-for (const k of [1, 4, 7]) {
-  LINKS.push({ x0: X0 + k * PITCH - 6, z0: HWY.zN + HWY.HW - 1, x1: X0 + k * PITCH + 6, z1: Z0 - 6, axis: 'z', end: 'N' });
-  LINKS.push({ x0: X0 + k * PITCH - 6, z0: ZE + 6, x1: X0 + k * PITCH + 6, z1: HWY.zS - HWY.HW + 1, axis: 'z', end: 'S' });
-}
-LINKS.push({ x0: BASE.x1 - 2, z0: -6, x1: HWY.xW - HWY.HW + 1, z1: 6, axis: 'x', end: 'W' });
-export const BOUNDS = { x0: BASE.x0 + 6, x1: HWY.xE + HWY.HW + 40, z0: HWY.zN - HWY.HW - 60, z1: HWY.zS + HWY.HW + 60 };
-// keep a walker or a car inside the world (fences keep you out of the airport and the base)
-export function clampWorld(p) {
-  p.x = clamp(p.x, BOUNDS.x0 + 1, BOUNDS.x1 - 2);
-  p.z = clamp(p.z, BOUNDS.z0 + 1, BOUNDS.z1 - 1);
-  return p;
-}
-// how far (x, z) is from the middle of the highway (minus: inside the loop)
-export function hwDist(x, z) {
-  const ix0 = HWY.xW + HWY.RC, ix1 = HWY.xE - HWY.RC, iz0 = HWY.zN + HWY.RC, iz1 = HWY.zS - HWY.RC;
-  const dx = Math.max(ix0 - x, 0, x - ix1), dz = Math.max(iz0 - z, 0, z - iz1);
-  if (dx === 0 && dz === 0) return -HWY.RC - Math.min(x - ix0, ix1 - x, z - iz0, iz1 - z);
-  return Math.hypot(dx, dz) - HWY.RC;
-}
-// the height of the road deck: at street level on land, up on the causeway over the beach and the sea
-export const hwDeckY = (x) => 0.05 + smoothstep(150, 300, x) * (HWY.DECK - 0.05);
-export function hwHeight(x, z) {
-  return Math.abs(hwDist(x, z)) <= HWY.HW + 0.6 ? hwDeckY(x) : null;
-}
-// the middle line of the highway, all the way round (in the order traffic on the inner lanes
-// drives): points with the outward normal; a lane is the same points moved out along the normal
-export function hwFrame(step = 8, arcN = 28) {
-  const R = HWY.RC, ix0 = HWY.xW + R, ix1 = HWY.xE - R, iz0 = HWY.zN + R, iz1 = HWY.zS - R;
-  const out = [];
-  const side = (ax, az, bx, bz, nx, nz) => {
-    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / step));
-    for (let k = 0; k < n; k++) out.push({ x: ax + ((bx - ax) * k) / n + nx * R, z: az + ((bz - az) * k) / n + nz * R, nx, nz });
-  };
-  const arc = (cx, cz, a0) => {
-    for (let k = 0; k < arcN; k++) {
-      const a = a0 + ((k / arcN) * Math.PI) / 2;
-      out.push({ x: cx + Math.cos(a) * R, z: cz + Math.sin(a) * R, nx: Math.cos(a), nz: Math.sin(a) });
-    }
-  };
-  side(ix1, iz0, ix1, iz1, 1, 0); // east (the causeway), southward
-  arc(ix1, iz1, 0);
-  side(ix1, iz1, ix0, iz1, 0, 1); // south, westward
-  arc(ix0, iz1, Math.PI / 2);
-  side(ix0, iz1, ix0, iz0, -1, 0); // west, northward
-  arc(ix0, iz0, Math.PI);
-  side(ix0, iz0, ix1, iz0, 0, -1); // north, eastward
-  arc(ix1, iz0, Math.PI * 1.5);
-  return out;
-}
-// lanes: three each way; the inner ones go round in hwFrame order, the outer ones the other way
-export const HW_LANES = [-3.85, -7.55, -11.25, 3.85, 7.55, 11.25];
-export const onLink = (x, z) => LINKS.some((L) => x >= L.x0 && x <= L.x1 && z >= L.z0 && z <= L.z1);
-export const inBase = (x, z) => x > BASE.x0 && x < BASE.x1 && z > BASE.z0 && z < BASE.z1;
+export * from './layout.js';
 const mod = (a, n) => ((a % n) + n) % n;
 
 export function sandH(x) {
@@ -104,8 +36,15 @@ export function inBlock(x, z) {
 export const inAirport = (x, z) => x < AIRPORT.x1 && x > AIRPORT.x0 && z > AIRPORT.z0 && z < AIRPORT.z1;
 // raised floors (porches, steps and the floors of houses), kept in a grid of 16 m cells
 const RAISED = new Map();
-export function raiseGround(x0, z0, x1, z1, y) {
-  const a = { x0, z0, x1, z1, y };
+// (cut: the floor is dug into a slope: it counts even where the land around it is higher.
+//  X: the rectangle is turned, and given in that place's own coordinates)
+export function raiseGround(x0, z0, x1, z1, y, cut = false, X = null) {
+  const a = { x0, z0, x1, z1, y, cut, X };
+  if (X) {
+    Object.assign(a, { l0: x0, m0: z0, l1: x1, m1: z1 });
+    const R = turned(X, x0, z0, x1, z1);
+    [x0, z0, x1, z1] = [R.x0, R.z0, R.x1, R.z1];
+  }
   for (let cx = Math.floor(x0 / 16); cx <= Math.floor(x1 / 16); cx++)
     for (let cz = Math.floor(z0 / 16); cz <= Math.floor(z1 / 16); cz++) {
       const k = cx * 1000 + cz;
@@ -132,11 +71,27 @@ export function removeRubble(a) {
     if (i >= 0) arr.splice(i, 1);
   }
 }
+// the world rectangle round a turned one
+export function turned(X, x0, z0, x1, z1) {
+  const a = toWorld(X, x0, z0), b = toWorld(X, x1, z0), c = toWorld(X, x0, z1), d = toWorld(X, x1, z1);
+  return { x0: Math.min(a[0], b[0], c[0], d[0]), z0: Math.min(a[1], b[1], c[1], d[1]), x1: Math.max(a[0], b[0], c[0], d[0]), z1: Math.max(a[1], b[1], c[1], d[1]) };
+}
+function inRaised(a, x, z) {
+  const X = a.X;
+  if (!X) return x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1;
+  const dx = x - X.x, dz = z - X.z, lx = dx * X.c - dz * X.s, lz = dx * X.s + dz * X.c;
+  return lx >= a.l0 && lx <= a.l1 && lz >= a.m0 && lz <= a.m1;
+}
 function raisedAt(x, z, base = 0.15) {
   const k = Math.floor(x / 16) * 1000 + Math.floor(z / 16);
   const arr = RAISED.get(k);
   let y = base;
-  if (arr) for (const a of arr) if (a.y > y && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) y = a.y;
+  if (arr) {
+    let floor = -1e9;
+    for (const a of arr) if (a.cut && a.y > floor && inRaised(a, x, z)) floor = a.y;
+    if (floor > -1e8) y = floor;
+    for (const a of arr) if (a.y > y && !a.cut && inRaised(a, x, z)) y = a.y;
+  }
   if (RUBBLE.size) {
     const rb = RUBBLE.get(k);
     if (rb) for (const a of rb) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) y = Math.max(y, a.h(x, z));
@@ -152,14 +107,14 @@ export function groundHeight(x, z) {
   }
   if (x >= BEACH_X) return sandH(x);
   if (x >= PROM_X) return 0.15;
-  if (x < AIRPORT.x1) return raisedAt(x, z, 0); // the airport, the base and the land: runways and aprons at road level
-  if (x < X0 - 6 && Math.abs(z) < 6) return 0; // the airport road
-  if (x < X0 - 6 || z < Z0 - 6 || z > ZE + 6) {
-    // the ring of buildings round the town, the paved ends of the streets, the roads out and the land
-    const ring = x >= X0 - PITCH - 6 && z >= Z0 - PITCH - 6 && z <= ZE + PITCH + 6;
-    return raisedAt(x, z, ring && inBlock(x, z) ? 0.15 : 0);
+  if (Math.abs(z) > ZE + PITCH + 6 || x < X0 - PITCH - 10) {
+    // the airport, the base, the hills and the land
+    const h = hillAt(x, z);
+    return raisedAt(x, z, h !== null ? h : ground(x, z));
   }
-  return inBlock(x, z) ? raisedAt(x, z) : 0;
+  const g = ground(x, z);
+  if (x < X0 - 6 && Math.abs(z) < 6) return g; // the airport road
+  return raisedAt(x, z, inBlock(x, z) ? g + 0.15 : g);
 }
 export const isRoad = (x, z) => x < PROM_X && x >= X0 - 6 && z >= Z0 - 6 && z <= ZE + 6 && !inBlock(x, z);
 
@@ -184,7 +139,7 @@ export function placeName(x, z) {
   if (x >= BEACH_X) return x > WATERLINE + 2 ? 'The Atlantic... ish' : 'Palmera Beach';
   if (x >= XE - 8 && z > Z0 - 6 && z < ZE + 6) return 'Neon Mile';
   if (x < AIRPORT.x1 + 4 && x > AIRPORT.x0 && z > AIRPORT.z0 && z < AIRPORT.z1) return 'Palmera Bay International';
-  if (z < Z0 - PITCH - 8 || z > ZE + PITCH + 8 || x < X0 - PITCH - 10) return 'The Glades';
+  if (z < Z0 - PITCH - 8 || z > ZE + PITCH + 8 || x < X0 - PITCH - 10) return hillPlace(x, z) || 'The Glades';
   const i = Math.floor(gridX(x - 6)), j = Math.floor(gridZ(z - 6));
   if (i < 0 && Math.abs(z) < 12) return 'Airport Road';
   const d = district(clamp(i, -1, NX - 1), clamp(j, -1, NZ));
@@ -200,9 +155,28 @@ const NEON = ['#ff3d9a', '#3df2ff', '#b65cff', '#ffe14d', '#4dff88', '#ff7a3d', 
 const DECO_WALLS = ['#f7b9c8', '#a9e5d0', '#a9d5f3', '#fff0a8', '#dac8f3', '#ffd2aa', '#f5f2ea', '#bdf0e6'];
 const STUCCO = ['#eadcc2', '#e3b892', '#f0eee6', '#bfdac9', '#f3d8b6', '#d8c3a5', '#f1e1c9'];
 
-const REG = 336; // metres per drawing square (three blocks)
+const REG = 252; // metres per drawing square (three blocks)
 const GUN_BLOCKS = ['7,9', '5,6', '2,9', '6,11', '1,8', '6,1', '4,15', '3,13']; // where the gun shops are (block column, row)
 const INSTANCED = ['lamp', 'bench', 'bin', 'hydrant', 'signal', 'cafe', 'lounger', 'tree', 'palm0', 'palm1', 'palm2', 'palm3'];
+
+// things that stand on something: everything put in while a place is set (geo.js) goes there, and
+// everything else is lifted to the ground
+const UPV = new THREE.Vector3(0, 1, 0);
+class Standing extends P.Instancer {
+  add(x, y, z, rotY = 0, scale = 1, color) {
+    const [wx, wz, dy, rot] = lifted(x, z);
+    return super.add(wx, y + dy, wz, rotY + rot, scale, color);
+  }
+}
+const standing = (fix) => {
+  const list = [];
+  list.push = (...a) => Array.prototype.push.apply(list, a.map(fix));
+  return list;
+};
+const seat = (b) => {
+  const [x, z, dy, rot] = lifted(b.x, b.z);
+  return Object.assign(b, { x, z, y: b.y + dy, rot: b.rot + rot });
+};
 
 export class City {
   constructor(scene, quality) {
@@ -217,17 +191,23 @@ export class City {
     this.buckets = new Map();
     this.palmVariants = quality.low ? 2 : 4; // each variant is two more meshes in every square
     this.at(0, 0);
-    this.footprints = [];
+    this.footprints = standing(([x0, z0, x1, z1, h]) => {
+      const X = placeNow(), dy = lifted((x0 + x1) / 2, (z0 + z1) / 2)[2];
+      if (!X || !X.rot) return [x0, z0, x1, z1, h + dy];
+      const R = turned(X, x0, z0, x1, z1);
+      return [R.x0, R.z0, R.x1, R.z1, h + dy, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => toWorld(X, x, z))];
+    });
     this.neonSigns = [];
     this.lights = []; // street lights (for light pools)
     this.signals = []; // traffic signal heads
-    this.benches = []; // seats people can use
-    this.towels = [];
-    this.parking = []; // parking spots along curbs
+    this.benches = standing(seat); // seats people can use
+    this.towels = standing(seat);
+    this.parking = standing((p) => { const [x, z, , rot] = lifted(p.x, p.z); return { x, z, rot: p.rot + rot }; }); // parking spots along curbs
     this.nodes = [];
     this.zones = {};
     this.night = 0;
     this.time = 0;
+    this.cuts = []; // what is built on in the block being built
     this.blds = []; // every building that can come down (destroy.js)
     this.builders = []; // more to build once the town is there: the highway, the base (each async (r) => {})
     this.mapPainters = []; // and their pictures on the minimap
@@ -245,6 +225,18 @@ export class City {
   }
   tagged(L, fn, extra = {}) {
     if (tagNow()) return fn(); // a building inside a building is the same building
+    // on a slope a building stands on a level base, as high as the highest pavement outside its doors
+    const own = !placeNow();
+    if (own) {
+      let y = -1e9;
+      const e = 0.4, at = { N: [L.x0, L.z0 - e, L.x1, L.z0 - e], S: [L.x0, L.z1 + e, L.x1, L.z1 + e], W: [L.x0 - e, L.z0, L.x0 - e, L.z1], E: [L.x1 + e, L.z0, L.x1 + e, L.z1] };
+      const sides = L.street && L.street.length ? L.street : ['N', 'S', 'E', 'W'];
+      for (const f of sides) y = Math.max(y, range(...at[f])[1]);
+      this.cuts.push([L.x0, L.z0, L.x1, L.z1]);
+      place({ y });
+      this.terrace(L);
+    }
+    const X = placeNow();
     const id = this.blds.length + 2;
     const s = { b: this.boxes.length, u: this.units.length, d: this.doors.length, f: this.footprints.length, k: this.scene.children.length, bc: this.beacons ? this.beacons.length : 0 };
     this.lastWall = null;
@@ -252,21 +244,98 @@ export class City {
     let out;
     try {
       out = fn();
+      if (X.y) this.doorSteps(this.doors.slice(s.d));
     } finally {
       tag(was);
+      if (own) place(null);
     }
     const foot = this.footprints.slice(s.f);
     const B = { id, foot, boxes: this.boxes.slice(s.b), units: this.units.slice(s.u), doors: this.doors.slice(s.d), meshes: this.scene.children.slice(s.k),
-      beacons: this.beacons ? [s.bc, this.beacons.length] : [0, 0], color: extra.color || this.lastWall || '#cfc6b8', ...extra };
+      beacons: this.beacons ? [s.bc, this.beacons.length] : [0, 0], color: extra.color || this.lastWall || '#cfc6b8', y0: X.y, X: X.rot ? X : null, ...extra };
     if (foot.length) {
       B.x0 = Math.min(...foot.map((f) => f[0]));
       B.z0 = Math.min(...foot.map((f) => f[1]));
       B.x1 = Math.max(...foot.map((f) => f[2]));
       B.z1 = Math.max(...foot.map((f) => f[3]));
       B.top = Math.max(...foot.map((f) => f[4]));
-    } else Object.assign(B, { x0: L.x0, z0: L.z0, x1: L.x1, z1: L.z1, top: extra.top || 8 });
+    } else Object.assign(B, { x0: L.x0, z0: L.z0, x1: L.x1, z1: L.z1, top: (extra.top || 8) + X.y });
     this.blds.push(B);
     return out;
+  }
+  // ------------------------------------------------------------------ slopes
+  // the level ground of a lot: walls down to the land where it is lower, and up to it where it is higher
+  terrace(L, top = null) {
+    const X = placeNow(), { x0, z0, x1, z1 } = L;
+    const n = 6, side = (ax, az, bx, bz) => {
+      let lo = 1e9, hi = -1e9;
+      for (let k = 0; k <= n; k++) {
+        const [x, z] = toWorld(X, lerp(ax, bx, k / n), lerp(az, bz, k / n)), h = ground(x, z) - X.y;
+        lo = Math.min(lo, h);
+        hi = Math.max(hi, h);
+      }
+      return [lo, hi];
+    };
+    const gb = this.bucket(this.hm.stone), c = col('#cfc8ba'), t = 0.25;
+    const S = [['N', x1, z0, x0, z0], ['W', x0, z0, x0, z1], ['S', x0, z1, x1, z1], ['E', x1, z1, x1, z0]];
+    let any = false;
+    for (const [f, px, pz, qx, qz] of S) {
+      const [lo, hi] = side(px, pz, qx, qz);
+      if (lo < -0.02) {
+        gb.wall(px, pz, qx, qz, lo - 0.4, 0.17, 0, 0.35, 0.35, 0, c);
+        any = true;
+      }
+      if (hi > 0.05) any = true;
+      if (hi > 0.3 && (L.garden || top) && !(top && f === 'S')) { // (S: the building itself)
+        const y1 = hi + 0.35;
+        const R = f === 'N' ? [x0, z0, x1, z0 + t] : f === 'S' ? [x0, z1 - t, x1, z1] : f === 'W' ? [x0, z0, x0 + t, z1] : [x1 - t, z0, x1, z1];
+        gb.box(R[0], 0.1, R[1], R[2], y1, R[3], c, 0.35);
+        this.addBox(...R, y1);
+      }
+    }
+    if (any || X.rot) this.raise(x0, z0, x1, z1, 0.15, true);
+    if (top) this.bucket(this.mats.sidewalk).flat(x0, z0, x1, z1, 0.152, 0.25);
+  }
+  // steps from (x, z) down to the ground, going out along (ox, oz); y = the floor up there (all in the place)
+  steps(x, z, ox, oz, w, y) {
+    const X = placeNow(), sx = Math.abs(oz) * w / 2, sz = Math.abs(ox) * w / 2;
+    const under = (d) => {
+      const [wx, wz] = toWorld(X, x + ox * d, z + oz * d);
+      return groundHeight(wx, wz) - X.y;
+    };
+    // where the drop is: right at the door, or at the edge of the terrace in front of it
+    let a = 0;
+    if (y - under(0.5) < 0.22) {
+      let e = 0.5;
+      while (e < 10 && y - under(e) < 0.24) e += 0.1;
+      if (e >= 10) return;
+      a = e - 0.12;
+      y = Math.min(y, under(e - 0.15));
+      if (y - under(e + 0.1) < 0.24) return;
+      w = Math.max(w, 2.2);
+    }
+    const c = col('#c9c3b7'), tread = 0.3, parts = [];
+    let d = a + 0.55, h = y;
+    for (let k = 0; k < 14; k++) {
+      const g = Math.min(under(d), under(d - 0.2));
+      parts.push([a, d, h, g]);
+      if (h - under(d + 0.15) < 0.24) break;
+      a = d;
+      d += tread;
+      h -= 0.2;
+    }
+    for (const [p, q, top, g] of parts) {
+      const R = [Math.min(x - sx + ox * p, x + sx + ox * q, x - sx + ox * q, x + sx + ox * p), Math.min(z - sz + oz * p, z + sz + oz * q, z - sz + oz * q, z + sz + oz * p), Math.max(x - sx + ox * p, x + sx + ox * q, x - sx + ox * q, x + sx + ox * p), Math.max(z - sz + oz * p, z + sz + oz * q, z - sz + oz * q, z + sz + oz * p)];
+      this.trim.box(R[0], g - 0.35, R[1], R[2], top, R[3], c);
+      this.raise(...R, top);
+    }
+  }
+  doorSteps(doors) {
+    const X = placeNow();
+    for (const d of doors) {
+      const dx = d.x - X.x, dz = d.z - X.z;
+      const x = dx * X.c - dz * X.s, z = dx * X.s + dz * X.c, ix = d.inDir[0] * X.c - d.inDir[1] * X.s, iz = d.inDir[0] * X.s + d.inDir[1] * X.c;
+      this.steps(x - ix * 0.13, z - iz * 0.13, -Math.round(ix), -Math.round(iz), d.w + 0.9, d.y - X.y);
+    }
   }
   // the red lights on top of a tower go out when it falls
   showBeacons(B, on) {
@@ -278,6 +347,28 @@ export class City {
       M.setMatrixAt(k, on ? m4.makeTranslation(x, y, z) : m4.makeScale(0, 0, 0));
     }
     M.instanceMatrix.needsUpdate = true;
+  }
+
+  // Streets and lawns are only drawn where you can make them out. Seen from a hilltop or a plane the
+  // rest of the town stands on this: one coarse grey-green sheet a little under the real ground.
+  farGround() {
+    const D = 24, W = AIRPORT.x1, nx = Math.ceil((XE - W + 6) / D), nz = Math.ceil((ZE - Z0 + 96) / D), pos = [], idx = [];
+    for (let j = 0; j <= nz; j++)
+      for (let i = 0; i <= nx; i++) {
+        const x = Math.min(W + i * D, XE + 6), z = Math.min(Z0 - 48 + j * D, ZE + 48);
+        pos.push(x, range(x - D, z - D, x + D, z + D)[0] - 1.6, z);
+        if (i < nx && j < nz) {
+          const a = j * (nx + 1) + i, b = a + nx + 1;
+          idx.push(a, b, b + 1, a, b + 1, a + 1);
+        }
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#6c6f66', roughness: 1 }));
+    m.receiveShadow = false;
+    this.scene.add(m);
   }
 
   // ------------------------------------------------------------------ regions
@@ -292,8 +383,8 @@ export class City {
     let R = this.regions.get(k);
     if (!R) {
       const inst = {};
-      for (const t of INSTANCED) inst[t] = new P.Instancer();
-      R = { k, trim: new GB(true), neon: new GB(true), metal: new GB(true), inst };
+      for (const t of INSTANCED) inst[t] = new Standing();
+      R = { k, mats: new Map(), fine: new GB(true), trim: new GB(true), neon: new GB(true), metal: new GB(true), inst };
       this.regions.set(k, R);
     }
     this.reg = R;
@@ -301,6 +392,10 @@ export class City {
   }
   get trim() {
     return this.reg.trim;
+  }
+  // small parts (skirting, window frames, fences): only drawn when you are near
+  get fine() {
+    return this.reg.fine;
   }
   get neonTubes() {
     return this.reg.neon;
@@ -323,6 +418,8 @@ export class City {
       if (d >= far) continue;
       for (const m of R.group.children) {
         m.visible = d < Math.min(far, m.userData.far || far);
+        const W = m.userData.swap; // [near material, far material, switch distance]
+        if (W) m.material = d > W[2] ? W[1] : W[0];
         const L = m.userData.lod; // [near geometry, far geometry, switch distance]
         if (L) m.geometry = d > L[2] ? L[1] : L[0];
       }
@@ -334,7 +431,13 @@ export class City {
     return cx * 1000 + cz;
   }
   addBox(x0, z0, x1, z1, h = 50, y0 = -5) {
-    const b = { x0, z0, x1, z1, h, y0 };
+    const X = placeNow(), dy = X ? X.y : lifted((x0 + x1) / 2, (z0 + z1) / 2)[2];
+    const b = { x0, z0, x1, z1, h: h + dy, y0: y0 + dy };
+    if (X && X.rot) {
+      // a turned box: its own rectangle (l0, m0 .. l1, m1) in the place X, and the world rectangle round it
+      Object.assign(b, { X, l0: x0, m0: z0, l1: x1, m1: z1 }, turned(X, x0, z0, x1, z1));
+      ({ x0, z0, x1, z1 } = b);
+    }
     this.boxes.push(b);
     for (let cx = Math.floor(x0 / 16); cx <= Math.floor(x1 / 16); cx++)
       for (let cz = Math.floor(z0 / 16); cz <= Math.floor(z1 / 16); cz++) {
@@ -354,11 +457,13 @@ export class City {
         if (j >= 0) arr.splice(j, 1);
       }
   }
-  raise(x0, z0, x1, z1, y) {
-    raiseGround(x0, z0, x1, z1, y);
+  raise(x0, z0, x1, z1, y, cut = false) {
+    const X = placeNow(), dy = X ? X.y : lifted((x0 + x1) / 2, (z0 + z1) / 2)[2];
+    raiseGround(x0, z0, x1, z1, y + dy, cut, X && X.rot ? X : null);
   }
   addCircle(x, z, r, h = 3) {
-    const c = { x, z, r, h };
+    const [wx, wz, dy] = lifted(x, z);
+    const c = { x: wx, z: wz, r, h: h + dy };
     this.circles.push(c);
     this.cellCircle(c, true);
     return c;
@@ -375,6 +480,7 @@ export class City {
   streetProp(kind, x, y, z, rot, r, h, extra) {
     const it = this.inst[kind].add(x, y, z, rot);
     const c = r ? this.addCircle(x, z, r, h) : null;
+    [x, y, z, rot] = [it.x, it.y, it.z, it.rotY];
     const prop = Object.assign({ kind, it, c, x, y, z, rot, down: false }, extra);
     if (c) c.prop = prop;
     this.props.push(prop);
@@ -383,6 +489,14 @@ export class City {
   lamp(x, y, z, rot, collide = true, pool = [x + Math.cos(rot) * 1.95, z - Math.sin(rot) * 1.95]) {
     this.lights.push(pool);
     return this.streetProp('lamp', x, y, z, rot, collide ? 0.18 : 0, 8, { light: this.lights.length - 1 });
+  }
+  // put a mesh in the world: on the ground, or in the place that is being built
+  put(m) {
+    const [x, z, dy, rot] = lifted(m.position.x, m.position.z);
+    m.position.set(x, m.position.y + dy, z);
+    if (rot) m.rotateOnWorldAxis(UPV, rot);
+    this.scene.add(m);
+    return m;
   }
   near(x, z, r, out, grid) {
     out.length = 0;
@@ -401,6 +515,10 @@ export class City {
     let any = false;
     for (const b of boxes) {
       if (b.off || y > b.h || y + 1.6 < b.y0) continue;
+      if (b.X) {
+        any = this.pushTurned(b, pos, r, hit) || any;
+        continue;
+      }
       const cx = clamp(pos.x, b.x0, b.x1), cz = clamp(pos.z, b.z0, b.z1);
       let dx = pos.x - cx, dz = pos.z - cz;
       const d2 = dx * dx + dz * dz;
@@ -440,6 +558,31 @@ export class City {
     }
     return any;
   }
+  // the same for a turned box
+  pushTurned(b, pos, r, hit) {
+    const X = b.X, wx = pos.x - X.x, wz = pos.z - X.z;
+    let x = wx * X.c - wz * X.s, z = wx * X.s + wz * X.c;
+    const cx = clamp(x, b.l0, b.l1), cz = clamp(z, b.m0, b.m1), dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) return false;
+    let nx, nz;
+    if (d2 > 1e-8) {
+      const d = Math.sqrt(d2);
+      nx = dx / d;
+      nz = dz / d;
+      x = cx + nx * r;
+      z = cz + nz * r;
+    } else {
+      const a = x - b.l0, c = b.l1 - x, e = z - b.m0, f = b.m1 - z, m = Math.min(a, c, e, f);
+      nx = m === a ? -1 : m === c ? 1 : 0;
+      nz = nx ? 0 : m === e ? -1 : 1;
+      if (nx) x = nx < 0 ? b.l0 - r : b.l1 + r;
+      else z = nz < 0 ? b.m0 - r : b.m1 + r;
+    }
+    pos.x = X.x + x * X.c + z * X.s;
+    pos.z = X.z - x * X.s + z * X.c;
+    if (hit) hit.set(nx * X.c + nz * X.s, 0, -nx * X.s + nz * X.c);
+    return true;
+  }
   // distance along a ray (origin o, unit dir d) to the first building, up to max
   raycast(o, d, max) {
     let best = max;
@@ -453,7 +596,12 @@ export class City {
         if (seen.has(b) || b.off || b.noCam) continue;
         seen.add(b);
         let t0 = 0, t1 = best;
-        const ax = [[o.x, d.x, b.x0, b.x1], [o.y, d.y, b.y0, b.h], [o.z, d.z, b.z0, b.z1]];
+        const X = b.X;
+        let ax;
+        if (X) {
+          const wx = o.x - X.x, wz = o.z - X.z;
+          ax = [[wx * X.c - wz * X.s, d.x * X.c - d.z * X.s, b.l0, b.l1], [o.y, d.y, b.y0, b.h], [wx * X.s + wz * X.c, d.x * X.s + d.z * X.c, b.m0, b.m1]];
+        } else ax = [[o.x, d.x, b.x0, b.x1], [o.y, d.y, b.y0, b.h], [o.z, d.z, b.z0, b.z1]];
         let ok = true;
         for (const [oo, dd, lo, hi] of ax) {
           if (Math.abs(dd) < 1e-9) {
@@ -504,7 +652,7 @@ export class City {
       const t = T.facade(o);
       const glass = o.style === 'glass';
       const m = new THREE.MeshStandardMaterial({
-        map: t.map, emissiveMap: t.emissive, roughnessMap: t.rough, roughness: 1, metalness: glass ? 0.75 : 0.02,
+        map: t.map, emissiveMap: t.emissive, roughnessMap: t.rough, bumpMap: this.q.low ? null : t.rough, bumpScale: 2.2, roughness: 1, metalness: glass ? 0.75 : 0.02,
         emissive: 0xffffff, emissiveIntensity: 0, envMapIntensity: glass ? 1.1 : 0.7,
       });
       m.userData = { texW: o.texW, texH: o.texH, family, wall: o.wall || o.glass };
@@ -529,10 +677,6 @@ export class City {
       { glass: '#7f909e', frame: '#e5e9ec' },
       { glass: '#30475e', frame: '#d9dfe5' },
     ].forEach((o) => this.fac.glass.push(mk({ ...o, style: 'glass', seed: seed++, texW: 12.8, texH: 30.4, lit: 0.55, warm: 0.3 }, 'glass')));
-    this.shopMats = [0, 1, 2, 3].map((k) => {
-      const t = T.storefronts(500 + k);
-      return new THREE.MeshStandardMaterial({ map: t.map, emissiveMap: t.emissive, roughnessMap: t.rough, roughness: 1, emissive: 0xffffff, emissiveIntensity: 0.25, envMapIntensity: 0.9 });
-    });
     // brick walk-ups, precast panel towers and their coloured podiums
     this.fac.brick = [];
     this.fac.panel = [];
@@ -554,19 +698,26 @@ export class City {
     );
     for (const m of [...this.fac.brick, ...this.fac.panel, ...this.fac.podium]) m.userData.wall = m.userData.wall || '#e6a39a';
     this.fac.podium.forEach((m, k) => (m.userData.wall = ['#e6a39a', '#d98c6a', '#e7b7c8'][k]));
+    const near = this.q.low ? 0 : 0.35;
+    T.varied(M.asphalt, { macro: 0.55, detail: near });
+    T.varied(M.sidewalk, { macro: 0.35, detail: 0, big: 0.21 });
+    T.varied(M.grass, { macro: 0.6, detail: near });
+    T.varied(M.sand, { macro: 0.4, detail: 0 });
+    for (const m of [M.asphalt, M.sidewalk, M.grass, M.marking]) m.userData.region = m.userData.noShadow = true;
+    M.marking.userData.far = this.q.low ? 240 : 400;
     this.allFacades = [...this.fac.deco, ...this.fac.stucco, ...this.fac.office, ...this.fac.glass, ...this.fac.brick, ...this.fac.panel, ...this.fac.podium, ...this.fac.shed];
     Hs.houseMaterials(this);
   }
 
   bucket(mat) {
-    const B = this.buckets;
+    const B = mat.userData.region ? this.reg.mats : this.buckets;
     if (!B.has(mat)) B.set(mat, new GB(!!mat.vertexColors));
     return B.get(mat);
   }
 
   // ------------------------------------------------------------------ buildings
-  // walls of a prism with a facade material, optionally shop fronts on some sides
-  prism(x0, z0, x1, z1, y0, y1, mat, { shops = null, shopTop = 4.6, shopMat, r, uo = 0, skip = null, fixedU = false } = {}) {
+  // walls of a prism with a facade material (skip: the sides whose ground floor houses.js builds)
+  prism(x0, z0, x1, z1, y0, y1, mat, { shopTop = 4.6, r, uo = 0, skip = null, fixedU = false } = {}) {
     const gb = this.bucket(mat);
     const { texW, texH } = mat.userData;
     if (!this.lastWall) this.lastWall = mat.userData.wall;
@@ -581,10 +732,6 @@ export class City {
       if (skip && skip.includes(f)) {
         // the ground floor of this side is built by houses.js (shop fronts, entrances)
         if (y1 > shopTop + 0.01) gb.wall(px, pz, qx, qz, shopTop, y1, u0, 1 / texW, 1 / texH, 0);
-      } else if (shops && shops.includes(f) && y0 < 1) {
-        const sb = this.bucket(shopMat);
-        sb.wall(px, pz, qx, qz, y0, shopTop, r ? r.int(0, 3) / 4 : 0, 1 / 28, 1 / (shopTop - y0), -y0 / (shopTop - y0));
-        gb.wall(px, pz, qx, qz, shopTop, y1, u0, 1 / texW, 1 / texH, 0);
       } else {
         gb.wall(px, pz, qx, qz, y0, y1, u0, 1 / texW, 1 / texH, (y0 - shopTop) / texH);
       }
@@ -628,7 +775,7 @@ export class City {
       if (roll < 0.5 && Math.min(w, d) >= 12) return Hs.panelBlock(this, L, r);
     }
     if (kind === 'O' && r() < 0.25 && Math.min(w, d) >= 12) return Hs.panelBlock(this, L, r, { enter: false });
-    let floors, fh, mat, shops = null, shopMat = r.pick(this.shopMats);
+    let floors, fh, mat, shops = null;
     const base = 0.15;
     if (kind === 'R') {
       floors = r.int(2, 4);
@@ -639,6 +786,12 @@ export class City {
       floors = r.int(3, 8);
       fh = 3.3;
       mat = r() < 0.65 ? r.pick(this.fac.stucco) : r.pick(this.fac.office);
+      shops = street;
+    } else if (kind === 'V') {
+      // a village shop up in the hills
+      floors = r.int(0, 2);
+      fh = 3.2;
+      mat = r.pick(this.fac.stucco);
       shops = street;
     } else if (kind === 'O') {
       floors = r.int(3, 9);
@@ -653,17 +806,18 @@ export class City {
     }
     const shopTop = shops ? 4.6 : base;
     const top = (shops ? shopTop : base) + floors * fh;
-    // in town the shops on the main street side are real shops you can walk into
-    const enter = shops && street.length && (kind === 'M' || kind === 'D');
-    this.prism(x0, z0, x1, z1, base, top, mat, { shops, shopMat, shopTop, r, skip: enter ? [street[0]] : null });
-    const band = enter ? Hs.shopsOnFront(this, L, r, { shopTop, lobby: r() < 0.4, guns: this.gunShopHere(L) }) : null;
+    // every shop is a real one that you can walk into, whichever street it faces
+    const enter = shops && street.length > 0;
+    if (!enter) shops = null;
+    this.prism(x0, z0, x1, z1, base, top, mat, { shopTop, r, skip: shops });
+    const band = enter ? Hs.shopsOnFront(this, L, r, { shopTop, lobby: kind !== 'V' && r() < 0.4, guns: kind !== 'V' && this.gunShopHere(L), sides: street }) : null;
     const wallTone = mat.userData.family === 'office' ? '#bdb8ae' : '#e8e2d6';
     this.roofTop(x0, z0, x1, z1, top, wallTone, r);
     if (shops) {
       // cornice above the shops and some awnings
       for (const f of shops) this.cornice(L, f, shopTop, r);
     }
-    if (kind === 'R' || (kind === 'M' && r() < 0.5)) this.balconies(L, street, base + (shops ? shopTop : 0), top, fh, r);
+    if (kind === 'R' || ((kind === 'M' || kind === 'V') && r() < 0.5)) this.balconies(L, street, base + (shops ? shopTop : 0), top, fh, r);
     if (band) Hs.finishBand(this, band.F, band.units, shopTop - 0.4, top + 1);
     else this.addBox(x0, z0, x1, z1, top + 1);
     this.footprints.push([x0, z0, x1, z1, top]);
@@ -732,11 +886,10 @@ export class City {
     const podium = floors > 14 ? 3 : 0;
     let y = shopTop;
     // lobby: glass shop front on all street sides, the entrance on the side nearest a street
-    const lobby = r.pick(this.shopMats);
     const bi = Math.floor(gridX((x0 + x1) / 2)), bj = Math.floor(gridZ((z0 + z1) / 2));
     const dist = { N: z0 - roadZ(bj), S: roadZ(bj + 1) - z1, W: x0 - roadX(bi), E: roadX(bi + 1) - x1 };
     const side = Object.keys(dist).sort((a, b) => dist[a] - dist[b])[0];
-    this.prism(x0, z0, x1, z1, base, shopTop, mat, { shops: ['N', 'S', 'E', 'W'].filter((f) => f !== side), shopMat: lobby, shopTop, r, skip: [side] });
+    this.prism(x0, z0, x1, z1, base, shopTop, mat, { shopTop, r, skip: ['N', 'S', 'E', 'W'] });
     const band = Hs.officeLobby(this, { x0, z0, x1, z1 }, r, side, shopTop);
     this.trim.box(x0 - 0.5, shopTop, z0 - 0.5, x1 + 0.5, shopTop + 0.5, z1 + 0.5, col('#d8d4cc'));
     const tiers = [];
@@ -828,11 +981,10 @@ export class City {
     const { x0, z0, x1, z1 } = L;
     const shopTop = 5.2, base = 0.15;
     const mat = r.pick(this.fac.glass);
-    const lobby = r.pick(this.shopMats);
     const bi = Math.floor(gridX((x0 + x1) / 2)), bj = Math.floor(gridZ((z0 + z1) / 2));
     const dist = { N: z0 - roadZ(bj), S: roadZ(bj + 1) - z1, W: x0 - roadX(bi), E: roadX(bi + 1) - x1 };
     const side = Object.keys(dist).sort((a, b) => dist[a] - dist[b])[0];
-    this.prism(x0, z0, x1, z1, base, shopTop, mat, { shops: ['N', 'S', 'E', 'W'].filter((f) => f !== side), shopMat: lobby, shopTop, r, skip: [side] });
+    this.prism(x0, z0, x1, z1, base, shopTop, mat, { shopTop, r, skip: ['N', 'S', 'E', 'W'] });
     const band = Hs.officeLobby(this, { x0, z0, x1, z1 }, r, side, shopTop);
     this.trim.box(x0 - 0.6, shopTop, z0 - 0.6, x1 + 0.6, shopTop + 0.6, z1 + 0.6, col('#e4e1da'));
     // the podium
@@ -947,7 +1099,7 @@ export class City {
       const sp = new THREE.Mesh(new THREE.PlaneGeometry(26, 6.5), mm);
       sp.position.set(cx + s * (rx + 0.6), H - 5, cz);
       sp.rotation.y = s * Math.PI / 2;
-      this.scene.add(sp);
+      this.put(sp);
     }
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2;
@@ -994,7 +1146,7 @@ export class City {
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, vh), vm);
       pl.position.set(x1 + 0.9, lobbyTop + 1.3 + vh / 2, fz + s * 0.42);
       pl.rotation.y = s > 0 ? 0 : Math.PI;
-      this.scene.add(pl);
+      this.put(pl);
     }
     // script name across the facade
     const ht = T.neonText(name, neon, { w: 1024, h: 256 });
@@ -1004,7 +1156,7 @@ export class City {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(sw, sw / 4), hm);
     sp.position.set(x1 + 0.75, top - sw / 8 - 0.2 + 0.0, (fz < cz ? cz + 2 : cz - 2));
     sp.rotation.y = Math.PI / 2;
-    this.scene.add(sp);
+    this.put(sp);
     // roof outline in neon
     this.neonTubes.box(x1 - 0.04, top + 0.86, z0, x1 + 0.04, top + 0.94, z1, nc);
     // terrace with cafe tables in front of the hotel
@@ -1061,8 +1213,11 @@ export class City {
   }
 
   sidewalkBlock(X0, Z0, X1, Z1) {
+    this.bucket(this.mats.sidewalk).flat(X0, Z0, X1, Z1, 0.15, 0.25);
+    this.kerbs(X0, Z0, X1, Z1);
+  }
+  kerbs(X0, Z0, X1, Z1) {
     const gb = this.bucket(this.mats.sidewalk);
-    gb.flat(X0, Z0, X1, Z1, 0.15, 0.25);
     gb.wall(X1, Z0, X0, Z0, 0, 0.15, 0, 0.25, 0.25);
     gb.wall(X0, Z0, X0, Z1, 0, 0.15, 0, 0.25, 0.25);
     gb.wall(X0, Z1, X1, Z1, 0, 0.15, 0, 0.25, 0.25);
@@ -1072,13 +1227,14 @@ export class City {
   courtyard(x0, z0, x1, z1, r) {
     if (x1 - x0 < 8 || z1 - z0 < 8) return;
     this.bucket(this.mats.grass).flat(x0, z0, x1, z1, 0.17, 0.2);
-    if (r() < 0.5 && x1 - x0 > 16) {
+    const [lo, hi] = range(x0, z0, x1, z1);
+    if (r() < 0.5 && x1 - x0 > 16 && hi - lo < 0.4) {
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
       this.trim.box(cx - 5, 0.15, cz - 3, cx + 5, 0.45, cz + 3, col('#f1efe9'));
       const water = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 5.4), this.mats.pool3);
       water.rotation.x = -Math.PI / 2;
       water.position.set(cx, 0.4, cz);
-      this.scene.add(water);
+      this.put(water);
     }
     for (let k = 0; k < 3; k++) this.palm(r.range(x0 + 2, x1 - 2), 0.17, r.range(z0 + 2, z1 - 2), r);
   }
@@ -1137,7 +1293,30 @@ export class City {
     const X0 = roadX(i) + 6, X1 = roadX(i + 1) - 6, Z0 = roadZ(j) + 6, Z1 = roadZ(j + 1) - 6;
     const d = district(i, j);
     this.at((X0 + X1) / 2, (Z0 + Z1) / 2);
-    this.sidewalkBlock(X0, Z0, X1, Z1);
+    this.cuts = [];
+    this.fillBlock(i, j, r, d, X0, Z0, X1, Z1);
+    // the pavement, except where something is built (floors may lie lower than the slope outside)
+    this.at((X0 + X1) / 2, (Z0 + Z1) / 2);
+    this.kerbs(X0, Z0, X1, Z1);
+    let rs = [[X0, Z0, X1, Z1]];
+    for (const [a, b, c, e] of this.cuts) {
+      const out = [];
+      for (const [p, q, u, v] of rs) {
+        if (a >= u || c <= p || b >= v || e <= q) {
+          out.push([p, q, u, v]);
+          continue;
+        }
+        if (b > q) out.push([p, q, u, b]);
+        if (e < v) out.push([p, e, u, v]);
+        const lo = Math.max(q, b), hi = Math.min(v, e);
+        if (a > p) out.push([p, lo, a, hi]);
+        if (c < u) out.push([c, lo, u, hi]);
+      }
+      rs = out.filter(([p, q, u, v]) => u - p > 0.02 && v - q > 0.02);
+    }
+    for (const R of rs) this.bucket(this.mats.sidewalk).flat(...R, 0.15, 0.25);
+  }
+  fillBlock(i, j, r, d, X0, Z0, X1, Z1) {
     const ix0 = X0 + 4, ix1 = X1 - 4, iz0 = Z0 + 4, iz1 = Z1 - 4;
     // outer blocks only get street furniture on the side that faces the city
     const cityFacing = (f) => {
@@ -1220,10 +1399,145 @@ export class City {
       for (const L of lots) this.building(L, 'M', r);
       return;
     }
-    const depth = d === 'R' ? r.range(15, 19) : r.range(17, 21);
-    const lots = this.perimeter(ix0, iz0, ix1, iz1, depth, r, { gapP: d === 'R' ? 0.6 : 0.35, wMin: d === 'R' ? 10 : 13, wMax: d === 'R' ? 17 : 24 });
-    for (const L of lots) this.building(L, d, r);
+    if (d === 'R') return this.homes(ix0, iz0, ix1, iz1, r);
+    const depth = r.range(17, 21);
+    const lots = this.perimeter(ix0, iz0, ix1, iz1, depth, r, { gapP: 0.35, wMin: 13, wMax: 24 });
+    // the row is not one straight wall: some houses stand back a little, and here and there is a small square
+    const square = r() < 0.4 ? r.int(0, lots.length - 1) : -1;
+    lots.forEach((L, k) => {
+      if (k === square && L.street.length === 1) return this.pocket(L, r);
+      const back = r() < 0.45 ? r.range(0.6, 2.4) : 0;
+      if (back && L.street.length === 1) {
+        const f = L.street[0];
+        if (f === 'N') L.z0 += back;
+        else if (f === 'S') L.z1 -= back;
+        else if (f === 'W') L.x0 += back;
+        else L.x1 -= back;
+      }
+      this.building(L, d, r);
+    });
     this.courtyard(ix0 + depth + 1, iz0 + depth + 1, ix1 - depth - 1, iz1 - depth - 1, r);
+  }
+  // a small square between two houses: grass, a tree or two and a bench
+  pocket(L, r) {
+    const { x0, z0, x1, z1, street } = L, m = 1.2;
+    this.bucket(this.mats.grass).flat(x0 + m, z0 + m, x1 - m, z1 - m, 0.17, 0.2);
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    for (let k = 0; k < 4; k++) {
+      const x = r.range(x0 + 2, x1 - 2), z = r.range(z0 + 2, z1 - 2);
+      if (Math.hypot(x - cx, z - cz) < 2.5) continue;
+      if (r() < 0.6) {
+        this.inst.tree.add(x, 0.17, z, r() * 6.28, r.range(0.8, 1.15));
+        this.addCircle(x, z, 0.32, 4);
+      } else this.palm(x, 0.17, z, r);
+    }
+    const rot = { N: Math.PI, S: 0, W: -Math.PI / 2, E: Math.PI / 2 }[street[0]];
+    this.inst.bench.add(cx, 0.15, cz, rot);
+    this.addCircle(cx, cz, 0.55, 0.9);
+    for (const q of [-0.45, 0.45]) this.benches.push({ x: cx + Math.cos(rot) * q, z: cz - Math.sin(rot) * q, y: 0.15, rot, h: 0.46 });
+  }
+  // a lot turned any way you like, for one family house: (x, z) is the middle of its front, rot the way it faces
+  // (0: +z, towards the south). It stands on a level terrace.
+  turnedHouse(x, z, W, D, rot, r) {
+    const X = { x, z, rot, c: Math.cos(rot), s: Math.sin(rot) };
+    let y = -1e9;
+    for (let i = 0; i <= 3; i++) for (let j = 0; j <= 3; j++) y = Math.max(y, ground(...toWorld(X, (i / 3 - 0.5) * W, (-j / 3) * D)));
+    place({ x, z, y, rot });
+    const L = { x0: -W / 2, z0: -D, x1: W / 2, z1: 0, street: ['S'], garden: true };
+    this.terrace(L);
+    this.tagged(L, () => Hs.house(this, L, r));
+    place(null);
+  }
+  // homes: along the streets, round a green, or in rows across the block
+  homes(ix0, iz0, ix1, iz1, r) {
+    const cx = (ix0 + ix1) / 2, cz = (iz0 + iz1) / 2;
+    const roll = r();
+    const green = (a, b, c, d) => this.bucket(this.mats.grass).flat(a, b, c, d, 0.17, 0.2);
+    if (roll < 0.3) {
+      // a close: houses in a ring, turned to a green in the middle, with paths in from two streets
+      const n = 7, a0 = r.pick([0, 1, 2, 3]) * (Math.PI / 2) + r.range(-0.2, 0.2);
+      green(ix0, iz0, ix1, iz1);
+      this.disc(cx, cz, 11.5, 0.185, this.mats.sidewalk);
+      this.disc(cx, cz, 7.5, 0.2, this.mats.grass);
+      this.inst.tree.add(cx, 0.17, cz, r() * 6, 1.4);
+      this.addCircle(cx, cz, 0.4, 4);
+      for (let k = 0; k < 4; k++) {
+        const a = (k + 0.5) * (Math.PI / 2), x = cx + Math.cos(a) * 9.4, z = cz + Math.sin(a) * 9.4, rot = Math.atan2(-Math.cos(a), -Math.sin(a));
+        this.inst.bench.add(x, 0.18, z, rot);
+        this.addCircle(x, z, 0.55, 0.9);
+        for (const q of [-0.45, 0.45]) this.benches.push({ x: x + Math.cos(rot) * q, z: z - Math.sin(rot) * q, y: 0.18, rot, h: 0.46 });
+      }
+      for (let k = 0; k < n; k++) {
+        const a = a0 + (k / n) * Math.PI * 2;
+        if (k === 0) {
+          // the way in
+          for (let q = 11; q < 40; q += 1.6) {
+            const x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q;
+            if (x < ix0 || x > ix1 || z < iz0 || z > iz1) break;
+            this.disc(x, z, 1.7, 0.186, this.mats.sidewalk, 8);
+          }
+          continue;
+        }
+        this.turnedHouse(cx + Math.cos(a) * 13, cz + Math.sin(a) * 13, 12.2, 17.5, Math.atan2(-Math.cos(a), -Math.sin(a)), r);
+      }
+      for (const [x, z] of [[ix0 + 2, iz0 + 2], [ix1 - 2, iz0 + 2], [ix0 + 2, iz1 - 2], [ix1 - 2, iz1 - 2]]) this.palm(x, 0.17, z, r);
+      return;
+    }
+    if (roll < 0.55) {
+      // rows of houses across the block at an angle, with a lane between them
+      const a = r.range(0.35, 0.75) * (r() < 0.5 ? 1 : -1), ux = Math.cos(a), uz = Math.sin(a);
+      green(ix0, iz0, ix1, iz1);
+      const fits = (x, z, W, D, rot) => {
+        const X = { x, z, c: Math.cos(rot), s: Math.sin(rot) };
+        return [[-W / 2, 0], [W / 2, 0], [W / 2, -D], [-W / 2, -D]].every(([p, q]) => {
+          const [wx, wz] = toWorld(X, p, q);
+          return wx > ix0 && wx < ix1 && wz > iz0 && wz < iz1;
+        });
+      };
+      for (const row of [-21.5, 21.5]) {
+        for (let d = -44; d < 44; d += 1.6) {
+          const x = cx + ux * d - uz * row, z = cz + uz * d + ux * row;
+          if (x > ix0 + 1 && x < ix1 - 1 && z > iz0 + 1 && z < iz1 - 1) this.disc(x, z, 1.5, 0.186, this.mats.sidewalk, 8);
+        }
+        for (const side of [-1, 1]) {
+          let d = -46;
+          while (d < 46) {
+            const W = r.range(11.5, 14), D = r.range(16, 17.6), m = d + W / 2, o = row + side * 1.8;
+            const x = cx + ux * m - uz * o, z = cz + uz * m + ux * o;
+            const rot = Math.atan2(uz * side, -ux * side);
+            if (fits(x, z, W, D, rot)) {
+              this.turnedHouse(x, z, W, D, rot, r);
+              d += W + r.range(0.6, 3);
+            } else d += 2;
+          }
+        }
+      }
+      return;
+    }
+    // along the streets: every house its own distance from the pavement
+    const depth = r.range(16, 19);
+    for (const L of this.perimeter(ix0, iz0, ix1, iz1, depth, r, { gapP: 0.6, wMin: 10, wMax: 17 })) {
+      L.garden = true;
+      this.building(L, 'R', r);
+    }
+    this.courtyard(ix0 + depth + 1, iz0 + depth + 1, ix1 - depth - 1, iz1 - depth - 1, r);
+  }
+  // a round flat patch laid over the ground
+  disc(cx, cz, rad, y, mat, n = 20) {
+    const gb = this.bucket(mat), o = gb.count, was = setGround(null);
+    const v = (x, z) => gb.vert(x, ground(x, z) + y, z, 0, 1, 0, x * 0.25, -z * 0.25);
+    v(cx, cz);
+    const rings = rad > 5 ? 3 : 1;
+    for (let q = 1; q <= rings; q++) for (let k = 0; k < n; k++) v(cx + Math.cos((k / n) * Math.PI * 2) * rad * (q / rings), cz + Math.sin((k / n) * Math.PI * 2) * rad * (q / rings));
+    for (let k = 0; k < n; k++) {
+      const e = (k + 1) % n;
+      gb.i.push(o, o + 1 + e, o + 1 + k);
+      for (let q = 1; q < rings; q++) {
+        const a = o + 1 + (q - 1) * n, b = a + n;
+        gb.i.push(a + k, a + e, b + k, a + e, b + e, b + k);
+      }
+    }
+    setGround(was);
   }
 
   // Harbor Yards: warehouses with roll-up doors, and shipping containers in the yards between them
@@ -1247,13 +1561,10 @@ export class City {
   }
   container(x, y, z, len, c) {
     const C = col(c), dark = col(c).multiplyScalar(0.7);
-    this.trim.box(x, y, z, x + 2.44, y + 2.59, z + len, C);
-    // ribs along the sides and doors at one end
-    for (let k = 0.3; k < len; k += 0.6) {
-      this.trim.box(x - 0.03, y + 0.1, z + k, x, y + 2.5, z + k + 0.18, dark);
-      this.trim.box(x + 2.44, y + 0.1, z + k, x + 2.47, y + 2.5, z + k + 0.18, dark);
-    }
-    this.trim.box(x + 0.1, y + 0.1, z + len, x + 2.34, y + 2.5, z + len + 0.04, dark);
+    this.bucket(this.hm.corr).box(x, y, z, x + 2.44, y + 2.59, z + len, C, 0.42);
+    // frames at the ends, and the doors
+    for (const q of [z - 0.02, z + len - 0.1]) this.fine.box(x - 0.03, y, q, x + 2.47, y + 0.16, q + 0.12, dark);
+    this.fine.box(x + 0.1, y + 0.1, z + len, x + 2.34, y + 2.5, z + len + 0.04, dark, 0.5, { skip: 'N' });
   }
   warehouse(L, r) {
     const { x0, z0, x1, z1 } = L;
@@ -1322,8 +1633,8 @@ export class City {
     const water = new THREE.Mesh(new THREE.CircleGeometry(4.1, 32), this.mats.pool3);
     water.rotation.x = -Math.PI / 2;
     water.position.set(cx, 0.72, cz);
-    this.scene.add(water);
-    if (!small) this.fountain = { x: cx, y: 2.6, z: cz };
+    this.put(water);
+    if (!small) this.fountain = { x: cx, y: 2.6 + ground(cx, cz), z: cz };
     this.addCircle(cx, cz, 4.5, 1);
     // trees, palms and benches
     for (let k = 0; k < 26; k++) {
@@ -1364,7 +1675,7 @@ export class City {
       const m = new THREE.Mesh(g, this.mats.trim);
       m.position.set(x, 0.15, z);
       m.castShadow = m.receiveShadow = true;
-      this.scene.add(m);
+      this.put(m);
       this.addBox(x - 2.9, z - 1.1, x + 2.9, z + 1.1, 3.2);
       this.vendors = this.vendors || [];
       this.vendors.push({ x: x - 0.3, z: z + 2.3, rot: Math.PI });
@@ -1394,10 +1705,9 @@ export class City {
 
   // ------------------------------------------------------------------ roads
   markings() {
-    const gb = new GB(true);
     const white = col('#e8e6df'), yellow = col('#e2b33c');
     const y = 0.012;
-    const strip = (x0, z0, x1, z1, c) => gb.flat(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), y, 0.1, c);
+    const strip = (x0, z0, x1, z1, c) => this.at((x0 + x1) / 2, (z0 + z1) / 2) && this.bucket(this.mats.marking).flat(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), y, 0.1, c);
     // avenues (along z, x = c): centre lines and parking lanes between the crossings
     for (let k = 0; k <= NX; k++) {
       const c = roadX(k);
@@ -1440,9 +1750,6 @@ export class City {
       }
     // the airport road: from the town's west edge to the terminal
     for (let x = roadX(0) - 10.5; x > AIRPORT.x1 - 40; x -= 6) strip(x - 3, -0.1, x, 0.1, white);
-    const m = new THREE.Mesh(lean(gb.geometry()), this.mats.marking);
-    m.receiveShadow = true;
-    this.scene.add(m);
   }
 
   signalsAt() {
@@ -1480,49 +1787,6 @@ export class City {
     return p >= 18 && p < 32 ? 32 - p : 0;
   }
 
-  // the land around the town, out to the horizon: dry grass and scrub, the odd field and some low hills
-  land(GX0, GX1, GZ) {
-    const A = AIRPORT, F = 6000;
-    const rects = [
-      [-F, -F, A.x0, F],
-      [A.x0, -F, A.x1, A.z0],
-      [A.x0, A.z1, A.x1, F],
-      [A.x1, -F, GX1, -GZ],
-      [A.x1, GZ, GX1, F],
-    ];
-    const gb = new GB(true);
-    const c = new THREE.Color();
-    for (const [x0, z0, x1, z1] of rects) {
-      // a grid, so the colour can change from place to place (fields, scrub, dry patches)
-      const n = Math.max(2, Math.ceil(Math.max(x1 - x0, z1 - z0) / 400));
-      const sx = (x1 - x0) / n, sz = (z1 - z0) / n;
-      for (let i = 0; i < n; i++)
-        for (let j = 0; j < n; j++) {
-          const ax = x0 + i * sx, az = z0 + j * sz;
-          const h = Math.sin(ax * 0.0021 + az * 0.0013) * 0.5 + Math.sin(ax * 0.0047 - az * 0.0031) * 0.5;
-          c.setRGB(0.55 + h * 0.06, 0.6 + h * 0.05, 0.38 + h * 0.03);
-          gb.flat(ax, az, ax + sx, az + sz, -0.02, 0.05, c);
-        }
-    }
-    // low hills far away to the west, north and south
-    const r = rng(77);
-    for (let k = 0; k < 40; k++) {
-      const a = r.range(0.45, 2.7) * Math.PI, d = r.range(2600, 5200);
-      const x = -700 + Math.cos(a) * d, z = Math.sin(a) * d * 1.1;
-      const R = r.range(380, 900), H = r.range(90, 260);
-      // keep them off the base, the highway and the town (where the cone comes out of the ground)
-      const r0 = (R * (40 + H / 2)) / H;
-      const ox = Math.max(BOUNDS.x0 - x, 0, x - BOUNDS.x1), oz = Math.max(BOUNDS.z0 - z, 0, z - BOUNDS.z1);
-      if (x > 200 || Math.hypot(ox, oz) < r0 + 120) continue;
-      const g = new THREE.ConeGeometry(R, H, 9, 1);
-      gb.addGeometry(g, new THREE.Matrix4().makeTranslation(x, 40, z), c.setRGB(0.47, 0.53, 0.36).offsetHSL(0, 0, r.range(-0.05, 0.05)));
-    }
-    this.mats.land = new THREE.MeshStandardMaterial({ vertexColors: true, map: this.mats.grass.map, roughness: 1 });
-    const m = new THREE.Mesh(lean(gb.geometry()), this.mats.land);
-    m.receiveShadow = true;
-    this.scene.add(m);
-  }
-
   // trees and scrub on the land round the town (in clumps), off the roads, the airport and the base
   countryside(r) {
     const free = (x, z, pad) => {
@@ -1531,10 +1795,11 @@ export class City {
       if (x > AIRPORT.x0 - pad && x < AIRPORT.x1 + pad && z > AIRPORT.z0 - pad && z < AIRPORT.z1 + pad) return false;
       if (x > BASE.x0 - pad && x < BASE.x1 + pad && z > BASE.z0 - pad && z < BASE.z1 + pad) return false;
       if (Math.abs(hwDist(x, z)) < HWY.HW + 8 + pad) return false;
+      if (!hillFree(x, z, pad + 2)) return false;
       if (LINKS.some((L) => x > L.x0 - 6 - pad && x < L.x1 + 6 + pad && z > L.z0 - 6 - pad && z < L.z1 + 6 + pad)) return false;
       return true;
     };
-    const n = this.q.low ? 70 : 150;
+    const n = this.q.low ? 260 : 520;
     for (let k = 0; k < n; k++) {
       const cx = r.range(BOUNDS.x0 - 300, BEACH_X), cz = r.range(BOUNDS.z0 - 300, BOUNDS.z1 + 300);
       if (!free(cx, cz, 10)) continue;
@@ -1543,9 +1808,9 @@ export class City {
         const x = cx + r.range(-spread, spread), z = cz + r.range(-spread, spread);
         if (!free(x, z, 2)) continue;
         this.at(x, z);
-        if (r() < 0.3) this.palm(x, -0.02, z, r);
+        if (r() < 0.3) this.palm(x, -0.06, z, r);
         else {
-          this.inst.tree.add(x, -0.02, z, r() * 6.28, r.range(0.8, 1.5));
+          this.inst.tree.add(x, -0.08, z, r() * 6.28, r.range(0.8, 1.7));
           this.addCircle(x, z, 0.35, 5);
         }
       }
@@ -1556,8 +1821,8 @@ export class City {
   beach(r) {
     // sand that slopes into the sea
     this.at(PROM_X, 0);
-    const x0 = BEACH_X, x1 = 520, z0 = -1400, z1 = 1400;
-    const nx = 90, nz = 120;
+    const x0 = BEACH_X, x1 = 520, z0 = -2500, z1 = 2500;
+    const nx = 60, nz = 210;
     const pos = [], uv = [], colr = [], idx = [];
     const c = new THREE.Color();
     for (let zi = 0; zi <= nz; zi++)
@@ -1608,7 +1873,7 @@ export class City {
     // umbrellas, loungers and towels in groups
     const umbrellaCols = [['#ff5d73', '#ffffff'], ['#2ec4b6', '#ffffff'], ['#ffbf46', '#ff7b54'], ['#3a86ff', '#ffffff'], ['#8338ec', '#ff006e']];
     this.umbrellaGeos = umbrellaCols.map((c) => P.umbrellaGeometry(c));
-    this.umbrellaInst = umbrellaCols.map(() => new P.Instancer());
+    this.umbrellaInst = umbrellaCols.map(() => new Standing());
     for (let z = Z0 + 6; z < ZE - 6; z += r.range(7, 13)) {
       if (Math.abs(z) < 12) continue;
       this.at(PROM_X, z);
@@ -1630,7 +1895,7 @@ export class City {
       const m2 = new THREE.Mesh(P.lifeguardGeometry(lg[k % lg.length]), this.mats.trim);
       m2.position.set(x, sandH(x), z);
       m2.castShadow = m2.receiveShadow = true;
-      this.scene.add(m2);
+      this.put(m2);
       this.addBox(x - 1.4, z - 1.4, x + 1.6, z + 1.4, 1.7, -1);
     });
     // beach bar next to the pier
@@ -1674,7 +1939,7 @@ export class City {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), mm);
     sp.position.set(x - 4.6, sandH(x) + 3.0, z);
     sp.rotation.y = -Math.PI / 2;
-    this.scene.add(sp);
+    this.put(sp);
     this.addBox(x - 4, z - 3, x + 4, z + 3, 1.2, -1);
     // warm light over the bar at night (not on phones: every light costs on small GPUs)
     if (!this.q.low) {
@@ -1827,18 +2092,28 @@ export class City {
     this.makeMaterials();
     this.registerBuildings();
     this.hotelCount = 0;
-    this.beacons = [];
+    this.beacons = standing(([x, y, z]) => { const [wx, wz, dy] = lifted(x, z); return [wx, y + dy, wz]; });
     progress('Painting the streets', 0.18);
     await nextFrame();
-    // ground: asphalt under the town, and the land around it (the airport has its own)
-    const GX0 = AIRPORT.x1, GX1 = PROM_X + 4, GZ = ZE + 94;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(GX1 - GX0, 2 * GZ), this.mats.asphalt);
-    ground.geometry.attributes.uv.array.forEach((v, k, arr) => (arr[k] = v * (k % 2 ? GZ / 5 : (GX1 - GX0) / 10)));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set((GX0 + GX1) / 2, 0, 0);
-    ground.receiveShadow = true;
-    this.scene.add(ground);
-    this.land(GX0, GX1, GZ);
+    // the lie of the land first: hills, with the roads and the lots of the hill districts cut into them
+    initTerrain();
+    plan();
+    setGround(ground);
+    // tarmac on the streets, draped over the slopes
+    {
+      const T1 = [Z0 - 6, ZE + 6];
+      for (let k = 0; k <= NX; k++)
+        for (let j = 0; j <= NZ; j++) {
+          this.at(roadX(k), roadZ(j));
+          const gb = this.bucket(this.mats.asphalt);
+          gb.flat(roadX(k) - 6, roadZ(j) - 6, roadX(k) + 6, Math.min(roadZ(j) + 78, T1[1]), 0, 0.1);
+          if (k < NX) gb.flat(roadX(k) + 6, roadZ(j) - 6, roadX(k + 1) - 6, roadZ(j) + 6, 0, 0.1);
+        }
+      this.at(X0 - 40, 0);
+      this.bucket(this.mats.asphalt).flat(AIRPORT.x1, -6, X0 - 6, 6, 0, 0.1);
+    }
+    this.mats.land = new THREE.MeshStandardMaterial({ vertexColors: true, map: this.mats.grass.map, normalMap: this.mats.grass.normalMap, roughness: 1 });
+    T.varied(this.mats.land, { macro: 0.7, detail: this.q.low ? 0 : 0.5, big: 0.071 });
     this.markings();
 
     progress('Raising the buildings', 0.25);
@@ -1898,6 +2173,8 @@ export class City {
           this.parking.push({ x: d + 3, z: c + 4.75, rot: Math.PI / 2 });
         }
       }
+    progress('Shaping the hills', 0.45);
+    await nextFrame();
     if (this.onBuild) await this.onBuild(r); // the airport
     for (const b of this.builders) await b(r); // the highway, the base
     this.countryside(r);
@@ -1911,10 +2188,12 @@ export class City {
       this.scene.add(m);
     }
     this.buckets.clear();
+    setGround(null);
+    this.farGround();
     // ------- every square becomes a group of meshes
     const geos = {
       lamp: P.lampGeometry(), lens: P.lampLensGeometry(), bench: P.benchGeometry(), bin: P.binGeometry(), hydrant: P.hydrantGeometry(),
-      signal: P.signalGeometry(), tree: P.treeGeometry(7), cafe: {}, lounger: {},
+      signal: P.signalGeometry(), tree: P.treeGeometry(7), treeFar: P.treeGeometry(7, 1), cafe: {}, lounger: {},
     };
     const pm = P.palmMaterials();
     const palms = [];
@@ -1934,13 +2213,27 @@ export class City {
         G.add(m);
       };
       if (R.trim.count) {
-        const trim = new THREE.Mesh(lean(R.trim.geometry()), this.mats.trim);
+        const trim = new THREE.Mesh(lean(R.trim.geometry({ uv: false })), this.mats.trim);
         trim.castShadow = trim.receiveShadow = true;
         G.add(trim);
       }
-      if (R.neon.count) G.add(new THREE.Mesh(lean(R.neon.geometry()), this.mats.neonTube));
+      if (R.fine.count) {
+        const fine = new THREE.Mesh(lean(R.fine.geometry({ uv: false })), this.mats.trim);
+        fine.receiveShadow = true;
+        add(fine, this.q.low ? 95 : 170);
+      }
+      for (const [mat, gb] of R.mats) {
+        if (!gb.count) continue;
+        const u = mat.userData, m = new THREE.Mesh(lean(gb.geometry({ uv: !!mat.map })), mat);
+        m.castShadow = !u.noShadow;
+        m.receiveShadow = true;
+        if (u.swap) m.userData.swap = u.swap;
+        add(m, u.far);
+      }
+      R.mats = R.fine = null;
+      if (R.neon.count) G.add(new THREE.Mesh(lean(R.neon.geometry({ uv: false })), this.mats.neonTube));
       if (R.metal.count) {
-        const metal = new THREE.Mesh(lean(R.metal.geometry()), this.mats.metal);
+        const metal = new THREE.Mesh(lean(R.metal.geometry({ uv: false })), this.mats.metal);
         // fire escapes and railings: thin shadows are a luxury on phones
         metal.castShadow = !this.q.low;
         metal.receiveShadow = true;
@@ -1956,7 +2249,11 @@ export class City {
       add(I.bin.mesh(geos.bin, this.mats.trim, small), 140);
       add(I.hydrant.mesh(geos.hydrant, this.mats.trim, small), 140);
       add(I.signal.mesh(geos.signal, this.mats.metal), 300);
-      add(I.tree.mesh(geos.tree, this.mats.foliage));
+      {
+        const m = I.tree.mesh(geos.tree, this.mats.foliage);
+        if (m) m.userData.lod = [geos.tree, geos.treeFar, this.q.low ? 60 : 110];
+        add(m);
+      }
       // cafe sets and loungers come in a few colours: one mesh per colour
       for (const [kind, make, def] of [['cafe', P.cafeSetGeometry, '#ffffff'], ['lounger', P.loungerGeometry, '#2a9d8f']]) {
         const by = {};
@@ -1984,14 +2281,13 @@ export class City {
 
 
     // signal lenses: 3 per head
-    const lensGeo = new THREE.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-    lensGeo.rotateX(-Math.PI / 2);
+    const lensGeo = new THREE.CircleGeometry(0.15, 10).rotateY(Math.PI);
     this.lensInst = new THREE.InstancedMesh(lensGeo, this.mats.signal, this.signals.length * 3);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     this.signals.forEach((s, k) => {
       q.setFromEuler(e.set(0, s.rot, 0));
       P.SIGNAL_LENS.forEach((lp, li) => {
-        v3.set(lp[0], lp[1] + 0.15, lp[2]).applyQuaternion(q).add(new THREE.Vector3(s.px, 0, s.pz));
+        v3.set(lp[0], lp[1] + 0.15, lp[2] - 0.02).applyQuaternion(q).add(new THREE.Vector3(s.px, ground(s.px, s.pz), s.pz));
         m4.compose(v3, q, one);
         this.lensInst.setMatrixAt(k * 3 + li, m4);
         this.lensInst.setColorAt(k * 3 + li, new THREE.Color(0.1, 0.1, 0.1));
@@ -2023,7 +2319,6 @@ export class City {
     P.windTime.value += dt;
     const k = night;
     for (const m of this.allFacades) m.emissiveIntensity = k * (m.userData.family === 'glass' ? 1.1 : 0.95);
-    for (const m of this.shopMats) m.emissiveIntensity = 0.18 + k * 0.9;
     for (const m of this.neonSigns) m.color.setScalar(0.35 + k * 2.4);
     this.mats.neonTube.color.setScalar(0.45 + k * 2.6);
     this.mats.lens.color.setRGB(0.6 + k * 3.2, 0.55 + k * 2.6, 0.45 + k * 1.8);
@@ -2047,10 +2342,18 @@ export class City {
     }
   }
 
+  mapHouse(g, [x0, z0, x1, z1, h, poly], k) {
+    const t = clamp(h / 120, 0, 1), b = this.mapBox;
+    g.fillStyle = `rgb(${210 - t * 70},${200 - t * 70},${190 - t * 60})`;
+    if (!poly) return g.fillRect((x0 - b.x0) * k, (z0 - b.z0) * k, (x1 - x0) * k, (z1 - z0) * k);
+    g.beginPath();
+    for (const [x, z] of poly) g.lineTo((x - b.x0) * k, (z - b.z0) * k);
+    g.fill();
+  }
   // top-down map picture for the minimap
   minimap() {
     const S = this.q.low ? 2048 : 3072;
-    this.mapBox = { x0: BASE.x0 - 40, z0: -1450, size: 2900 };
+    this.mapBox = { x0: BASE.x0 - 700, z0: -2050, size: 4100 };
     const c = T.canvas(S);
     const g = c.getContext('2d');
     const k = S / this.mapBox.size;
@@ -2059,9 +2362,9 @@ export class City {
     g.fillStyle = '#9aa476'; // the land
     g.fillRect(0, 0, S, S);
     g.fillStyle = '#2a8fb5';
-    rect(WATERLINE, -3000, 4000, 3000);
+    rect(WATERLINE, -4000, 4000, 4000);
     g.fillStyle = '#e8d6a6';
-    rect(BEACH_X, -3000, WATERLINE, 3000);
+    rect(BEACH_X, -4000, WATERLINE, 4000);
     g.fillStyle = '#3a3e46';
     rect(AIRPORT.x1, Z0 - 90, PROM_X, ZE + 90);
     for (const p of this.mapPainters) p(g, rect, k, 'under');
@@ -2072,11 +2375,7 @@ export class City {
     g.fillStyle = '#5c9a48';
     for (const p of [this.zones.park, this.zones.park2]) if (p) rect(p.x0, p.z0, p.x1, p.z1);
     if (this.drawAirportMap) this.drawAirportMap(g, rect, k);
-    for (const [x0, z0, x1, z1, h] of this.footprints) {
-      const t = clamp(h / 120, 0, 1);
-      g.fillStyle = `rgb(${210 - t * 70},${200 - t * 70},${190 - t * 60})`;
-      g.fillRect(X(x0), Z(z0), (x1 - x0) * k, (z1 - z0) * k);
-    }
+    for (const f of this.footprints) this.mapHouse(g, f, k);
     g.fillStyle = '#8a6a46';
     g.fillRect(X(PIER.x0), Z(-PIER.hw), (PIER.x1 - PIER.x0) * k, PIER.hw * 2 * k);
     g.fillRect(X(PIER.endX), Z(-PIER.endHW), (PIER.x1 - PIER.endX) * k, PIER.endHW * 2 * k);
