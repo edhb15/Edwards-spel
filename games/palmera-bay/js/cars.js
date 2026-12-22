@@ -1,5 +1,4 @@
-// Cars: seven body types (realistic models from carmodels.js, or simple ones built from side profiles if
-// that file can't be loaded), drawn with less detail further away; traffic that keeps its lane, stops at red lights,
+// Cars: seven body types (drawn up in carmodels.js), with less detail further away; traffic that keeps its lane, stops at red lights,
 // queues and brakes for people, parked cars along the curbs, police cruisers with flashing light
 // bars, car alarms, the car the player drives – and damage: smoke, fire, explosions and burnt wrecks.
 import * as THREE from '../lib/three.min.js';
@@ -8,228 +7,29 @@ import { rng, clamp, lerp, damp, wrapAngle, R as RAND } from './util.js';
 import { roadX, roadZ, NX, NZ, groundHeight, WATERLINE, clampWorld, hwFrame, HW_LANES, hwDeckY, hwHeight } from './city.js';
 import { hillLanes } from './hills.js';
 import * as T from './textures.js';
-import { CARMODELS, trimMaterial } from './carmodels.js';
+import { carModels, trimMaterial } from './carmodels.js';
 
 // ------------------------------------------------------------------ models
 const WRECK = new THREE.Color(0, 0, 2), COP = new THREE.Color(0, 0, 1.25); // see the paint material
-const MODELS = [
-  {
-    name: 'sedan', L: 4.7, W: 1.84, wheelR: 0.34, ra: 0.41, yb: 0.3, zA: 1.42, zB: -1.38,
-    body: [[-2.3, 0.3], [-2.38, 0.55], [-2.33, 0.86], [-2.12, 0.96], [-1.55, 0.98], [1.05, 0.95], [1.95, 0.83], [2.3, 0.73], [2.38, 0.55], [2.3, 0.3]],
-    cabin: [[1.05, 0.95], [0.25, 1.41], [-0.85, 1.43], [-1.55, 0.98]], weight: 4,
-  },
-  {
-    name: 'hatch', L: 4.0, W: 1.76, wheelR: 0.32, ra: 0.39, yb: 0.28, zA: 1.25, zB: -1.25,
-    body: [[-1.95, 0.3], [-2.02, 0.55], [-2.0, 0.98], [0.95, 0.93], [1.75, 0.82], [1.98, 0.7], [2.02, 0.5], [1.95, 0.3]],
-    cabin: [[0.95, 0.93], [0.2, 1.47], [-1.6, 1.46], [-1.98, 0.98]], weight: 3,
-  },
-  {
-    name: 'suv', L: 4.85, W: 1.96, wheelR: 0.4, ra: 0.47, yb: 0.4, zA: 1.48, zB: -1.45,
-    body: [[-2.35, 0.4], [-2.45, 0.6], [-2.43, 1.12], [1.25, 1.12], [2.15, 1.04], [2.4, 0.9], [2.45, 0.6], [2.35, 0.4]],
-    cabin: [[1.25, 1.12], [0.5, 1.8], [-2.15, 1.79], [-2.4, 1.12]], weight: 3,
-  },
-  {
-    name: 'sport', L: 4.5, W: 1.95, wheelR: 0.35, ra: 0.42, yb: 0.2, zA: 1.38, zB: -1.32,
-    body: [[-2.2, 0.22], [-2.28, 0.5], [-2.24, 0.88], [-1.9, 0.9], [0.6, 0.83], [1.6, 0.68], [2.2, 0.55], [2.28, 0.4], [2.2, 0.22]],
-    cabin: [[0.6, 0.83], [-0.2, 1.19], [-0.9, 1.18], [-1.9, 0.9]], weight: 1,
-  },
-  {
-    name: 'van', L: 5.1, W: 2.0, wheelR: 0.36, ra: 0.43, yb: 0.33, zA: 1.75, zB: -1.7,
-    body: [[-2.5, 0.33], [-2.56, 0.6], [-2.55, 1.1], [1.85, 1.1], [2.38, 1.0], [2.56, 0.75], [2.58, 0.55], [2.5, 0.33]],
-    cabin: [[1.85, 1.1], [1.2, 2.06], [-2.5, 2.08], [-2.55, 1.1]], weight: 1, cargo: true,
-  },
-  // (new kinds go last: the story asks for its cars by number)
-  {
-    name: 'estate', L: 4.8, W: 1.84, wheelR: 0.34, ra: 0.41, yb: 0.3, zA: 1.42, zB: -1.38,
-    body: [[-2.3, 0.3], [-2.38, 0.55], [-2.36, 0.98], [1.05, 0.95], [1.95, 0.83], [2.3, 0.73], [2.38, 0.55], [2.3, 0.3]],
-    cabin: [[1.05, 0.95], [0.25, 1.43], [-2.0, 1.43], [-2.35, 0.98]], weight: 2,
-  },
-  {
-    name: 'crossover', L: 4.35, W: 1.86, wheelR: 0.36, ra: 0.43, yb: 0.36, zA: 1.31, zB: -1.31,
-    body: [[-2.1, 0.36], [-2.16, 0.6], [-2.14, 1.08], [1.05, 1.06], [1.85, 0.96], [2.1, 0.8], [2.14, 0.6], [2.08, 0.36]],
-    cabin: [[1.05, 1.06], [0.3, 1.6], [-1.8, 1.58], [-2.1, 1.08]], weight: 3,
-  },
-];
-// the realistic models decide the sizes (the game uses them for collisions, doors and the roof)
-function useModels() {
-  MODELS.forEach((m, i) => {
-    const k = CARMODELS.cars[i];
-    if (m.sized) return;
-    const P = k.lods[0].body.attributes.position;
-    // the outside of the doors, the roof above the seats, the front and the rear
-    let door = 0, roof = 0, bar = 0;
-    for (let j = 0; j < P.count; j++) {
-      const x = Math.abs(P.getX(j)), y = P.getY(j), z = P.getZ(j);
-      if (Math.abs(z) < 0.7 && y > 0.5 && y < 0.8) door = Math.max(door, x);
-      if (x < 0.3) roof = Math.max(roof, y);
-      if (x < 0.45 && Math.abs(z + 0.3) < 0.2) bar = Math.max(bar, y);
-    }
-    const W = 1.97 * k.x;
-    Object.assign(m, { sized: true, L: k.hi[2] - k.lo[2], W, wheelR: k.R, zA: k.zA, zB: k.zB, rim: k.rim, plate: k.plate, door, bar: bar || roof, zf: k.hi[2], zr: k.lo[2], track: 0.962 * k.x - 0.122 });
-    m.cabin = m.cabin.map((c, n) => (n === 1 || n === 2 ? [c[0], roof] : c));
-  });
-}
+// how common they are (new kinds go last: the story asks for its cars by number)
+const WEIGHTS = { sedan: 4, hatch: 3, suv: 3, sport: 1, van: 1, estate: 2, crossover: 3 };
+const KINDS = carModels(Object.keys(WEIGHTS));
+const MODELS = Object.entries(WEIGHTS).map(([name, weight], i) => ({ name, weight, ...KINDS.cars[i] }));
 const PAINT = ['#d9dad6', '#d9dad6', '#111214', '#111214', '#a9adb2', '#a9adb2', '#5d6166', '#1d2f55', '#8e1b1b', '#c9b99a', '#1f4a3a', '#7fb7d9', '#e9c22e', '#e26a2c', '#4fb8a8', '#e98fb0', '#2a4f8f', '#7a7f85'];
 
-function shapeOf(pts, m) {
-  // body outline with arches cut over both wheels
-  const s = new THREE.Shape();
-  const { zA, zB, ra, wheelR, yb } = m;
-  const front = pts[pts.length - 1], rear = pts[0];
-  s.moveTo(rear[0], rear[1]);
-  for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]);
-  // along the bottom from front to rear, over the wheels
-  s.lineTo(zA + ra, yb);
-  s.lineTo(zA + ra, wheelR);
-  s.absarc(zA, wheelR, ra, 0, Math.PI, false);
-  s.lineTo(zA - ra, yb);
-  s.lineTo(zB + ra, yb);
-  s.lineTo(zB + ra, wheelR);
-  s.absarc(zB, wheelR, ra, 0, Math.PI, false);
-  s.lineTo(zB - ra, yb);
-  s.lineTo(rear[0], rear[1]);
-  void front;
-  return s;
-}
-function extrude(shape, width, bevel) {
-  const g = new THREE.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: true, bevelSize: bevel * 0.7, bevelThickness: bevel, bevelSegments: 3, curveSegments: 10 });
-  g.rotateY(-Math.PI / 2);
-  g.translate((width - bevel * 2) / 2, 0, 0);
-  g.computeVertexNormals();
+// plain coloured parts as trim (the police kit)
+function asTrim(g0) {
+  const g = g0.index ? g0.toNonIndexed() : g0, n = g.attributes.position.count, mat = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) mat.set([140, 76, 0, 0], i * 4);
+  g.setAttribute('aMat', new THREE.BufferAttribute(mat, 4, true));
   return g;
-}
-
-function buildModel(m) {
-  const body = extrude(shapeOf(m.body, m), m.W, 0.09);
-  const cab = new THREE.Shape();
-  cab.moveTo(m.cabin[0][0], m.cabin[0][1] - 0.02);
-  for (let i = 1; i < m.cabin.length; i++) cab.lineTo(m.cabin[i][0], m.cabin[i][1] - (i === m.cabin.length - 1 ? 0.02 : 0));
-  const glass = extrude(cab, m.W * 0.88, 0.05);
-  // roof panel in the body colour
-  const rf = m.cabin[1], rb = m.cabin[2];
-  const roof = new THREE.Shape();
-  roof.moveTo(rb[0] + 0.05, rb[1] - 0.05);
-  roof.lineTo(rf[0] - 0.08, rf[1] - 0.05);
-  roof.lineTo(rf[0] - 0.12, rf[1] + 0.015);
-  roof.lineTo(rb[0] + 0.08, rb[1] + 0.015);
-  const roofG = extrude(roof, m.W * 0.9, 0.03);
-  const parts = [body, roofG];
-  if (m.cargo) {
-    const cargo = new THREE.Shape();
-    cargo.moveTo(-2.55, 1.08);
-    cargo.lineTo(0.7, 1.08);
-    cargo.lineTo(0.7, 2.06);
-    cargo.lineTo(-2.5, 2.08);
-    parts.push(extrude(cargo, m.W * 0.94, 0.04));
-  }
-  // pillars between the windows
-  const pil = (z0, z1, y0, y1) => {
-    const g = new THREE.BoxGeometry(m.W * 0.9, y1 - y0, Math.abs(z1 - z0));
-    g.translate(0, (y0 + y1) / 2, (z0 + z1) / 2);
-    return g;
-  };
-  const bz = lerp(m.cabin[0][0], m.cabin[m.cabin.length - 1][0], 0.45);
-  parts.push(pil(bz - 0.06, bz + 0.06, m.cabin[0][1], m.cabin[1][1] - 0.02));
-  const bodyG = mergeNonIndexed(parts);
-
-  // trim: bumpers, grille, plates, mirrors (vertex coloured)
-  const tg = new GB(true);
-  const blk = new THREE.Color('#141518'), chrome = new THREE.Color('#9a9ea3'), plate = new THREE.Color('#e8e6dc');
-  const hw = m.W / 2;
-  const zf = m.body[m.body.length - 2][0], zr = m.body[1][0];
-  tg.box(-hw + 0.06, m.yb + 0.02, zf - 0.05, hw - 0.06, m.yb + 0.2, zf + 0.12, blk);
-  tg.box(-hw + 0.06, m.yb + 0.02, zr - 0.12, hw - 0.06, m.yb + 0.2, zr + 0.05, blk);
-  tg.box(-0.42, m.yb + 0.26, zf + 0.04, 0.42, m.yb + 0.42, zf + 0.12, blk);
-  tg.box(-0.26, m.yb + 0.22, zr - 0.13, 0.26, m.yb + 0.36, zr - 0.08, plate);
-  tg.box(-0.26, m.yb + 0.05, zf + 0.12, 0.26, m.yb + 0.17, zf + 0.15, plate);
-  const mz = m.cabin[0][0] - 0.12, my = m.cabin[0][1] + 0.08;
-  tg.box(-hw - 0.14, my, mz - 0.08, -hw + 0.02, my + 0.13, mz + 0.05, blk);
-  tg.box(hw - 0.02, my, mz - 0.08, hw + 0.14, my + 0.13, mz + 0.05, blk);
-  // door seams and handles
-  for (const s of [-1, 1]) {
-    tg.box(s * hw - 0.012 * s - 0.012, m.yb + 0.3, bz - 0.01, s * hw + 0.012 - 0.012 * s, m.cabin[0][1] - 0.04, bz + 0.01, blk);
-    tg.box(s * hw - 0.02, m.cabin[0][1] - 0.18, bz + 0.3, s * hw + 0.015, m.cabin[0][1] - 0.14, bz + 0.48, chrome);
-    tg.box(s * hw - 0.02, m.cabin[0][1] - 0.18, bz - 0.5, s * hw + 0.015, m.cabin[0][1] - 0.14, bz - 0.32, chrome);
-  }
-  const trim = tg.geometry();
-  // lamps
-  const lf = new GB(false), lr = new GB(false);
-  const ly = m.body[m.body.length - 3][1] - 0.12;
-  for (const s of [-1, 1]) {
-    lf.box(s * hw * 0.62 - 0.2, ly - 0.07, zf - 0.02, s * hw * 0.62 + 0.2, ly + 0.07, zf + 0.07);
-    const ry = m.body[2][1] - 0.1;
-    lr.box(s * hw * 0.66 - 0.22, ry - 0.07, zr - 0.07, s * hw * 0.66 + 0.22, ry + 0.07, zr + 0.03);
-  }
-  return { body: bodyG, glass, trim: simpleTrim(trim, lf.geometry(), lr.geometry()) };
-}
-
-// the simple models' trim and lamps in one mesh, with the same attributes as the realistic ones
-function simpleTrim(trim, front, rear) {
-  const pos = [], nrm = [], col = [], mat = [];
-  for (const [g0, look] of [[trim, [140, 76, 0, 0]], [front, [60, 0, 255, 0]], [rear, [60, 0, 0, 255]]]) {
-    if (!g0) continue;
-    const g = g0.index ? g0.toNonIndexed() : g0;
-    // (read one by one: geo.js packs normals and colours into bytes)
-    const { position: P, normal: N, color: C } = g.attributes;
-    for (let i = 0; i < g.attributes.position.count; i++) {
-      pos.push(P.getX(i), P.getY(i), P.getZ(i));
-      nrm.push(N.getX(i), N.getY(i), N.getZ(i));
-      if (g0 === trim) col.push(C.getX(i), C.getY(i), C.getZ(i));
-      else col.push(0.3, g0 === front ? 0.3 : 0.01, g0 === front ? 0.3 : 0.01);
-      mat.push(...look);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('aMat', new THREE.BufferAttribute(new Uint8Array(mat), 4, true));
-  return g;
-}
-
-function mergeNonIndexed(geos) {
-  const pos = [], nrm = [];
-  for (const g of geos) {
-    const n = g.index ? g.toNonIndexed() : g;
-    if (!n.attributes.normal) n.computeVertexNormals();
-    pos.push(...n.attributes.position.array);
-    nrm.push(...n.attributes.normal.array);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  return g;
-}
-
-function wheelGeometry() {
-  const gb = new GB(true);
-  const tire = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 20);
-  tire.rotateZ(Math.PI / 2);
-  gb.addGeometry(tire, new THREE.Matrix4(), new THREE.Color('#121212'));
-  const rim = new THREE.CylinderGeometry(0.215, 0.215, 0.25, 16);
-  rim.rotateZ(Math.PI / 2);
-  gb.addGeometry(rim, new THREE.Matrix4(), new THREE.Color('#aeb2b7'));
-  for (let k = 0; k < 5; k++) {
-    const sp = new THREE.BoxGeometry(0.27, 0.05, 0.36);
-    const m = new THREE.Matrix4().makeRotationX((k / 5) * Math.PI);
-    gb.addGeometry(sp, m, new THREE.Color('#d7dadd'));
-  }
-  return gb.geometry();
 }
 
 // the police look: white doors (in the paint material) with POLICE on them, a push bar and a light bar on the roof
 function policeKit(m) {
   const g = new GB(true);
-  const white = new THREE.Color('#f3f5f7'), blk = new THREE.Color('#15171a');
-  const hw = m.door || m.W / 2, z0 = m.zB + (m.ra || 0.4) + 0.08, z1 = m.zA - (m.ra || 0.4) - 0.08;
-  const roof = (m.bar || Math.max(m.cabin[1][1], m.cabin[2][1])) + 0.005, rz = -0.3;
-  if (!m.sized) {
-    const y1 = m.cabin[0][1] - 0.05;
-    g.box(hw - 0.004, 0.36, z0, hw + 0.012, y1, z1, white);
-    g.box(-hw - 0.012, 0.36, z0, -hw + 0.004, y1, z1, white);
-  }
+  const blk = new THREE.Color('#15171a'), hw = m.door, roof = m.bar + 0.005, rz = -0.3, zf = m.zf;
   // the push bar: two uprights and three bars across
-  const zf = m.zf || m.body[m.body.length - 2][0] + 0.1;
   for (const x of [-0.36, 0.36]) g.box(x - 0.03, 0.26, zf - 0.06, x + 0.03, 0.78, zf + 0.07, blk);
   for (const y of [0.32, 0.52, 0.72]) g.box(-0.5, y - 0.025, zf + 0.03, 0.5, y + 0.025, zf + 0.08, blk);
   g.box(-0.62, roof - 0.05, rz - 0.13, 0.62, roof + 0.06, rz + 0.13, blk);
@@ -243,7 +43,7 @@ function policeKit(m) {
   const ty0 = 0.52, ty1 = 0.8, tz0 = -0.62, tz1 = 0.62, x = hw + 0.012;
   d.quad([x, ty0, tz1], [x, ty0, tz0], [x, ty1, tz0], [x, ty1, tz1], [1, 0, 0], [0, 0], [1, 0], [1, 1], [0, 1]);
   d.quad([-x, ty0, tz0], [-x, ty0, tz1], [-x, ty1, tz1], [-x, ty1, tz0], [-1, 0, 0], [0, 0], [1, 0], [1, 1], [0, 1]);
-  return { kit: simpleTrim(g.geometry()), red: lamp(-0.58, -0.03), blue: lamp(0.03, 0.58), decal: d.geometry() };
+  return { kit: asTrim(g.geometry()), red: lamp(-0.58, -0.03), blue: lamp(0.03, 0.58), decal: d.geometry() };
 }
 function policeText() {
   const c = T.canvas(512, 128);
@@ -372,8 +172,6 @@ export class Cars {
     this.q = q;
     this.cars = [];
     this.net = buildNetwork();
-    this.real = !!CARMODELS;
-    if (this.real) useModels();
     this.cap = q.low ? 72 : 130; // room per body type (only the cars in view are drawn)
     this.time = 0;
     this.paint = new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });
@@ -403,9 +201,9 @@ export class Cars {
       return im;
     };
     // per body type: its levels of detail, nearest first
-    this.meshes = MODELS.map((m, i) => ({
+    this.meshes = MODELS.map((m) => ({
       used: 0,
-      lods: (this.real ? CARMODELS.cars[i].lods : [buildModel(m)]).map((g) => {
+      lods: m.lods.map((g) => {
         const l = { n: 0, body: mk(g.body, this.paint, this.cap, true), glass: mk(g.glass, this.glassMat, this.cap, true), trim: mk(g.trim, this.trimMat, this.cap, false) };
         l.body.setColorAt(0, new THREE.Color(1, 1, 1));
         l.glow = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 2), 2).setUsage(THREE.DynamicDrawUsage);
@@ -414,8 +212,8 @@ export class Cars {
       }),
     }));
     const wcap = this.cap * MODELS.length * 4;
-    this.wheels = (this.real ? CARMODELS.wheels : [[simpleTrim(wheelGeometry())]]).map((w) => w.map((g) => ({ n: 0, mesh: mk(g, this.wheelMat, wcap, true) })));
-    if (this.real) this.makePlates(mk);
+    this.wheels = KINDS.wheels.map((w) => w.map((g) => ({ n: 0, mesh: mk(g, this.wheelMat, wcap, true) })));
+    this.makePlates(mk);
     // taxi signs
     const tsg = new GB(true);
     tsg.box(-0.32, 0, -0.12, 0.32, 0.22, 0.12, new THREE.Color('#ffd23d'));
@@ -531,7 +329,7 @@ export class Cars {
     const car = this.makeCar(0, '#0b1226', false, true);
     if (!car) return null;
     car.police = true;
-    if (this.real) car.tint = COP.clone();
+    car.tint = COP.clone();
     car.kitSlot = this.kitUsed++;
     car.vmax = 12.5;
     return car;
@@ -611,7 +409,7 @@ export class Cars {
     car.pitch = car.roll = 0;
     car.blastT = undefined;
     if (car.state === 'wreck') car.state = 'parked';
-    car.tint = car.police && this.real ? COP.clone() : new THREE.Color(car.color);
+    car.tint = car.police ? COP.clone() : new THREE.Color(car.color);
     car.dirty = true;
   }
 
@@ -1060,12 +858,12 @@ export class Cars {
           this.kitDirty = true;
         }
         const m = car.m;
-        const ws = m.wheelR / 0.34, track = m.track || m.W / 2 - 0.16;
+        const ws = m.wheelR / 0.34, track = m.track;
         let k = 0;
         for (const [zx, front] of [[m.zA, true], [m.zB, false]])
           for (const sx of [-1, 1]) {
             // (the wheels on the right are turned round, so that the rim faces out)
-            const turn = sx < 0 && this.real ? Math.PI : 0;
+            const turn = sx < 0 ? Math.PI : 0;
             _w.makeRotationY((front ? car.steer : 0) + turn).multiply(_w2.makeRotationX(turn ? -car.wheelRot : car.wheelRot));
             _w.premultiply(_w2.makeTranslation(sx * track, m.wheelR, zx));
             _w.multiply(_w2.makeScale(1, ws, ws)).premultiply(_m);
@@ -1133,10 +931,10 @@ export class Cars {
       l.trim.instanceMatrix.array.set(car.mat, o);
       car.tint.toArray(l.body.instanceColor.array, i * 3);
       l.glow.array.set(car.glow, i * 2);
-      const ws = this.wheels[car.m.rim || 0], w = ws[Math.min(lod, ws.length - 1)];
+      const ws = this.wheels[car.m.rim], w = ws[Math.min(lod, ws.length - 1)];
       w.mesh.instanceMatrix.array.set(car.wheelMats, w.n * 16);
       w.n += 4;
-      if (this.plates && lod < 2 && car.state !== 'wreck')
+      if (lod < 2 && car.state !== 'wreck')
         for (const pm of car.m.plateM) {
           if (plates >= this.plateCap) break;
           this.plateNo.array[plates] = car.no;
@@ -1160,6 +958,6 @@ export class Cars {
         fill(l.trim, l.n, [[l.trim.instanceMatrix, 16], [l.glow, 2]]);
       }
     for (const w of this.wheels) for (const l of w) fill(l.mesh, l.n, [[l.mesh.instanceMatrix, 16]]);
-    if (this.plates) fill(this.plates, plates, [[this.plates.instanceMatrix, 16], [this.plateNo, 1]]);
+    fill(this.plates, plates, [[this.plates.instanceMatrix, 16], [this.plateNo, 1]]);
   }
 }

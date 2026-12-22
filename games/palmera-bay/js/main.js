@@ -24,7 +24,7 @@ import { UI } from './ui.js';
 import { Sound } from './audio.js';
 import * as Human from './human.js';
 import { loadBodyTemplate } from './body.js';
-import { loadCarModels } from './carmodels.js';
+import { Homes } from './homes.js';
 import { setAniso, setTexScale } from './textures.js';
 import { clamp, lerp, smoothstep, store, nextFrame, dampAngle } from './util.js';
 import { tickPlayTime } from './playtime.js';
@@ -194,6 +194,7 @@ const base = new Base(city);
 new Hills(city); // the districts up on the hills
 const people = new People(scene, city, q);
 let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce;
+let homes = null; // the houses you can buy
 let START = null; // where you begin (and come back to from the main menu)
 let state = 'loading';
 let time = 0;
@@ -231,12 +232,6 @@ async function boot() {
   await city.build((m, f) => ui.progress(m, f * 0.6));
   ui.progress('Fueling the cars', 0.6);
   await nextFrame();
-  if (!params.has('simple'))
-    try {
-      await loadCarModels();
-    } catch (e) {
-      console.warn('Could not load the car models, using the simple cars instead.', e);
-    }
   cars = new Cars(scene, city, q);
   weather = new Weather(scene, env, city, q);
   weather.setMode(settings.weather);
@@ -338,6 +333,8 @@ async function boot() {
     exitCar: (force) => car && exitCar(force),
     exitPlane: (force) => plane && exitPlane(force),
   });
+  // the houses for sale (not the one the story needs)
+  homes = shops.homes = new Homes(scene, { city, arsenal, not: story.findHouse() });
   // every building can come down (it has to know them all: after everything is built)
   demolition = new Demolition(scene, city, fx, q);
   demolition.sound = sound;
@@ -559,6 +556,9 @@ function startGame(mode) {
   save();
   closeChar();
   story.setMode(mode === 'story');
+  // free roam: a new day starts at home, if you have one
+  const home = mode === 'free' && homes.start();
+  if (home) teleport(home.x, home.z, home.dir);
   rig.yaw = player.dir;
   rig.pivotJump = true;
   play();
@@ -1488,8 +1488,9 @@ function frame(now) {
   if (lift && (!live || car)) closeLift();
   if (lift) liftKeys();
   if (shops.menu && (car || plane)) shops.closeMenu();
+  const hadMenu = !!shops.menu; // (the key that closes the menu does nothing else)
   if (shops.menu && live) shops.menuKeys(input);
-  const free = live && !travel && !lift && !shops.menu && sleepT < 0 && !story.talking && !wasTalking;
+  const free = live && !travel && !lift && !hadMenu && !shops.menu && sleepT < 0 && !story.talking && !wasTalking;
   if (plane) {
     if (playing && !player.dead) {
       flyPlane(wdt, caught);
@@ -1523,12 +1524,15 @@ function frame(now) {
       const sells = !shops.rob && cand ? shops.seller(cand, player) : null;
       const seller = sells ? cand : null;
       const robbable = !!(clerk && !shops.rob && shops.robbable(shop, clerk) && Math.hypot(clerk.x - player.x, clerk.z - player.z) < 7.5);
+      // a house for sale, or your own
+      const house = shops.rob ? null : homes.near(player);
       const k = touch ? '' : '<b>E</b> ';
       const f = touch ? '' : '<b>F</b> ';
       if (player.seat) prompt = k + 'Stand up';
       else if (sAct) prompt = k + sAct.text;
       else if (vert) prompt = k + (vert.kind === 'lift' ? 'Take the elevator' : vert.kind === 'up' ? 'Go upstairs' : 'Go downstairs');
       else if (doorFirst) prompt = k + (door.target > 0.5 ? 'Close the door' : 'Open the door');
+      else if (house) prompt = k + homes.text(house);
       else if (seller) prompt = k + Shops.promptFor(sells, seller.unit);
       else if (talkTo && !shops.rob) prompt = k + 'Talk';
       else if (city.benches.some((s) => Math.abs(s.x - player.x) + Math.abs(s.z - player.z) < 1.8 && Math.abs(s.y - player.y) < 1 && !people.taken.has(s))) prompt = k + 'Sit down';
@@ -1550,6 +1554,7 @@ function frame(now) {
           if (sAct.run) sAct.run();
         } else if (vert) useVertical(vert);
         else if (doorFirst) interiors.toggle(door);
+        else if (house) shops.openHome(house, player);
         else if (seller) shops.openMenu(seller.unit || null, seller, player, sells);
         else if (shops.rob) {
           // (no chatting in the middle of a hold-up)
@@ -1633,6 +1638,7 @@ function frame(now) {
     races.update(wdt, { car, camera, live: live && !travel, time });
     if (races.prompt) prompt = races.prompt;
   }
+  if (state !== 'loading') homes.update(wdt);
   if (state !== 'loading') shops.update(wdt, { player, live: live && !travel, aiming: arsenal.aiming && free && !car && !plane, aimTarget: arsenal.aimTarget });
   // in a conversation: you turn to them, and the camera looks past you at them
   const mate = story.talking && story.partner && !car && !plane ? story.partner : null;
@@ -1706,7 +1712,7 @@ function frame(now) {
     ui.clock(env.hour);
     const f = focusVec();
     ui.setPlace(!car && interiors.inside ? interiors.inside.name : placeName(f.x, f.z));
-    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(gunMarks(f.x, f.z), shops.marks(), arsenal.radarDots(f.x, f.z), police.blips(), races.marks(f.x, f.z), story.marks(), airforce.marks()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
+    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(gunMarks(f.x, f.z), shops.marks(), homes.marks(f.x, f.z), arsenal.radarDots(f.x, f.z), police.blips(), races.marks(f.x, f.z), story.marks(), airforce.marks()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
     if (plane) ui.flight(plane);
     else ui.speed(car ? car.v : null);
     reticle();
@@ -1850,4 +1856,4 @@ function sim(n, dt = 0.05) {
     demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
+window.palmera = { radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };

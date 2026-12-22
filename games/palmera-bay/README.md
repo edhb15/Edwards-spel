@@ -150,6 +150,7 @@ Den som blir träffad för många gånger ramlar ihop och blir liggande en stund
 - **Kläder och frisör:** i klädbutiken köper du en ny sommaroutfit, strandkläder, solglasögon eller en keps. Hos frisören får du en ny frisyr eller en ny hårfärg, eller blir av med kepsen. Din nya stil sparas, så du ser likadan ut nästa gång du spelar.
 - **Hotellrum:** i receptionen på ett hotell hyr du ett rum för $80. Du sover till nästa morgon och vaknar med full hälsa. Är du efterlyst får du inget rum.
 - **Köp företaget:** längst ner i varje affärs meny kan du köpa hela affären (från $2 000 för en glassbar till $12 000 för en vapenaffär), ett hotell ($40 000) eller ett kontorshus ($90 000). Varje minut du spelar får du betalt från dina företag (💼 Payday!), 4 % av priset per minut, alltså $120 i minuten för ett kafé och $3 600 för ett kontorshus. I en affär du äger är allt till halva priset, och personalen kallar dig "boss". Dina företag syns med 💼 på kartan och sparas i webbläsaren. Din egen affär kan du inte råna.
+- **Köp ett hus:** ungefär vart tredje hus har en skylt med FOR SALE i trädgården (🏠 på kartan när du är nära). Gå fram till skylten och tryck E för att köpa huset. Priset beror på hur stort huset är och var det ligger: dyrast är det uppe i kullarna. Hemma vid sängen sover du gratis till nästa morgon (full hälsa, men inte om polisen jagar dig) och byter kläder gratis. Fritt spel börjar utanför ditt hus. Dina hus syns med 🏡 på kartan och sparas i webbläsaren. Vid skylten kan du sälja huset igen för halva priset.
 
 ## Radion i bilar och flygplan
 
@@ -195,8 +196,7 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `models/body/` – kroppsmodellen (se `models/body/CREDITS.md`)
 - `js/npc.js` – vad människorna gör och hur de reagerar
 - `js/cars.js` – bilarna: polisbilar, taxi, nummerskyltar, billarm, trafik, körning och vilka bilar som ritas med hur många detaljer
-- `js/carmodels.js` – laddar bilmodellerna (sju karosstyper, fem sorters hjul) och materialet som får krom att blänka och lampor att lysa
-- `models/cars/` – bilmodellerna (se `models/cars/CREDITS.md`; de görs med `tools/palmera-cars/`)
+- `js/carmodels.js` – ritar bilarna med kod: måtten för sju karosstyper, de mjuka plåtytorna, rutor, lampor, grillar och fogar som läggs på dem, fem sorters hjul, tre detaljnivåer och materialet som får krom att blänka och lampor att lysa
 - `js/airport.js` – flygplatsen: banor, ljus, terminalen, gater med jetbryggor, tornet, hangarerna och avgångstavlan
 - `js/planes.js` – flygplanen: modeller, flygtrafiken (avgångar och landningar), att flyga själv, stridsflygplanen och bomberna
 - `js/highway.js` – motorvägen runt staden och bron över havet: körbanor, linjer, räcken, pelare, lyktor och vägskyltar
@@ -207,6 +207,7 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/guns.js` – alla vapens namn, egenskaper, priser och modeller (byggda av lådor, rör och koner), och bilderna av dem i menyn
 - `js/weapons.js` – vapnen: att sikta och skjuta, basebollträet, granater och raketer, träffar, pengarna, saker att plocka upp och sjukhuset
 - `js/shop.js` – allt man kan köpa (vapen, mat, kläder, frisör, hotellrum och företag), lönen från företagen och rånen
+- `js/homes.js` – husen du kan köpa: skyltarna, priserna, att sova och byta kläder hemma och att sälja huset
 - `js/radio.js` – bilradion: stationerna, att byta station, strömmarna från Radio Paradise och Sveriges Radio och stationens namn på skärmen
 - `js/races.js` – gatuloppen: start, kontroller, tid, medaljer och pengar (och ljuspelarna som berättelsen också använder)
 - `js/characters.js` – personerna du kan spela (kropp, ansikte, frisyr och tre uppsättningar kläder var) och personerna i berättelsen
