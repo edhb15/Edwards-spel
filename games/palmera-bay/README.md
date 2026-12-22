@@ -194,7 +194,9 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/human.js`, `js/anim.js` – människorna (ansikten, hår, kläder, skor) och deras rörelser
 - `models/body/` – kroppsmodellen (se `models/body/CREDITS.md`)
 - `js/npc.js` – vad människorna gör och hur de reagerar
-- `js/cars.js` – bilmodeller, polisbilar, billarm, trafik och körning
+- `js/cars.js` – bilarna: polisbilar, taxi, nummerskyltar, billarm, trafik, körning och vilka bilar som ritas med hur många detaljer
+- `js/carmodels.js` – laddar bilmodellerna (sju karosstyper, fem sorters hjul) och materialet som får krom att blänka och lampor att lysa
+- `models/cars/` – bilmodellerna (se `models/cars/CREDITS.md`; de görs med `tools/palmera-cars/`)
 - `js/airport.js` – flygplatsen: banor, ljus, terminalen, gater med jetbryggor, tornet, hangarerna och avgångstavlan
 - `js/planes.js` – flygplanen: modeller, flygtrafiken (avgångar och landningar), att flyga själv, stridsflygplanen och bomberna
 - `js/highway.js` – motorvägen runt staden och bron över havet: körbanor, linjer, räcken, pelare, lyktor och vägskyltar
@@ -227,7 +229,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=18`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=19`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

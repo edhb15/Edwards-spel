@@ -1,0 +1,18 @@
+<body><script type=module>
+import * as THREE from './three.js';
+const get=async(n,T)=>new T(await(await fetch(n)).arrayBuffer());
+const P=await get('p.bin',Float32Array),I=await get('vt.bin',Uint32Array),K=await get('vm.bin',Uint8Array);
+const nt=K.length,S=1500,r=new THREE.WebGLRenderer({antialias:false});
+const rt=new THREE.WebGLRenderTarget(S,S);
+const mk=(want)=>{const ids=[];for(let i=0;i<nt;i++)if(K[i]==want)ids.push(i);const p=new Float32Array(ids.length*9),q=new Uint8Array(ids.length*12);
+ ids.forEach((t,j)=>{for(let k=0;k<3;k++){const v=I[t*3+k];p.set(P.subarray(v*3,v*3+3),j*9+k*3);q.set([(t+1)&255,(t+1)>>8&255,(t+1)>>16&255,255],j*12+k*4);}});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('id',new THREE.BufferAttribute(q,4,true));
+ return new THREE.Mesh(g,new THREE.ShaderMaterial({side:2,vertexShader:'attribute vec4 id;varying vec4 c;void main(){c=id;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec4 c;void main(){gl_FragColor=vec4(c.rgb,gl_FrontFacing?1.:.5);}'}));};
+const out=new Uint8Array(nt),ff=new Int32Array(nt),buf=new Uint8Array(S*S*4);
+window.run=(want,boxes,dirs)=>{const s=new THREE.Scene();const m=mk(want);m.frustumCulled=false;s.add(m);r.setRenderTarget(rt);r.setClearColor(0,0);
+ for(const b of boxes)for(const d of dirs){const c=new THREE.OrthographicCamera(-b[3],b[3],b[3],-b[3],-8,8);c.position.set(b[0],b[1],b[2]);if(Math.abs(d[1])>.95)c.up.set(0,0,1);c.lookAt(b[0]-d[0],b[1]-d[1],b[2]-d[2]);
+  r.clear();r.render(s,c);r.readRenderTargetPixels(rt,0,0,S,S,buf);for(let i=0;i<buf.length;i+=4){const t=buf[i]|buf[i+1]<<8|buf[i+2]<<16;if(t){out[t-1]=1;ff[t-1]+=buf[i+3]>200?1:-1;}}}
+ let n=0;for(const x of out)n+=x;return n;};
+window.res=()=>{let s='';for(let i=0;i<nt;i+=8192)for(let k=i;k<Math.min(nt,i+8192);k++)s+=out[k]?(ff[k]<0?'2':'1'):'0';return s;};
+window.ready=1;
+</script>
