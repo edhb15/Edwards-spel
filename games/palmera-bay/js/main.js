@@ -23,6 +23,7 @@ import { UI } from './ui.js';
 import { Sound } from './audio.js';
 import * as Human from './human.js';
 import { loadBodyTemplate } from './body.js';
+import { loadCarModels } from './carmodels.js';
 import { setAniso, setTexScale } from './textures.js';
 import { clamp, lerp, smoothstep, store, nextFrame, dampAngle } from './util.js';
 import { tickPlayTime } from './playtime.js';
@@ -228,6 +229,12 @@ async function boot() {
   await city.build((m, f) => ui.progress(m, f * 0.6));
   ui.progress('Fueling the cars', 0.6);
   await nextFrame();
+  if (!params.has('simple'))
+    try {
+      await loadCarModels();
+    } catch (e) {
+      console.warn('Could not load the car models, using the simple cars instead.', e);
+    }
   cars = new Cars(scene, city, q);
   weather = new Weather(scene, env, city, q);
   weather.setMode(settings.weather);
@@ -239,10 +246,15 @@ async function boot() {
     env.reflective.add(m);
   }
   for (const m of city.hm.reflective) env.reflective.add(m);
-  cars.paint.envMapIntensity = 0.8;
+  cars.paint.envMapIntensity = 0.5;
   cars.glassMat.envMapIntensity = 1.0;
   env.reflective.add(cars.paint);
   env.reflective.add(cars.glassMat);
+  // (chrome, lamps and rims)
+  for (const m of [cars.trimMat, cars.wheelMat]) {
+    m.envMapIntensity = 0.6;
+    env.reflective.add(m);
+  }
   await people.build((m, f) => ui.progress(m, f));
   player = new Player(scene, city, q);
   START = { x: player.x, z: player.z, dir: player.dir };
@@ -344,6 +356,7 @@ async function boot() {
   for (let i = 0; i < 20; i++) people.update(0.05, peopleCtx(false));
   interiors.warm(player);
   uploadTextures();
+  cars.draw(camera);
   // compile the shaders before the curtain goes up
   try {
     renderer.compile(scene, camera);
@@ -1724,6 +1737,7 @@ function frame(now) {
     bloom.strength = 0.05 + night * 0.75;
     bloom.threshold = lerp(6, 0.85, night); // HDR values before tone mapping: by day only real highlights glow
   }
+  cars.draw(camera);
   if (grade.enabled) gradeChain().render();
   else if (composer) composer.render();
   else renderer.render(scene, camera);
