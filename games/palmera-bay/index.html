@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&family=Inter:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=17">
+  <link rel="stylesheet" href="css/style.css?v=18">
 </head>
 <body>
   <canvas id="c"></canvas>
@@ -83,8 +83,8 @@
       <button data-btn="sprint" class="b-sprint foot" aria-label="Run">»</button>
       <button data-btn="act" class="b-act foot" aria-label="Talk or sit">💬</button>
       <button data-btn="car" class="b-car" aria-label="Drive or get out">🚗</button>
-      <button data-btn="weap" id="weapBtn" class="b-weap foot" aria-label="Switch weapon"><img alt=""></button>
-      <button data-btn="fire" id="fireBtn" class="b-fire foot" aria-label="Shoot or punch">💥</button>
+      <button data-btn="weap" id="weapBtn" class="b-weap foot armed" aria-label="Switch weapon"><img alt=""></button>
+      <button data-btn="fire" id="fireBtn" class="b-fire foot armed" aria-label="Shoot or punch">💥</button>
       <button data-btn="horn" class="b-horn drive" aria-label="Horn">📯</button>
       <button data-btn="radio" class="b-radio drive" aria-label="Next radio station">📻</button>
       <button data-btn="gas" class="b-gas drive" aria-label="Drive forward">▲</button>
@@ -138,8 +138,8 @@
       <div class="help keys">
         <span><b>WASD</b> walk</span><span><b>Shift</b> run</span><span><b>Space</b> jump</span><span><b>Mouse</b> look</span>
         <span><b>E</b> talk / sit / doors / buy</span><span><b>F</b> drive or steal a car</span><span><b>G</b> grab or rob (in shops)</span>
-        <span><b>Right mouse</b> aim</span><span><b>Left mouse</b> shoot / punch</span>
-        <span><b>1–8</b> / <b>Q</b> weapons</span><span><b>H</b> horn / siren</span><span><b>Esc</b> menu</span>
+        <span><b>Right mouse</b> aim</span><span><b>Left mouse</b> shoot (also from a car) / punch</span>
+        <span><b>1–8</b> / <b>Q</b> weapons</span><span><b>H</b> horn / siren</span><span><b>R</b> radio (car / plane)</span><span><b>Esc</b> menu</span>
       </div>
       <div class="help touchhelp">
         <span>Left thumb: walk / drive</span><span>Right thumb: look</span><span>💬 talk / sit</span><span>🚗 drive or steal a car</span><span>✋ grab in shops · 🔫 rob them</span><span>💥 shoot / 👊 punch</span><span>Weapon button: switch</span>
@@ -216,7 +216,7 @@
       </label>
       <p id="qnote" hidden>New graphics setting is used after a restart. <button id="reload">Restart now</button></p>
       <label class="check"><input id="invert" type="checkbox"> Invert look up/down</label>
-      <label class="check"><input id="radio" type="checkbox"> Car radio</label>
+      <label class="check"><input id="radio" type="checkbox"> Radio in cars and planes</label>
       <label class="check"><input id="blood" type="checkbox"> Blood</label>
       <a class="back" href="../../">← Edwards och Johns spel</a>
       <p class="credits">The people are shaped from the 3D model <a href="https://sketchfab.com/3d-models/topology-practice-0adf49f7cad14f8080d236d90a293b90" target="_blank" rel="noopener">“TOPOLOGY PRACTICE”</a> by <a href="https://sketchfab.com/nguyenducthanhst16" target="_blank" rel="noopener">nguyenducthanhst16</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (changed for this game).</p>
@@ -228,51 +228,51 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/airport.js": "./js/airport.js?v=17",
-      "./js/anim.js": "./js/anim.js?v=17",
-      "./js/audio.js": "./js/audio.js?v=17",
-      "./js/body.js": "./js/body.js?v=17",
-      "./js/base.js": "./js/base.js?v=17",
-      "./js/cars.js": "./js/cars.js?v=17",
-      "./js/city.js": "./js/city.js?v=17",
-      "./js/destroy.js": "./js/destroy.js?v=17",
-      "./js/env.js": "./js/env.js?v=17",
-      "./js/floors.js": "./js/floors.js?v=17",
-      "./js/fx.js": "./js/fx.js?v=17",
-      "./js/geo.js": "./js/geo.js?v=17",
-      "./js/hills.js": "./js/hills.js?v=17",
-      "./js/layout.js": "./js/layout.js?v=17",
-      "./js/terrain.js": "./js/terrain.js?v=17",
-      "./js/guns.js": "./js/guns.js?v=17",
-      "./js/highway.js": "./js/highway.js?v=17",
-      "./js/houses.js": "./js/houses.js?v=17",
-      "./js/human.js": "./js/human.js?v=17",
-      "./js/input.js": "./js/input.js?v=17",
-      "./js/interiors.js": "./js/interiors.js?v=17",
-      "./js/look.js": "./js/look.js?v=17",
-      "./js/main.js": "./js/main.js?v=17",
-      "./js/npc.js": "./js/npc.js?v=17",
-      "./js/player.js": "./js/player.js?v=17",
-      "./js/playtime.js": "./js/playtime.js?v=17",
-      "./js/planes.js": "./js/planes.js?v=17",
-      "./js/topple.js": "./js/topple.js?v=17",
-      "./js/police.js": "./js/police.js?v=17",
-      "./js/props.js": "./js/props.js?v=17",
-      "./js/shop.js": "./js/shop.js?v=17",
-      "./js/textures.js": "./js/textures.js?v=17",
-      "./js/ui.js": "./js/ui.js?v=17",
-      "./js/util.js": "./js/util.js?v=17",
-      "./js/weather.js": "./js/weather.js?v=17",
-      "./js/races.js": "./js/races.js?v=17",
-      "./js/weapons.js": "./js/weapons.js?v=17",
-      "./js/characters.js": "./js/characters.js?v=17",
-      "./js/story.js": "./js/story.js?v=17",
-      "./js/radio.js": "./js/radio.js?v=17",
-      "./js/dogfight.js": "./js/dogfight.js?v=17"
+      "./js/airport.js": "./js/airport.js?v=18",
+      "./js/anim.js": "./js/anim.js?v=18",
+      "./js/audio.js": "./js/audio.js?v=18",
+      "./js/body.js": "./js/body.js?v=18",
+      "./js/base.js": "./js/base.js?v=18",
+      "./js/cars.js": "./js/cars.js?v=18",
+      "./js/city.js": "./js/city.js?v=18",
+      "./js/destroy.js": "./js/destroy.js?v=18",
+      "./js/env.js": "./js/env.js?v=18",
+      "./js/floors.js": "./js/floors.js?v=18",
+      "./js/fx.js": "./js/fx.js?v=18",
+      "./js/geo.js": "./js/geo.js?v=18",
+      "./js/hills.js": "./js/hills.js?v=18",
+      "./js/layout.js": "./js/layout.js?v=18",
+      "./js/terrain.js": "./js/terrain.js?v=18",
+      "./js/guns.js": "./js/guns.js?v=18",
+      "./js/highway.js": "./js/highway.js?v=18",
+      "./js/houses.js": "./js/houses.js?v=18",
+      "./js/human.js": "./js/human.js?v=18",
+      "./js/input.js": "./js/input.js?v=18",
+      "./js/interiors.js": "./js/interiors.js?v=18",
+      "./js/look.js": "./js/look.js?v=18",
+      "./js/main.js": "./js/main.js?v=18",
+      "./js/npc.js": "./js/npc.js?v=18",
+      "./js/player.js": "./js/player.js?v=18",
+      "./js/playtime.js": "./js/playtime.js?v=18",
+      "./js/planes.js": "./js/planes.js?v=18",
+      "./js/topple.js": "./js/topple.js?v=18",
+      "./js/police.js": "./js/police.js?v=18",
+      "./js/props.js": "./js/props.js?v=18",
+      "./js/shop.js": "./js/shop.js?v=18",
+      "./js/textures.js": "./js/textures.js?v=18",
+      "./js/ui.js": "./js/ui.js?v=18",
+      "./js/util.js": "./js/util.js?v=18",
+      "./js/weather.js": "./js/weather.js?v=18",
+      "./js/races.js": "./js/races.js?v=18",
+      "./js/weapons.js": "./js/weapons.js?v=18",
+      "./js/characters.js": "./js/characters.js?v=18",
+      "./js/story.js": "./js/story.js?v=18",
+      "./js/radio.js": "./js/radio.js?v=18",
+      "./js/dogfight.js": "./js/dogfight.js?v=18"
     }
   }
   </script>
-  <script src="js/config.js?v=17"></script>
-  <script type="module" src="js/main.js?v=17"></script>
+  <script src="js/config.js?v=18"></script>
+  <script type="module" src="js/main.js?v=18"></script>
 </body>
 </html>

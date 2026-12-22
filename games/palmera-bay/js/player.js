@@ -379,15 +379,22 @@ export class CameraRig {
       }
     } else if (target.car) {
       const car = target.car;
-      _t.set(car.x, car.y + 1.45, car.z);
+      // shooting out of the window: the camera a little higher and flatter, to see over the roof
+      this.driveW = damp(this.driveW || 0, target.aim ? 1 : 0, 8, dt);
+      _t.set(car.x, car.y + 1.45 + 0.8 * this.driveW, car.z);
       const sp = Math.abs(car.v);
       dist = this.carDist + Math.min(sp * 0.05, 2);
       fov = 63 + Math.min(sp * 0.35, 14);
-      if (time - this.lastManual > 1.3 && sp > 1.5) {
+      if (target.aim) {
+        // (keeps pointing the same way out of the car, also round the corners)
+        if (this.carH !== undefined) this.yaw += wrapAngle(car.h - this.carH);
+        this.lastManual = time;
+      } else if (time - this.lastManual > 1.3 && sp > 1.5) {
         const back = car.v < -1 ? car.h + Math.PI : car.h;
         this.yaw = dampAngle(this.yaw, back, 2.6, dt);
         this.pitch = damp(this.pitch, 0.2, 1.5, dt);
       }
+      this.carH = car.h;
       this.pivot.lerp(_t, 1 - Math.exp(-14 * dt));
     } else if (target.showcase) {
       // choosing who you are: the camera in front of you, a little to the side so that you stand
@@ -443,7 +450,12 @@ export class CameraRig {
       }
     }
     this.fov = damp(this.fov, fov, this.dying ? 0.7 : this.scopeW > 0 ? 14 : 3, dt);
-    const cp = Math.cos(this.pitch), sp2 = Math.sin(this.pitch);
+    if (!target.car) {
+      this.driveW = 0;
+      this.carH = undefined;
+    }
+    const pitch = this.pitch - 0.13 * (this.driveW || 0);
+    const cp = Math.cos(pitch), sp2 = Math.sin(pitch);
     _d.set(-Math.sin(this.yaw) * cp, sp2, -Math.cos(this.yaw) * cp); // from pivot towards the camera
     // keep the camera out of buildings
     _o.copy(this.pivot);
