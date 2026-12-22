@@ -347,7 +347,7 @@ export class People {
     const biz = U.kind === 'office' || U.kind === 'hotel';
     // (a gun shop always has somebody behind the counter: you have to be able to buy – or rob)
     for (const s of b.staff) put(s, 'vendor', biz ? 'business' : 'city', U.sub === 'guns');
-    const res = b.seats.find((s) => s.resident);
+    const res = !U.vacant && b.seats.find((s) => s.resident); // (nobody lives in a house that is for sale, or yours)
     if (res) put(res, 'sit', 'city');
     const guests = b.seats.filter((s) => s.patron && !s.lie);
     let want = Math.min(guests.length, (this.q.low ? 1 : 2) + (Math.random() < 0.5 ? 1 : 0));

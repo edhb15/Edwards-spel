@@ -8,9 +8,9 @@
 // get the money (and in a gun shop a gun as well). A shop you robbed stays closed to you for a while.
 import { GUNS, PRICES, ORDER, SLOT } from './guns.js';
 import { store } from './util.js';
+import { money } from './homes.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
 export const EXTRAS = {
   armor: { name: 'Body armor', price: 250, icon: '🛡️' },
   health: { name: 'First aid kit', price: 60, icon: '❤️' },
@@ -183,6 +183,51 @@ export class Shops {
     if (this.onOpen) this.onOpen();
     return true;
   }
+  // the same menu for a house: at its sign you buy or sell it, by your own bed you sleep and change clothes
+  openHome(H, player) {
+    const inside = !!player.unit, list = this.homes.items(H, inside);
+    this.menu = { home: H, U: inside ? H.U : null, inside, list, sel: 0, player, kind: 'home' };
+    this.ui.shop({ ...this.menu, title: H.mine ? 'Your home' : 'House for sale', own: H.mine }, (i) => this.buy(i), () => this.closeMenu(), (it) => it.tag || null, this.arsenal.cash);
+    this.ui.shopMsg(H.mine ? (inside ? 'Home sweet home! 🏡' : 'You own this house. Go in and make yourself at home!') : 'Sleep and change clothes for free, whenever you like.');
+    this.sound.click(0.6);
+    if (this.onOpen) this.onOpen();
+  }
+  useHome(it) {
+    const M = this.menu, H = M.home, no = (msg) => {
+      this.ui.shopMsg(msg, 'warn');
+      this.sound.nope();
+    };
+    if (it.type === 'house') {
+      if (!this.arsenal.spend(it.price)) return no(`Not enough cash! The house costs ${money(it.price)} – you need ${money(it.price - this.arsenal.cash)} more. 💵`);
+      this.homes.buy(H);
+      this.arsenal.save();
+      this.sound.cash();
+      this.closeMenu();
+      this.ui.toast('The house is yours! 🏡 Go in – by the bed you can sleep and change clothes.', 5);
+    } else if (it.type === 'sell') {
+      // (ask once more: it is easy to tap by mistake)
+      if (!M.sure) {
+        M.sure = true;
+        this.ui.shopMsg(`Really sell your house for ${money(this.homes.value(H))}? Choose it once more to sell.`, 'warn');
+        return;
+      }
+      const n = this.homes.sell(H);
+      this.arsenal.addCash(n);
+      this.arsenal.save();
+      this.sound.cash();
+      this.closeMenu();
+      this.ui.toast(`You sold the house for ${money(n)}. 💵`, 3.5);
+    } else if (it.type === 'sleep') {
+      if (this.police.stars > 0) return no('You can\'t sleep with the police after you! Lose them first. ⭐');
+      this.closeMenu();
+      if (this.onSleep) this.onSleep();
+    } else if (it.type === 'look') {
+      if (it.id === 'nocap' && !M.player.spec.cap && !M.player.spec.sunhat) return no('Nothing to take off.');
+      if (this.onStyle) this.onStyle(it.id);
+      this.sound.click(0.6);
+      this.ui.shopMsg('Looking good! 😎', 'ok');
+    }
+  }
   closeMenu() {
     if (!this.menu) return;
     this.menu = null;
@@ -195,6 +240,7 @@ export class Shops {
     M.sel = i;
     const it = M.list[i], P = M.player;
     this.ui.shopSel(i);
+    if (M.home) return this.useHome(it);
     const st = this.state(it, P);
     if (st) {
       const msg = it.type === 'gun' ? `You already have a ${it.name}.` : it.type === 'armor' ? 'Your armor is fine.' : it.type === 'heal' ? 'You\'re as healthy as can be! 💪' : it.type === 'biz' ? 'You already own this place, boss.' : it.id === 'shades' ? 'You\'re already wearing sunglasses. 😎' : 'Nothing to take off.';
@@ -382,7 +428,9 @@ export class Shops {
   update(dt, { player, live, aiming, aimTarget }) {
     this.time += dt;
     const M = this.menu;
-    if (M && (!live || (M.U ? player.unit !== M.U : !!player.unit) || !M.clerk.active || M.clerk.state === 'ko' || M.clerk.state === 'handsup' || Math.hypot(M.clerk.x - player.x, M.clerk.z - player.z) > 5)) this.closeMenu();
+    if (M && M.home) {
+      if (!live || player.unit !== M.U || (!M.inside && Math.hypot(M.home.x - player.x, M.home.z - player.z) > 4) || M.home.U.gone) this.closeMenu();
+    } else if (M && (!live || (M.U ? player.unit !== M.U : !!player.unit) || !M.clerk.active || M.clerk.state === 'ko' || M.clerk.state === 'handsup' || Math.hypot(M.clerk.x - player.x, M.clerk.z - player.z) > 5)) this.closeMenu();
     // payday: your businesses pay you every minute you play
     if (live && this.owned.size) {
       this.payT -= dt;
