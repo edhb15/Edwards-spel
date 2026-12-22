@@ -1389,14 +1389,17 @@ export class Interiors {
     this.built = new Set();
     this.extra = []; // doors that come and go (the flats upstairs, made by floors.js)
     this.queue = [];
+    this.todo = []; // rooms that are furnished a bit at a time: what is left to do
     this.nearDoors = [];
+    this.doorR = q.low ? 200 : q.bloom ? 450 : 320; // doors further off than this are not drawn
     this.checkT = 0;
     this.inside = null;
     this.rIn = q.low ? 22 : 30;
     this.rOut = q.low ? 32 : 42;
   }
 
-  // the doors: one instanced mesh per kind of leaf
+  // the doors: one instanced mesh per kind of leaf. There are thousands in town, so only the ones around
+  // you are in the meshes: where they all stand is kept in this.all (see showDoors)
   init() {
     const doors = this.city.doors;
     this.leaves = { wood: [], glass: [] };
@@ -1417,7 +1420,9 @@ export class Interiors {
     this.paneMat = paneMat;
     const mk = (geo, mat, count) => {
       const m = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
-      m.count = count;
+      m.count = 0;
+      m.frustumCulled = false;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.castShadow = mat !== paneMat;
       m.receiveShadow = true;
       this.scene.add(m);
@@ -1426,19 +1431,15 @@ export class Interiors {
     this.meshes.wood = mk(leafGeometry('wood'), doorMat, this.leaves.wood.length);
     this.meshes.glass = mk(leafGeometry('glass'), frameMat, this.leaves.glass.length);
     this.meshes.pane = mk(paneGeometry(), paneMat, this.leaves.glass.length);
+    this.all = {};
+    for (const k of ['wood', 'glass']) this.all[k] = { mat: new Float32Array(this.leaves[k].length * 16), color: new Float32Array(this.leaves[k].length * 3), slot: new Int32Array(this.leaves[k].length).fill(-1) };
     const c = new THREE.Color();
     for (const d of doors) {
-      for (const L of d.leaves) {
-        if (d.type === 'wood') this.meshes.wood.setColorAt(L.i, c.set(d.color));
-        else this.meshes.glass.setColorAt(L.i, c.set(d.color));
-      }
+      for (const L of d.leaves) c.set(d.color).toArray(this.all[L.kind].color, L.i * 3);
       this.placeDoor(d);
     }
-    for (const m of Object.values(this.meshes)) {
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      m.computeBoundingSphere();
-    }
+    for (const m of [this.meshes.wood, this.meshes.glass]) m.setColorAt(0, c);
+    this.showDoors(0, 0);
     // tiny meshes so that the shaders get compiled while loading
     const warm = new THREE.Group();
     const geo = new THREE.BoxGeometry(0.01, 0.01, 0.01);
@@ -1446,6 +1447,38 @@ export class Interiors {
     for (const m of Object.values(this.mats)) warm.add(new THREE.Mesh(geo, m));
     warm.position.set(0, -30, 0);
     this.scene.add(warm);
+  }
+
+  // put the doors around (x, z) in the meshes
+  showDoors(x, z) {
+    this.shownAt = [x, z];
+    for (const kind of ['wood', 'glass']) {
+      const A = this.all[kind], list = this.leaves[kind], ms = kind === 'wood' ? [this.meshes.wood] : [this.meshes.glass, this.meshes.pane];
+      let n = 0;
+      for (let i = 0; i < list.length; i++) {
+        const d = list[i];
+        if (Math.abs(d.x - x) > this.doorR || Math.abs(d.z - z) > this.doorR) {
+          A.slot[i] = -1;
+          continue;
+        }
+        A.slot[i] = n;
+        for (let k = 0; k < 16; k++) ms[0].instanceMatrix.array[n * 16 + k] = A.mat[i * 16 + k];
+        for (let k = 0; k < 3; k++) ms[0].instanceColor.array[n * 3 + k] = A.color[i * 3 + k];
+        n++;
+      }
+      if (ms[1]) ms[1].instanceMatrix.array.set(ms[0].instanceMatrix.array.subarray(0, n * 16));
+      ms[0].instanceColor.addUpdateRange(0, n * 3);
+      ms[0].instanceColor.needsUpdate = true;
+      for (const m of ms) {
+        m.count = n;
+        this.sendDoors(m);
+      }
+    }
+  }
+  sendDoors(m) {
+    m.instanceMatrix.clearUpdateRanges();
+    m.instanceMatrix.addUpdateRange(0, m.count * 16);
+    m.instanceMatrix.needsUpdate = true;
   }
 
   placeDoor(d) {
@@ -1471,10 +1504,15 @@ export class Interiors {
       if (L.mesh) {
         L.mesh.matrix.copy(_m);
         L.mesh.matrixWorldNeedsUpdate = true;
-      } else if (L.kind === 'wood') this.meshes.wood.setMatrixAt(L.i, _m);
-      else {
-        this.meshes.glass.setMatrixAt(L.i, _m);
-        this.meshes.pane.setMatrixAt(L.i, _m);
+      } else {
+        const A = this.all[L.kind], at = A.slot[L.i];
+        _m.toArray(A.mat, L.i * 16);
+        if (at < 0) continue;
+        if (L.kind === 'wood') this.meshes.wood.setMatrixAt(at, _m);
+        else {
+          this.meshes.glass.setMatrixAt(at, _m);
+          this.meshes.pane.setMatrixAt(at, _m);
+        }
       }
     }
   }
@@ -1503,11 +1541,19 @@ export class Interiors {
   }
 
   // ------------------------------------------------------------------ building and clearing rooms
-  build(U) {
+  // (slow: the walls and furniture turn up over the next few pictures, one mesh at a time)
+  build(U, slow = false) {
     const r = rng(U.seed);
     // (U.y is a height in the world already: the place only turns and moves the rooms)
     const was = place(U.X && U.X.rot ? { ...U.X, y: 0 } : null);
+    // (the last room must be done: the builders are used over and over, making them grow every time is slow)
+    while (this.todo.length) this.todo.shift().run();
     const k = new Kit(U.FL || U.F, U.y, r);
+    if (!this.kit) this.kit = { f: k.f, s: k.s, e: k.e, g: k.g };
+    else {
+      Object.assign(k, this.kit);
+      for (const n in this.kit) this.kit[n].empty();
+    }
     const f = LAYOUT[U.kind === 'shop' ? U.sub : U.kind] || LAYOUT.shop;
     try {
       f(k, U, r);
@@ -1521,12 +1567,14 @@ export class Interiors {
       const m = new THREE.Mesh(gb.geometry(), mat);
       m.castShadow = false;
       m.receiveShadow = true;
+      m.updateMatrixWorld(true);
       group.add(m);
     };
-    add(k.f, this.mats.f, true);
-    add(k.s, this.mats.s, true);
-    add(k.e, this.mats.e, false);
-    add(k.g, this.mats.g, false);
+    for (const [gb, mat] of [[k.f, this.mats.f], [k.s, this.mats.s], [k.e, this.mats.e], [k.g, this.mats.g]]) {
+      if (slow) this.todo.push({ U, group, run: () => add(gb, mat) });
+      else add(gb, mat);
+    }
+    group.updateMatrixWorld = () => {}; // (nothing in here ever moves)
     this.scene.add(group);
     const boxes = k.solid.map(([R, h]) => {
       const b = this.city.addBox(R.x0, R.z0, R.x1, R.z1, h, U.y - 0.5);
@@ -1552,6 +1600,7 @@ export class Interiors {
     const b = U.built;
     if (!b) return;
     if (this.people) this.people.vacate(U);
+    if (this.todo.length) this.todo = this.todo.filter((t) => t.group !== b.group);
     this.scene.remove(b.group);
     b.group.traverse((o) => o.geometry && o.geometry.dispose());
     for (const box of b.boxes) this.city.removeBox(box);
@@ -1574,7 +1623,8 @@ export class Interiors {
   }
 
   // ------------------------------------------------------------------ every frame
-  update(dt, player, inCar) {
+  // (fast: driving so fast that you could not see into the shops anyway)
+  update(dt, player, inCar, fast = false) {
     const px = player.x, pz = player.z;
     this.checkT -= dt;
     if (this.checkT <= 0) {
@@ -1591,10 +1641,13 @@ export class Interiors {
       for (const d of this.city.doors)
         if ((Math.abs(d.x - px) < 60 && Math.abs(d.z - pz) < 60) || d.open || d.target || d.holdT > 0 || !!d.gone !== !!d.wasGone) this.nearDoors.push(d);
     }
-    if (this.queue.length) {
+    // a little of the work at a time, so that no picture has to wait for it
+    if (this.todo.length) this.todo.shift().run();
+    else if (this.queue.length && !fast) {
       const [, U] = this.queue.shift();
-      if (!U.built && !U.gone) this.build(U);
+      if (!U.built && !U.gone) this.build(U, true);
     }
+    if (Math.abs(px - this.shownAt[0]) + Math.abs(pz - this.shownAt[1]) > 25) this.showDoors(px, pz);
     // where are you?
     let inside = null;
     if (!inCar)
@@ -1608,10 +1661,10 @@ export class Interiors {
     anyChange.wood = anyChange.glass = false;
     for (const d of this.nearDoors) this.stepDoor(d, dt, player, inCar, anyChange);
     for (const d of this.extra) this.stepDoor(d, dt, player, inCar, null);
-    if (anyChange.wood) this.meshes.wood.instanceMatrix.needsUpdate = true;
+    if (anyChange.wood) this.sendDoors(this.meshes.wood);
     if (anyChange.glass) {
-      this.meshes.glass.instanceMatrix.needsUpdate = true;
-      this.meshes.pane.instanceMatrix.needsUpdate = true;
+      this.sendDoors(this.meshes.glass);
+      this.sendDoors(this.meshes.pane);
     }
   }
 
@@ -1659,5 +1712,6 @@ export class Interiors {
     d.target = d.target > 0.5 ? 0 : 1;
     // the furniture must be there before you look in
     if (d.target && d.unit && !d.unit.built) this.build(d.unit);
+    while (d.target && this.todo.some((t) => t.U === d.unit)) this.todo.shift().run();
   }
 }

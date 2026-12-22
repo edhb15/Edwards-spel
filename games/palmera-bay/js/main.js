@@ -1162,7 +1162,7 @@ function syncSettingsUI() {
 
 // ------------------------------------------------------------------ per frame
 let last = performance.now();
-let frameAvg = 16, resT = 0, crashT = 0, fpsT = 0, fpsN = 0, resizeNext = false;
+let resT = 0, crashT = 0, fpsT = 0, fpsN = 0, resizeNext = false;
 const carInput = { throttle: 0, brake: 0, steer: 0, handbrake: false };
 const NO_INPUT = { axis: () => ({ x: 0, y: 0 }), down: () => false, hit: () => false };
 
@@ -1453,13 +1453,16 @@ function nearest(list, x, z, r, filter) {
 // The phone stays cool when it gets to rest: with a frame rate set, pictures in between are not drawn at all
 // (a phone with a 120 Hz screen would otherwise draw four times as many as it needs). Paused: ten a second.
 const frameRate = () => (settings.fps && state === 'pause' ? 10 : settings.fps || 0);
-let due = 0, shadowTick = 1;
+let drawnAt = 0, shadowTick = 1, stepT = 0;
+// how it goes: pictures and late ones since the last look, the sharpest that works, and when to try a sharper one
+const pace = { n: 0, late: 0, good: 0, top: 9, retry: 0, wait: 60 };
 function frame(now) {
   requestAnimationFrame(frame);
   const cap = frameRate();
   if (cap && state !== 'loading') {
-    if (now < due - 3) return;
-    due = Math.max(due + 1000 / cap, now + 500 / cap);
+    // (always the same time between two pictures: one that came late is not caught up with, that looks jerky)
+    if (now - drawnAt < 1000 / cap - 4) return;
+    drawnAt = now;
   }
   // a new resolution is set before drawing (resizing after drawing would show one empty frame)
   if (resizeNext) {
@@ -1468,8 +1471,9 @@ function frame(now) {
   }
   const raw = Math.min(0.1, (now - last) / 1000);
   last = now;
-  const dt = Math.min(raw, 0.05);
-  frameAvg = lerp(frameAvg, raw * 1000, 0.05);
+  // small differences between the pictures come from the clock: everything moves by the same step
+  stepT = Math.abs(raw - stepT) < 0.004 ? lerp(stepT, raw, 0.1) : raw;
+  const dt = Math.min(stepT, 0.05);
   const playing = state === 'play';
   const wdt = state === 'pause' ? 0 : dt * timeScale();
   time += wdt;
@@ -1674,7 +1678,7 @@ function frame(now) {
   people.update(wdt, peopleCtx(false));
   planes.update(wdt, { hour: env.hour, camPos: camera.position, focus: focusVec(), night });
   topple.update(wdt, camera.position);
-  interiors.update(wdt, player, !!(car || plane));
+  interiors.update(wdt, player, !!(car || plane), !!plane || (!!car && Math.abs(car.v) > 12));
   // the sniper rifle's scope (right mouse button)
   const scoped = live && !car && !plane && !touch && !shops.menu && arsenal.gun.scope && arsenal.aiming && input.down('Mouse2');
   const inScope = rig.scopeW > 0.5;
@@ -1785,18 +1789,30 @@ function frame(now) {
   else renderer.render(scene, camera);
   input.endFrame();
 
-  // keep the frame rate up by changing the resolution
-  resT += raw;
-  if (resT > 1.5 && state === 'play') {
-    resT = 0;
-    const minPr = Math.max(0.5, maxPr * 0.5);
-    const want = Math.max(16.7, cap ? 1000 / cap : 0); // (milliseconds per picture)
-    if (frameAvg > want * 1.44 && pixelRatio > minPr) {
-      pixelRatio = Math.max(minPr, pixelRatio * 0.88);
-      resizeNext = true;
-    } else if (frameAvg < want * (cap ? 1.03 : 0.93) && pixelRatio < maxPr) {
-      pixelRatio = Math.min(maxPr, pixelRatio * 1.07);
-      resizeNext = true;
+  // Keep the frame rate up by changing the resolution. Changing it is a small hitch in itself, so it goes
+  // down as soon as too many pictures are late, and up again only after a good while without any trouble –
+  // and not past what turned out to be too much, until much later.
+  if (state === 'play') {
+    const want = cap ? 1000 / cap : 16.7; // (milliseconds per picture)
+    pace.n++;
+    if (raw * 1000 > want * 1.35) pace.late++;
+    resT += raw;
+    if (resT > 2) {
+      const minPr = Math.max(0.5, maxPr * 0.5), late = pace.late / pace.n;
+      if (time > pace.retry) pace.top = 9;
+      pace.good = late < 0.04 ? pace.good + resT : 0;
+      if (late > 0.2 && pixelRatio > minPr) {
+        pixelRatio = Math.max(minPr, pixelRatio * 0.88);
+        pace.top = pixelRatio;
+        pace.retry = time + pace.wait;
+        pace.wait = Math.min(600, pace.wait * 2);
+        resizeNext = true;
+      } else if (pace.good > 8 && pixelRatio < Math.min(maxPr, pace.top)) {
+        pixelRatio = Math.min(maxPr, pace.top, pixelRatio * 1.12);
+        pace.good = 0;
+        resizeNext = true;
+      }
+      resT = pace.n = pace.late = 0;
     }
   }
   fpsT += raw;
