@@ -60,6 +60,14 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 const tmpA = [], tmpB = [];
 
+// people who are not around right now don't need their bones worked out
+function restWhenHidden(root) {
+  const work = root.updateMatrixWorld;
+  root.updateMatrixWorld = function (force) {
+    if (this.visible) work.call(this, force);
+  };
+}
+
 export class People {
   constructor(scene, city, q) {
     this.scene = scene;
@@ -88,6 +96,7 @@ export class People {
         h.mesh.castShadow = false;
         h.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, h.dims.H * 0.5, 0), h.dims.H * 0.75);
         h.root.visible = false;
+        restWhenHidden(h.root);
         this.scene.add(h.root);
         const npc = {
           id: k, h, kind, spec, anim: new Animator(h), active: false, x: 0, y: 0, z: 0, dir: 0, vx: 0, vz: 0, speed: 0, turn: 0,
@@ -113,6 +122,7 @@ export class People {
     h.mesh.castShadow = false;
     h.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, h.dims.H * 0.5, 0), h.dims.H * 0.75);
     h.root.visible = false;
+    restWhenHidden(h.root);
     this.scene.add(h.root);
     const npc = {
       id: this.all.length, h, kind: 'story', spec, anim: new Animator(h), active: false, x: 0, y: 0, z: 0, dir: 0, vx: 0, vz: 0, speed: 0, turn: 0,

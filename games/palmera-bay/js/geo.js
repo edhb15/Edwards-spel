@@ -30,6 +30,29 @@ class Grow {
     for (let i = 0; i < k; i++) a[o++] = arguments[i];
     this.length = o;
   }
+  // the same for two or three numbers, much quicker (this is where most of the time goes)
+  room(k) {
+    let m = this.a.length * 2;
+    while (m < this.length + k) m *= 2;
+    const b = new this.T(m);
+    b.set(this.a.subarray(0, this.length));
+    this.a = b;
+  }
+  push2(x, y) {
+    const o = this.length;
+    if (o + 2 > this.a.length) this.room(2);
+    this.a[o] = x;
+    this.a[o + 1] = y;
+    this.length = o + 2;
+  }
+  push3(x, y, z) {
+    const o = this.length;
+    if (o + 3 > this.a.length) this.room(3);
+    this.a[o] = x;
+    this.a[o + 1] = y;
+    this.a[o + 2] = z;
+    this.length = o + 3;
+  }
   // a copy of exactly the right size
   take(T = this.T) {
     return T === this.T ? this.a.slice(0, this.length) : T.from(this.a.subarray(0, this.length));
@@ -101,6 +124,12 @@ export class GB {
   get count() {
     return this.p.length / 3;
   }
+  // start over, keeping the room it has made (geometry() copies what it needs)
+  empty() {
+    this.p.length = this.n.length = this.u.length = this.i.length = 0;
+    if (this.c) this.c.length = 0;
+    this.b = null;
+  }
   vert(x, y, z, nx, ny, nz, u, v, col) {
     if (TAG || this.b) {
       if (!this.b) {
@@ -118,10 +147,10 @@ export class GB {
       nz = nz * c - nx * s;
       nx = mx;
     }
-    this.p.push(x, y + DY, z);
-    this.n.push(nx, ny, nz);
-    this.u.push(u, v);
-    if (this.c) this.c.push(col ? col.r : 1, col ? col.g : 1, col ? col.b : 1);
+    this.p.push3(x, y + DY, z);
+    this.n.push3(nx, ny, nz);
+    this.u.push2(u, v);
+    if (this.c) this.c.push3(col ? col.r : 1, col ? col.g : 1, col ? col.b : 1);
   }
   // a, b, c, d counter-clockwise seen from the front; uvs as [u,v] pairs
   quad(a, b, c, d, n, uva, uvb, uvc, uvd, col) {
@@ -130,7 +159,8 @@ export class GB {
     this.vert(b[0], b[1], b[2], n[0], n[1], n[2], uvb[0], uvb[1], col);
     this.vert(c[0], c[1], c[2], n[0], n[1], n[2], uvc[0], uvc[1], col);
     this.vert(d[0], d[1], d[2], n[0], n[1], n[2], uvd[0], uvd[1], col);
-    this.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    this.i.push3(o, o + 1, o + 2);
+    this.i.push3(o, o + 2, o + 3);
   }
   // vertical wall from P to Q (left to right seen from outside)
   wall(px, pz, qx, qz, y0, y1, u0 = 0, us = 1, vs = 1, v0 = 0, col) {
@@ -341,7 +371,11 @@ export class GB {
     g.setAttribute('position', new THREE.BufferAttribute(this.p.take(), 3));
     const bytes = (src, k, T, name) => {
       const a = new T(n * 4), s = src.a;
-      for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) a[i * 4 + j] = Math.round(Math.max(-1, Math.min(1, s[i * 3 + j])) * k);
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < 3; j++) {
+          const v = s[i * 3 + j];
+          a[i * 4 + j] = Math.round((v > 1 ? 1 : v < -1 ? -1 : v) * k);
+        }
       g.setAttribute(name, new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(a, 4), 3, 0, true));
     };
     bytes(this.n, 127, Int8Array, 'normal');

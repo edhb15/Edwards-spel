@@ -348,6 +348,19 @@ export class CameraRig {
     this.aimW = 0;
   }
 
+  // The camera's middle point follows you, always the same distance behind at the same speed, also when one
+  // picture takes longer than the next. (Just moving it part of the way every time made you shake back and
+  // forth on the screen when the pictures came unevenly.)
+  follow(to, k, dt) {
+    const was = this.lastTo || (this.lastTo = to.clone());
+    const jump = was.distanceToSquared(to) > 9 || dt <= 0;
+    const e = Math.exp(-k * dt);
+    for (const a of ['x', 'y', 'z']) {
+      const lag = jump ? 0 : (to[a] - was[a]) / dt / k;
+      this.pivot[a] = to[a] - lag + (this.pivot[a] - (jump ? to[a] : was[a]) + lag) * e;
+    }
+    was.copy(to);
+  }
   update(dt, input, target, settings, time) {
     const sens = settings.sens || 1;
     const invert = settings.invert ? -1 : 1;
@@ -372,7 +385,7 @@ export class CameraRig {
         this.yaw = dampAngle(this.yaw, P.h, P.air ? 3 : 2, dt);
         this.pitch = damp(this.pitch, clamp(0.16 - P.pitch * 0.8, -0.5, 0.9), 2, dt);
       }
-      this.pivot.lerp(_t, 1 - Math.exp(-20 * dt));
+      this.follow(_t, 20, dt);
       if (this.pivotJump) {
         this.pivot.copy(_t);
         this.pivotJump = false;
@@ -395,7 +408,7 @@ export class CameraRig {
         this.pitch = damp(this.pitch, 0.2, 1.5, dt);
       }
       this.carH = car.h;
-      this.pivot.lerp(_t, 1 - Math.exp(-14 * dt));
+      this.follow(_t, 14, dt);
     } else if (target.showcase) {
       // choosing who you are: the camera in front of you, a little to the side so that you stand
       // next to the menu (above it on a phone held upright), swaying slowly
@@ -443,7 +456,7 @@ export class CameraRig {
       // closer in small rooms
       dist = lerp(lerp(p.unit ? Math.min(this.dist, 2.7) : this.dist, 1.9, aw), 0.1, sw);
       fov = lerp(lerp(60 + Math.min(Math.hypot(p.vx, p.vz) * 0.9, 6), 50, aw), 15, sw);
-      this.pivot.lerp(_t, 1 - Math.exp(-(p.grounded ? 18 : 10) * dt));
+      this.follow(_t, p.grounded ? 18 : 10, dt);
       if (this.pivotJump) {
         this.pivot.copy(_t);
         this.pivotJump = false;

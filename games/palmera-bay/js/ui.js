@@ -36,7 +36,7 @@ export class UI {
     this.el = {
       loading: $('loading'), bar: $('loadBar'), msg: $('loadMsg'), title: $('title'), hud: $('hud'), clock: $('clock'), place: $('place'),
       radar: $('radar'), prompt: $('prompt'), toast: $('toast'), bubbles: $('bubbles'), speed: $('speed'), pause: $('pause'), touch: $('touch'),
-      joy: $('joy'), knob: $('knob'), fps: $('fps'), wanted: $('wanted'), crime: $('crime'), bustbar: $('bustbar'), busted: $('busted'),
+      joy: $('joy'), knob: $('knob'), fps: $('fpsMeter'), wanted: $('wanted'), crime: $('crime'), bustbar: $('bustbar'), busted: $('busted'),
       cross: $('crosshair'), lift: $('lift'), hp: $('hpbox'), weapon: $('weapon'), hurt: $('hurt'), dead: $('dead'), fade: $('fade'), weapBtn: $('weapBtn'), fireBtn: $('fireBtn'),
       cash: $('cash'), robbar: $('robbar'), shop: $('shop'), scope: $('scope'), grabBtn: document.querySelector('[data-btn="grab"]'),
     };

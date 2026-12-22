@@ -146,7 +146,7 @@ body.touch .touchhelp { display: flex; }
   width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(15, 8, 30, .5); font-size: 14px; font-weight: 800;
   pointer-events: auto;
 }
-#fps { position: absolute; top: 8px; left: 8px; font: 12px monospace; background: rgba(0,0,0,.5); padding: 2px 6px; border-radius: 4px; }
+#fpsMeter { position: absolute; top: 8px; left: 8px; font: 12px monospace; background: rgba(0,0,0,.5); padding: 2px 6px; border-radius: 4px; }
 
 /* ---------------------------------------------------------------- touch controls */
 #touch { position: fixed; inset: 0; z-index: 11; pointer-events: none; }

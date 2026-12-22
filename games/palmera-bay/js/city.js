@@ -417,12 +417,38 @@ export class City {
       R.group.visible = d < far;
       if (d >= far) continue;
       for (const m of R.group.children) {
+        if (m.userData.farOf) continue; // (looked after together with the near ones)
         m.visible = d < Math.min(far, m.userData.far || far);
         const W = m.userData.swap; // [near material, far material, switch distance]
         if (W) m.material = d > W[2] ? W[1] : W[0];
         const L = m.userData.lod; // [near geometry, far geometry, switch distance]
-        if (L) m.geometry = d > L[2] ? L[1] : L[0];
+        if (L) this.splitLod(m, L, d, x, z);
       }
+    }
+  }
+  // Palms and trees: the ones near you in full detail, and all the others in a mesh of simpler ones.
+  // (m holds the near ones, L.far the others; L.all is where every one of them stands)
+  splitLod(m, L, d, x, z) {
+    const near = L[2];
+    if (d > near ? L.none : !L.none && L.x !== undefined && Math.abs(x - L.x) + Math.abs(z - L.z) < 6) return;
+    L.x = x;
+    L.z = z;
+    L.none = d > near;
+    const A = L.all, C = L.colors, F = L.far, a = m.instanceMatrix.array, b = F.instanceMatrix.array;
+    let n = 0, f = 0;
+    for (let i = 0; i < A.length; i += 16) {
+      const dx = A[i + 12] - x, dz = A[i + 14] - z, close = !L.none && dx * dx + dz * dz < near * near;
+      const to = close ? a : b, o = (close ? n : f) * 16;
+      for (let k = 0; k < 16; k++) to[o + k] = A[i + k];
+      if (C) for (let k = 0; k < 3; k++) (close ? m : F).instanceColor.array[(o / 16) * 3 + k] = C[(i / 16) * 3 + k];
+      if (close) n++;
+      else f++;
+    }
+    for (const [M, k] of [[m, n], [F, f]]) {
+      M.count = k;
+      M.visible = k > 0;
+      M.instanceMatrix.needsUpdate = true;
+      if (C) M.instanceColor.needsUpdate = true;
     }
   }
 
@@ -2212,6 +2238,21 @@ export class City {
         if (far) m.userData.far = far;
         G.add(m);
       };
+      const addLod = (m, far, dist) => {
+        if (!m) return;
+        const F = new THREE.InstancedMesh(far, m.material, m.count), L = [null, null, dist];
+        F.castShadow = m.castShadow;
+        F.receiveShadow = m.receiveShadow;
+        // (the size of all of them together, whichever mesh they are in at the moment)
+        F.boundingSphere = m.boundingSphere.clone();
+        m.computeBoundingBox();
+        F.boundingBox = m.boundingBox.clone();
+        if (m.instanceColor) F.setColorAt(0, new THREE.Color());
+        F.userData.farOf = m;
+        Object.assign(L, { far: F, all: m.instanceMatrix.array.slice(), colors: m.instanceColor && m.instanceColor.array.slice() });
+        m.userData.lod = L;
+        G.add(m, F);
+      };
       if (R.trim.count) {
         const trim = new THREE.Mesh(lean(R.trim.geometry({ uv: false })), this.mats.trim);
         trim.castShadow = trim.receiveShadow = true;
@@ -2251,8 +2292,7 @@ export class City {
       add(I.signal.mesh(geos.signal, this.mats.metal), 300);
       {
         const m = I.tree.mesh(geos.tree, this.mats.foliage);
-        if (m) m.userData.lod = [geos.tree, geos.treeFar, this.q.low ? 60 : 110];
-        add(m);
+        addLod(m, geos.treeFar, this.q.low ? 45 : 90);
       }
       // cafe sets and loungers come in a few colours: one mesh per colour
       for (const [kind, make, def] of [['cafe', P.cafeSetGeometry, '#ffffff'], ['lounger', P.loungerGeometry, '#2a9d8f']]) {
@@ -2263,14 +2303,15 @@ export class City {
       for (let v = 0; v < this.palmVariants; v++) {
         for (const part of ['trunk', 'fronds']) {
           const m = I['palm' + v].mesh(palms[v][part], part === 'trunk' ? pm.bark : pm.frond);
-          if (m) m.userData.lod = [palms[v][part], palmsFar[v][part], 90];
-          add(m);
+          addLod(m, palmsFar[v][part], this.q.low ? 45 : 90);
         }
       }
       if (!G.children.length) continue;
       this.scene.add(G);
       R.group = G;
       R.box = new THREE.Box3().setFromObject(G);
+      G.updateMatrixWorld(true);
+      G.updateMatrixWorld = () => {}; // (nothing in here ever moves: no need to work out where it is every time)
     }
     const add = (m) => m && this.scene.add(m);
     this.umbrellaInst.forEach((ins, k) => add(ins.mesh(this.umbrellaGeos[k], this.mats.trim)));
