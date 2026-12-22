@@ -8,7 +8,8 @@
 // The person who has the next job waits at their spot under a beam in their colour (and on the map).
 // Walk up and talk to them (E): they tell you what to do, then a line at the top says what to do
 // next, a yellow beam (and a yellow dot on the map) shows where. Do it and the mission is passed:
-// cash, and the next one opens. Go down, get busted or mess it up and the mission is failed: try
+// cash, and the next one opens. Go down or get busted and the mission starts over by itself (as soon
+// as you are back on your feet); mess it up some other way and the mission is failed: try
 // again from where you got it (R or the button).
 //
 // Story mode only: in free mode none of this is there. Progress is kept between visits.
@@ -452,7 +453,8 @@ export class Story {
     this.later = [];
     this.resultT = 0;
     this.titleT = 0;
-    this.retryAt = -1;
+    this.retryAt = -1; // a failed mission you can try again (the card with the button)
+    this.restartAt = -1; // you went down or got busted: this mission starts over when you are back
     // the beams: one over whoever has the next job, a yellow one where you have to go
     this.beams = {};
     for (const id of ['flamingo', 'ghost', 'ace']) this.beams[id] = makeBeam(scene, CAST[id].color, 1.3, 60);
@@ -1178,16 +1180,48 @@ export class Story {
     this.g.sound.failTone();
     this.resultCard(false, why, 0, true);
   }
-  // back to where you got the job, and straight on with it (no talking this time)
-  retry() {
-    if (this.retryAt < 0 || this.cur) return;
-    const i = this.retryAt;
+  // you went down or got busted: no "mission failed", the mission waits until you are back on your feet
+  // (main.js calls restart() then)
+  interrupt() {
+    const i = this.cur ? this.cur.idx : this.retryAt;
+    if (i < 0) return;
+    this.cleanup(false);
+    this.cur = null;
+    this.clearRetry();
+    this.restartAt = i;
+  }
+  // back from the hospital or the police station: the mission from the start (false: there was none)
+  restart() {
+    const i = this.restartAt;
+    this.restartAt = -1;
+    if (i < 0 || !this.on || this.cur) return false;
+    this.g.player.hp = 100;
+    this.replay(i);
+    return true;
+  }
+  clearRetry() {
+    if (this.retryAt < 0) return;
     this.retryAt = -1;
     this.el.result.hidden = true;
     this.resultT = 0;
-    const M = MISSIONS[i];
-    const S = SPOTS[M.spot];
-    if (this.g.player.dead) return;
+  }
+  // the button (or R) after a failed mission
+  retry() {
+    // (not in handcuffs and not while you are down: that would cut the scene off halfway)
+    if (this.retryAt < 0 || this.cur || this.g.player.dead || this.g.police.busting > 0) return;
+    const i = this.retryAt;
+    this.clearRetry();
+    this.replay(i);
+  }
+  // back to where you got the job, and straight on with it (no talking this time)
+  replay(i) {
+    const S = SPOTS[MISSIONS[i].spot];
+    // (nobody goes on talking about the last try)
+    this.radioQ = [];
+    if (this.radioOn) {
+      this.radioOn = null;
+      this.showDialog(null);
+    }
     this.g.police.clearAll();
     // (a step in front of them, facing them)
     this.g.teleport(S.x + Math.sin(S.dir) * 3, S.z + Math.cos(S.dir) * 3, S.dir + Math.PI);
@@ -1196,6 +1230,8 @@ export class Story {
   }
   // stop the mission (main menu, free mode, starting over)
   abort() {
+    this.restartAt = -1;
+    this.clearRetry();
     if (!this.cur) return;
     this.cleanup(false);
     this.cur = null;
@@ -1217,7 +1253,6 @@ export class Story {
   reset() {
     this.abort();
     this.m = 0;
-    this.retryAt = -1;
     store(KEY, { m: 0 });
     this.syncContacts();
   }
@@ -1230,12 +1265,10 @@ export class Story {
     if (this.cur && this.cur.spec.onRobbed) this.cur.spec.onRobbed(U);
   }
   onWasted() {
-    if (!this.cur) return;
-    const C = this.cur;
-    this.fail(C.def.id === 'sky' && C.d.P && C.d.P.hp <= 0 ? 'Your jet was shot down!' : 'You got wasted!');
+    this.interrupt();
   }
   onBusted() {
-    if (this.cur) this.fail('You got busted!');
+    this.interrupt();
   }
   // E: what you can do here for the story (null: nothing)
   interact() {

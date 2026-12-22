@@ -1,10 +1,10 @@
 // The car radio. Palmera FM is the game's own synthwave station (made in audio.js); the others are
-// real radio stations, streamed live over the internet while you sit in a car:
+// real radio stations, streamed live over the internet while you sit in a car or a plane:
 //   - Radio Paradise: listener-supported, no ads. It publishes its stream links for "WiFi radios and
 //     other players" (radioparadise.com/listen/stream-links), and its stream server lets web pages play them.
 //   - Sveriges Radio P3: the live stream link from Sveriges Radio's open API (api.sr.se).
-// R (📻 on a touch screen) turns the dial. The stream stops as soon as you get out, so it only uses
-// data while you drive.
+// R (T in a fighter jet, 📻 on a touch screen) turns the dial. The stream stops as soon as you get out, so it only uses
+// data while you drive or fly.
 
 const RP = 'https://stream.radioparadise.com/';
 export const STATIONS = [
@@ -49,7 +49,8 @@ export class CarRadio {
     this.i = Math.max(0, STATIONS.findIndex((s) => s.id === opts.station));
     this.auto = opts.auto !== false; // turn on by itself when you get in
     this.onChange = opts.onChange || (() => {});
-    this.inCar = false;
+    this.inCar = false; // (or in a plane)
+    this.key = 'R';
     this.live = false; // you are in a car and the radio is on
     this.status = 'off'; // off | synth | tuning | playing | nosignal
     this.fade = 0; // 0..1 for the stream
@@ -118,8 +119,9 @@ export class CarRadio {
   }
 
   // ------------------------------------------------------------------ you get in, you get out
-  enter() {
+  enter(key = 'R') {
     this.inCar = true;
+    this.key = key;
     this.live = this.auto && !this.station.off;
     if (this.live) this.tune(0.15);
     else this.setStatus('off');
@@ -290,7 +292,7 @@ export class CarRadio {
     const st = this.station, big = this.showT > 0;
     const on = this.live;
     const state = !on
-      ? this.touch ? 'Tap 📻 to turn it on' : 'Press R to turn it on'
+      ? this.touch ? 'Tap 📻 to turn it on' : `Press ${this.key} to turn it on`
       : this.status === 'tuning' ? 'Tuning in<span class="dots"></span>'
       : this.status === 'nosignal' ? this.why || 'No signal 📵'
       : st.synth ? 'Made right here' : '<span class="onair">● LIVE</span>';
@@ -302,9 +304,9 @@ export class CarRadio {
     const name = on ? st.name : st.off ? 'Radio off' : 'Radio off';
     const by = on && st.by ? st.by : '';
     el.innerHTML = big
-      ? `<div class="rby">📻 ${by || 'Car radio'}</div><div class="rname">${name}</div>` +
+      ? `<div class="rby">📻 ${by || 'Radio'}</div><div class="rname">${name}</div>` +
         `<div class="rgenre">${on && st.genre ? st.genre + ' · ' : ''}${state}</div>` +
-        `<div class="rdial">${dots}</div><div class="rkey">${this.touch ? 'Tap 📻 for the next station' : '<b>R</b> next station · <b>Shift R</b> back'}</div>`
+        `<div class="rdial">${dots}</div><div class="rkey">${this.touch ? 'Tap 📻 for the next station' : `<b>${this.key}</b> next station · <b>Shift ${this.key}</b> back`}</div>`
       : `📻 <b>${name}</b>${on && !st.synth ? ' <span class="rs">' + (this.status === 'playing' ? '<span class="onair">●</span>' : this.status === 'tuning' ? '…' : '📵') + '</span>' : ''}`;
   }
 }
