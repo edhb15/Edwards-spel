@@ -37,7 +37,7 @@ Den som har nästa jobb väntar på sin plats under en ljuspelare i sin färg, o
 7. **Sky Thief** (Ace) – sno ett stridsflygplan på flygbasen och lyft. Två Vipers kommer efter dig, och sedan Colonel Hawk själv. Skjut ner alla tre (se *Luftstrid* nedan).
 8. **Shark Bait** (Flamingo) – hoppa in i Flamingos rosa sportbil och jaga Victors svarta, bepansrade bil genom staden. Kör in i den eller skjut på den tills den börjar brinna. Då hoppar Victor ur och springer: stoppa honom innan han kommer undan!
 
-Klarar du ett uppdrag blir det **MISSION PASSED!** och pengar ($300 för det första, $10 000 för det sista). Åker du fast, blir knockad eller förstör det du skulle ta hand om blir det **MISSION FAILED**: tryck R (eller knappen) för att försöka igen från där du fick uppdraget. Vill du sluta mitt i ett uppdrag väljer du 🏳️ Give up the mission i menyn. Hur långt du har kommit sparas i webbläsaren. På startskärmen kan du börja om berättelsen från början (pengarna och vapnen har du kvar).
+Klarar du ett uppdrag blir det **MISSION PASSED!** och pengar ($300 för det första, $10 000 för det sista). Åker du fast eller blir knockad börjar uppdraget om av sig självt, där du fick det. Förstör du det du skulle ta hand om (eller kommer Victor undan) blir det **MISSION FAILED**: tryck R (eller knappen) för att försöka igen från där du fick uppdraget. Vill du sluta mitt i ett uppdrag väljer du 🏳️ Give up the mission i menyn. Hur långt du har kommit sparas i webbläsaren. På startskärmen kan du börja om berättelsen från början (pengarna och vapnen har du kvar).
 
 ## Styrning
 
@@ -50,14 +50,14 @@ Klarar du ett uppdrag blir det **MISSION PASSED!** och pengar ($300 för det fö
 | Mellanslag | ⤒ | hoppa (handbroms i bil) |
 | Mus (klicka först) | höger tumme | titta runt |
 | Höger musknapp (håll) | – | sikta över axeln (med prickskyttegeväret: titta i kikarsiktet) |
-| Vänster musknapp | 💥 / 👊 | skjuta (slå med knytnävarna eller basebollträet) |
+| Vänster musknapp | 💥 / 👊 | skjuta, också ut genom bilfönstret medan du kör (slå med knytnävarna eller basebollträet) |
 | 1–8 / Q | vapenknappen | byta vapen (tryck på samma siffra igen för det andra vapnet på samma plats) |
 | E | 💬 | prata med någon / öppna en dörr / sätta dig (bänk, stol, soffa, säng) / ta hissen eller trappan / handla av den som står bakom disken (vapen, mat, kläder, frisör, hotellrum) |
 | W A S D och E | tryck på en vara | välja och köpa i en affär (Q eller ✕ stänger) |
 | W / S och E (eller 0–9) | tryck på en knapp | välja våning i hissen (Q stänger) |
 | F | 🚗 | köra en parkerad bil, sno en bil från någon som kör, sno ett flygplan / gå ur |
 | G | ✋ / 🔫 | sno något i en affär, eller råna affären om du håller ett vapen (sikta på expediten går också) |
-| R i bilen (Shift R bakåt) | 📻 | byta radiostation |
+| R i bilen eller flygplanet (T i stridsflygplanen, med Shift bakåt) | 📻 | byta radiostation |
 | R | knappen på skärmen | försöka igen när ett uppdrag har misslyckats |
 | H | 📯 | tuta (sirenen på och av i en polisbil) |
 | Esc | ❚❚ | meny: tid på dygnet, väder, volym, grafik, blod på/av |
@@ -147,9 +147,9 @@ Den som blir träffad för många gånger ramlar ihop och blir liggande en stund
 - **Hotellrum:** i receptionen på ett hotell hyr du ett rum för $80. Du sover till nästa morgon och vaknar med full hälsa. Är du efterlyst får du inget rum.
 - **Köp företaget:** längst ner i varje affärs meny kan du köpa hela affären (från $2 000 för en glassbar till $12 000 för en vapenaffär), ett hotell ($40 000) eller ett kontorshus ($90 000). Varje minut du spelar får du betalt från dina företag (💼 Payday!), 4 % av priset per minut, alltså $120 i minuten för ett kafé och $3 600 för ett kontorshus. I en affär du äger är allt till halva priset, och personalen kallar dig "boss". Dina företag syns med 💼 på kartan och sparas i webbläsaren. Din egen affär kan du inte råna.
 
-## Bilradion
+## Radion i bilar och flygplan
 
-När du sätter dig i en bil sätts radion på, och nere till höger (uppe till vänster på mobilen) står det vilken station som spelar. Tryck R (📻 på mobilen) för nästa station och Shift R för att gå tillbaka. Det finns nio lägen:
+När du sätter dig i en bil eller ett flygplan sätts radion på, och nere till höger (uppe till vänster på mobilen) står det vilken station som spelar. Tryck R (📻 på mobilen) för nästa station och Shift R för att gå tillbaka. I ett stridsflygplan är det T i stället, eftersom R avfyrar en robot. Det finns nio lägen:
 
 | Station | Vad som spelas |
 |---|---|
@@ -165,7 +165,7 @@ När du sätter dig i en bil sätts radion på, och nere till höger (uppe till 
 
 Alla utom Palmera FM är riktiga radiostationer som spelas direkt över internet. [Radio Paradise](https://radioparadise.com) är en radiostation utan reklam som lyssnarna betalar för. Den lägger själv ut länkarna till sina strömmar så att man kan lyssna i andra spelare ([radioparadise.com/listen/stream-links](https://radioparadise.com/listen/stream-links)). P3:s ström kommer från [Sveriges Radios öppna API](https://api.sr.se/api/documentation/v2/index.html). Radion laddar bara medan du sitter i en bil och stängs av så fort du går ur. Den använder ungefär 1 MB i minuten, alltså lite mobildata. Utan internet står det *No signal*, och då kan du byta till Palmera FM.
 
-När någon pratar med dig, eller hörs i radion i ett uppdrag, blir musiken tystare. Volymen ändrar du med Music i menyn. Stänger du av *Car radio* där börjar radion avstängd när du sätter dig i en bil, och då sätter du på den med R.
+När någon pratar med dig, eller hörs i radion i ett uppdrag, blir musiken tystare. Volymen ändrar du med Music i menyn. Stänger du av *Radio in cars and planes* där börjar radion avstängd när du sätter dig i en bil eller ett flygplan, och då sätter du på den med R.
 
 ## Gatulopp
 

@@ -815,7 +815,7 @@ export class Sound {
     const want = s.carMusic ? s.carMusic : bar;
     set(this.hiss.g.gain, this.hissLevel * (0.25 + this.musicVol * 0.5) * 0.05, 0.08);
     set(this.music.gain, want * this.musicVol * 0.55, 0.4);
-    set(this.musicF.frequency, s.inCar ? 16000 : lerp(500, 6000, bar), 0.3);
+    set(this.musicF.frequency, s.inCar || s.carMusic ? 16000 : lerp(500, 6000, bar), 0.3);
     if (want > 0.01) this.schedule();
     else {
       this.nextT = t + 0.05;

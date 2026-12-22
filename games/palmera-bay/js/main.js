@@ -176,7 +176,7 @@ const input = new Input(canvas, document.getElementById('touchArea'));
 const sound = new Sound();
 sound.volume = settings.volume;
 sound.musicVol = settings.music;
-// the car radio: Palmera FM and real stations streamed live (R / 📻 turns the dial)
+// the radio in cars and planes: Palmera FM and real stations streamed live (R / 📻 turns the dial)
 const radio = new CarRadio(sound, {
   touch, station: settings.station, auto: settings.radio,
   onChange: (id) => {
@@ -743,7 +743,8 @@ function hookPolice() {
     rig.yaw = s.dir;
     rig.pivotJump = true;
     ui.busted(false);
-    ui.toast('You\'re free to go. Stay out of trouble! 😇', 4);
+    // (in the middle of a mission: straight back to its start)
+    if (!story.restart()) ui.toast('You\'re free to go. Stay out of trouble! 😇', 4);
   };
 }
 
@@ -835,6 +836,7 @@ function die() {
   ui.busted(false);
   document.body.classList.add('dying');
   story.onWasted();
+  document.querySelector('#dead p').textContent = story.restartAt >= 0 ? 'Back to the start of the mission…' : 'You\'ll wake up at the hospital…';
   sound.die();
   sound.muffle(true);
   grade.enabled = true;
@@ -855,7 +857,7 @@ function timeScale() {
   const t = deadT;
   return t < DEATH.slowAt ? 1 : lerp(0.2, 0.55, ease((t - 2.6) / 3));
 }
-// you wake up outside the hospital – with everything you had
+// you wake up outside the hospital – with everything you had (or, in a mission, back at its start)
 function respawn() {
   offFloor();
   const h = arsenal.hospital;
@@ -874,7 +876,7 @@ function respawn() {
   deadT = -1;
   rig.endDeath();
   ui.clearCrime();
-  ui.toast('You woke up at the hospital. You kept all your stuff! 🎒', 4.5);
+  if (!story.restart()) ui.toast('You woke up at the hospital. You kept all your stuff! 🎒', 4.5);
   sound.respawn();
 }
 
@@ -1168,7 +1170,7 @@ function enterCar(c) {
   rig.yaw = car.h;
   rig.pitch = 0.2;
   sound.bump();
-  ui.toast(touch ? '▲ gas · ▼ brake and reverse · ◀ ▶ steer · ⤒ handbrake' + (c.police ? ' · 📯 siren' : '') + ' · 📻 radio' : 'W/S drive · A/D steer · Space handbrake · H ' + (c.police ? 'siren' : 'horn') + ' · R radio', 3.5);
+  ui.toast(touch ? '▲ gas · ▼ brake and reverse · ◀ ▶ steer · 💥 shoot' + (c.police ? ' · 📯 siren' : '') + ' · 📻 radio' : 'W/S drive · A/D steer · Space handbrake · Left mouse: shoot · H ' + (c.police ? 'siren' : 'horn') + ' · R radio', 3.5);
   if (!store('palmera:seenRaceHelp')) {
     store('palmera:seenRaceHelp', 1);
     setTimeout(() => car && ui.toast('🏁 Street races! Drive into a pink beam (🏁 on the map) and stop to race for cash.', 5), 4000);
@@ -1224,8 +1226,8 @@ function enterPlane(p) {
   sound.bump();
   if (stolen) police.crime('plane', p.x, p.z);
   if (p.kind === 'fighter')
-    ui.toast(touch ? '▲▼ throttle · joystick to steer · 🔫 cannon · 🚀 missile · ✨ flares · 💣 bomb' : 'W/S throttle · A/D bank · ↓ climb · ↑ dive · Left click: cannon · Right click/R: missile · X: flares · B: bomb', 6);
-  else ui.toast(touch ? '▲▼ throttle · joystick to steer · pull it down to climb' : 'W/S throttle · A/D steer and bank · ↓ climb · ↑ dive · Space brakes', 5);
+    ui.toast(touch ? '▲▼ throttle · joystick to steer · 🔫 cannon · 🚀 missile · ✨ flares · 💣 bomb · 📻 radio' : 'W/S throttle · A/D bank · ↓ climb · ↑ dive · Left click: cannon · Right click/R: missile · X: flares · B: bomb · T: radio', 6);
+  else ui.toast(touch ? '▲▼ throttle · joystick to steer · pull it down to climb · 📻 radio' : 'W/S throttle · A/D steer and bank · ↓ climb · ↑ dive · Space brakes · R radio', 5);
 }
 function exitPlane(force = false) {
   const p = plane;
@@ -1256,6 +1258,8 @@ function flyPlane(dt, caught) {
     inp.roll = clamp((input.down('KeyD', 'ArrowRight') ? 1 : 0) - (input.down('KeyA', 'ArrowLeft') ? 1 : 0) + (joy ? joy.x : 0), -1, 1);
     inp.pitch = clamp((input.down('ArrowDown') ? 1 : 0) - (input.down('ArrowUp') ? 1 : 0) + (joy ? joy.y : 0), -1, 1);
     inp.brake = input.down('Space', 'btn:jump');
+    // the radio (in a fighter R fires a missile, so there it is T)
+    if (input.hit('KeyT', 'btn:radio') || (p.kind !== 'fighter' && input.hit('KeyR'))) radio.turn(input.down('ShiftLeft', 'ShiftRight') ? -1 : 1);
     // bombs away
     if (p.kind === 'fighter' && p.air && input.hit('KeyB', 'btn:bomb') && planes.drop(p)) {
       sound.bump();
@@ -1599,6 +1603,18 @@ function frame(now) {
     });
     prompt = Math.abs(car.v) < 2.5 && !races.racing ? (touch ? 'Get out' : '<b>F</b> Get out') : null;
     if (input.hit('KeyF', 'btn:car')) exitCar();
+    // weapons: switch (fists and the bat stay on the seat)
+    if (car && free) {
+      if (input.hit('KeyQ', 'btn:weap')) arsenal.nextGun();
+      for (let i = 1; i <= 8; i++) if (input.hit('Digit' + i, 'Numpad' + i)) arsenal.slot(i);
+      if (arsenal.gun.melee && input.hit('Mouse0', 'btn:fire') && !arsenal.nextGun()) ui.toast('You need a gun to shoot from the car. Find one or buy one 🔫', 2);
+    }
+  }
+  // shooting out of the car window
+  if (car && playing) {
+    arsenal.aim(wdt, {
+      camera, player, touch, car, wantAim: free && input.down('Mouse2'), fireHit: free && input.hit('Mouse0', 'btn:fire'), fireHeld: free && input.down('Mouse0', 'btn:fire'),
+    });
   }
   if (state !== 'loading') {
     races.update(wdt, { car, camera, live: live && !travel, time });
@@ -1644,7 +1660,7 @@ function frame(now) {
   const scoped = live && !car && !plane && !touch && !shops.menu && arsenal.gun.scope && arsenal.aiming && input.down('Mouse2');
   const inScope = rig.scopeW > 0.5;
   if (player.h && player.h.pose) player.h.pose.visible = !inScope;
-  arsenal.update(wdt, { player, car: car || plane, camera, rig, inView, live, touch, scoped: inScope, wantAim: live && input.down('Mouse2'), fireHeld: live && !car && !plane && !shops.menu && input.down('Mouse0', 'btn:fire') });
+  arsenal.update(wdt, { player, car: car || plane, drive: car, camera, rig, inView, live, touch, scoped: inScope, wantAim: live && input.down('Mouse2'), fireHeld: live && !plane && !shops.menu && input.down('Mouse0', 'btn:fire') });
   fx.update(wdt);
   demolition.update(wdt, { camera, rig, inView });
   // health comes back slowly when nothing has hit you for a while; knocked out: off to hospital
@@ -1657,7 +1673,7 @@ function frame(now) {
     player.z = ride.z;
     player.y = ride.y;
   }
-  rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, plane ? { plane } : car ? { car } : state === 'title' && charOpen ? { player, showcase: true } : { player, aim: arsenal.aiming && !player.dead, scope: scoped, deathT: deadT }, settings, time);
+  rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, plane ? { plane } : car ? { car, aim: arsenal.aiming } : state === 'title' && charOpen ? { player, showcase: true } : { player, aim: arsenal.aiming && !player.dead, scope: scoped, deathT: deadT }, settings, time);
   // high up you see further, through less haze
   const camY = camera.position.y;
   if (camY > 30) scene.fog.density *= lerp(1, 0.4, clamp((camY - 30) / 500, 0, 1));
@@ -1690,12 +1706,14 @@ function frame(now) {
     const G = arsenal.gun;
     ui.weapon(arsenal.cur, arsenal.icons[arsenal.cur]);
     const focal = innerHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    const spread = (input.down('Mouse2') || touch ? G.spread : G.hip) || 0;
-    ui.crosshair(live && !car && !plane && !G.melee && !player.swimming && !player.seat, (spread + arsenal.spreadNow) * focal * (1 + Math.hypot(player.vx, player.vz) * 0.12), arsenal.hitT > 0, arsenal.aimW > 0.5);
+    const spread = (input.down('Mouse2') || touch || car ? G.spread : G.hip) || 0;
+    ui.crosshair(live && !plane && !G.melee && (!car || arsenal.aimW > 0.1) && !player.swimming && !player.seat, (spread + arsenal.spreadNow) * focal * (1 + Math.hypot(player.vx, player.vz) * 0.12), arsenal.hitT > 0, arsenal.aimW > 0.5);
     ui.wanted(police.stars, police.stars > 0 && !police.seen && police.unseenT > 0.6);
+    ui.busted(police.busting > 0 && !player.dead); // (never left on the screen, however the arrest ended)
     ui.bust(police.stars > 0 ? police.bustT / 2.4 : 0);
     if (ride) document.body.classList.remove('cangrab');
     document.body.classList.toggle('driving', !!car);
+    document.body.classList.toggle('unarmed', !!car && !!G.melee);
     input.setJoy(!car); // in a car the buttons steer
     document.body.classList.toggle('flying', !!plane);
     document.body.classList.toggle('fighter', !!(plane && plane.kind === 'fighter'));
@@ -1716,8 +1734,8 @@ function frame(now) {
   }
 
   // sound
-  if (!!car !== radio.inCar) {
-    if (car) radio.enter();
+  if (!!ride !== radio.inCar) {
+    if (ride) radio.enter(plane && plane.kind === 'fighter' ? 'T' : 'R');
     else radio.leave();
   }
   radio.update(dt, { duck: story.talking ? 1 : story.radioOn ? 0.6 : 0, paused: state === 'pause' });
