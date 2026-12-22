@@ -12,6 +12,7 @@ import * as THREE from '../lib/three.min.js';
 import { GB, col } from './geo.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle } from './util.js';
 import { roadX, roadZ, gridX, gridZ, NX, NZ, X0, XE, Z0, ZE, groundHeight } from './city.js';
+import { inUnit } from './houses.js';
 import * as T from './textures.js';
 
 const STAR_AT = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55]; // heat needed for each star
@@ -292,7 +293,7 @@ export class Police {
       if (Math.sin(o.h) * (P.x - o.x) + Math.cos(o.h) * (P.z - o.z) < 0 && tries < 25) continue;
       if (this.cars.cars.some((k) => !k.hidden && Math.abs(k.x - o.x) + Math.abs(k.z - o.z) < 8)) continue;
       this.cars.show(c);
-      Object.assign(c, { x: o.x, z: o.z, h: o.h, y: 0, v: 9, steer: 0 });
+      Object.assign(c, { x: o.x, z: o.z, h: o.h, y: groundHeight(o.x, o.z), v: 9, steer: 0 });
       this.startChase(c);
       return true;
     }
@@ -915,7 +916,7 @@ export class Police {
       if (c) for (const U of c.units) if (inR(U.rect)) return U;
       return null;
     }
-    if (this.interiors) for (const U of this.interiors.built) if (!U.upper && inR(U.rect)) return U;
+    if (this.interiors) for (const U of this.interiors.built) if (!U.upper && inUnit(U, x, z)) return U;
     return null;
   }
   // from unit A to unit B on the same floor (null: out in the street)

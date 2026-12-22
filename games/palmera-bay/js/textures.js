@@ -1,5 +1,5 @@
 // Every texture in the game is painted here in code (no image files): asphalt, concrete,
-// sand, grass, water, building facades, shop fronts, neon signs and palm leaves.
+// sand, grass, water, stone, building facades, neon signs and palm leaves.
 import * as THREE from '../lib/three.min.js';
 import { rng, clamp } from './util.js';
 
@@ -148,23 +148,36 @@ export function asphalt() {
     col[0] = k; col[1] = k; col[2] = k * 1.03;
   });
   const g = c.getContext('2d');
-  // patches and oil stains
-  for (let i = 0; i < 14; i++) {
-    g.fillStyle = `rgba(20,20,22,${0.06 + r() * 0.1})`;
-    g.beginPath();
-    g.ellipse(r() * S, r() * S, 10 + r() * 50, 6 + r() * 26, r() * 3, 0, Math.PI * 2);
-    g.fill();
+  // where the road was dug up and mended: darker squares with a sealed edge
+  for (let i = 0; i < 5; i++) {
+    const x = r() * S * 0.8, y = r() * S * 0.8, w = 40 + r() * 90, h = 30 + r() * 80;
+    g.fillStyle = `rgba(${r() < 0.6 ? '18,18,20' : '120,118,112'},${0.12 + r() * 0.16})`;
+    g.fillRect(x, y, w, h);
+    g.strokeStyle = 'rgba(12,12,13,0.45)';
+    g.lineWidth = 2.5;
+    g.strokeRect(x, y, w, h);
   }
-  // a few cracks
-  g.strokeStyle = 'rgba(15,15,15,0.5)';
-  g.lineWidth = 1.2;
-  for (let i = 0; i < 6; i++) {
-    let x = r() * S, y = r() * S;
+  // oil stains
+  for (let i = 0; i < 22; i++) {
+    const x = r() * S, y = r() * S, q = 6 + r() * 34, gr = g.createRadialGradient(x, y, 0, x, y, q);
+    gr.addColorStop(0, `rgba(16,16,18,${0.12 + r() * 0.2})`);
+    gr.addColorStop(1, 'rgba(16,16,18,0)');
+    g.fillStyle = gr;
+    g.fillRect(x - q, y - q, q * 2, q * 2);
+  }
+  // cracks: thin ones, and some filled with shiny black tar
+  g.lineJoin = 'round';
+  for (let i = 0; i < 13; i++) {
+    const tar = i < 5;
+    g.strokeStyle = tar ? 'rgba(14,14,16,0.75)' : 'rgba(10,10,10,0.5)';
+    g.lineWidth = tar ? 3.2 : 1;
+    let x = r() * S, y = r() * S, a = r() * 6.28;
     g.beginPath();
     g.moveTo(x, y);
-    for (let k = 0; k < 10; k++) {
-      x += (r() - 0.5) * 30;
-      y += (r() - 0.5) * 30;
+    for (let k = 0; k < 16; k++) {
+      a += (r() - 0.5) * 1.1;
+      x += Math.cos(a) * 12;
+      y += Math.sin(a) * 12;
       g.lineTo(x, y);
     }
     g.stroke();
@@ -238,7 +251,8 @@ export function grass() {
   const c = fieldToCanvas(n, S, (v, col, x, y) => {
     const b = big[y * S + x];
     const k = 0.7 + v * 0.45 + (r() - 0.5) * 0.25;
-    col[0] = (58 + b * 30) * k; col[1] = (112 + b * 26) * k; col[2] = 46 * k;
+    // (dry sunny grass: olive, with yellower patches)
+    col[0] = (92 + b * 44) * k; col[1] = (118 + b * 22) * k; col[2] = (58 + b * 12) * k;
   });
   const g = c.getContext('2d');
   for (let i = 0; i < 9000; i++) {
@@ -321,6 +335,35 @@ export function radial(inner = 'rgba(255,255,255,1)', size = 128) {
 // ---------------------------------------------------------------- buildings
 // A facade texture shows BAYS x FLOORS windows. Returns colour, glow (lit windows at night) and roughness.
 export const BAYS = 8, FLOORS = 8;
+// Depth, painted in: windows lie a hand's breadth inside the wall, so the wall throws a shadow on the top
+// and one side of the glass, and the wall just under a window is a little dirtier. The red channel of
+// the roughness picture becomes a height map (for the bumps on the faster settings): no extra picture.
+function relief(g, gr, S) {
+  const A = g.getImageData(0, 0, S, S), R = gr.getImageData(0, 0, S, S), a = A.data, q = R.data;
+  const glass = (x, y) => q[(((y + S) % S) * S + ((x + S) % S)) * 4 + 1] < 90;
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4;
+      let k = 1;
+      if (glass(x, y)) {
+        if (!glass(x, y - 3)) k = 0.5;
+        else if (!glass(x, y - 6)) k = 0.72;
+        if (!glass(x - 3, y)) k *= 0.7;
+        q[i] = 40;
+      } else {
+        if (glass(x, y - 5) || glass(x, y - 9)) k = 0.9;
+        // (light bricks and frames stand out, joints lie deeper)
+        q[i] = 120 + (a[i] + a[i + 1] + a[i + 2]) * 0.17;
+      }
+      if (k !== 1) {
+        a[i] *= k;
+        a[i + 1] *= k;
+        a[i + 2] *= k;
+      }
+    }
+  g.putImageData(A, 0, 0);
+  gr.putImageData(R, 0, 0);
+}
 export function facade(opts) {
   const {
     wall = '#e8d9c4', glass = '#2f4656', frame = '#f4f1ea', style = 'punched', seed = 1,
@@ -528,6 +571,7 @@ export function facade(opts) {
         }
       }
   }
+  relief(g, gr, S);
   return {
     map: tex(c),
     emissive: tex(e),
@@ -535,87 +579,6 @@ export function facade(opts) {
   };
 }
 
-const SHOPS = [
-  ['CAFÉ SOL', '#7a3e1d'], ['SURF SHOP', '#1d6f8a'], ['PHARMACY', '#1f8a4c'], ['PIZZA', '#b5281e'], ['BOUTIQUE', '#2a2a2a'],
-  ['GELATO', '#d96aa0'], ['TACOS', '#d98a1c'], ['BOOKS', '#3d3f7a'], ['SALON', '#8a3d7a'], ['MARKET', '#2e7d32'],
-  ['SUSHI', '#222'], ['BANK', '#264a7a'], ['SHOES', '#5a3825'], ['BURGERS', '#c8361d'], ['BAKERY', '#a8703a'],
-  ['JUICE BAR', '#4caf50'], ['TATTOO', '#111'], ['ELECTRONICS', '#1565c0'], ['FLOWERS', '#c2185b'], ['DINER', '#00838f'],
-  ['SWIMWEAR', '#ff7043'], ['CIGARS', '#4e342e'], ['ART GALLERY', '#424242'], ['LAUNDRY', '#0277bd'],
-];
-
-// Shop fronts: UNITS shops side by side, each with sign, display windows and a door.
-export const UNITS = 4;
-export function storefronts(seed) {
-  const W = 1024, H = 160, uw = W / UNITS;
-  const r = rng(seed);
-  const c = canvas(W, H), e = canvas(W, H), ro = canvas(W, H);
-  const g = c.getContext('2d'), ge = e.getContext('2d'), gr = ro.getContext('2d');
-  ge.fillStyle = '#000';
-  ge.fillRect(0, 0, W, H);
-  gr.fillStyle = 'rgb(0,200,0)';
-  gr.fillRect(0, 0, W, H);
-  for (let u = 0; u < UNITS; u++) {
-    const x = u * uw;
-    const [name, col] = SHOPS[Math.floor(r() * SHOPS.length)];
-    // pillar / wall
-    g.fillStyle = r() < 0.5 ? '#d9d2c5' : '#bfb6a8';
-    g.fillRect(x, 0, uw, H);
-    // sign band
-    g.fillStyle = col;
-    g.fillRect(x + 6, 6, uw - 12, 34);
-    g.fillStyle = '#fff';
-    g.font = 'bold 24px Arial, Helvetica, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(name, x + uw / 2, 24, uw - 30);
-    ge.fillStyle = col;
-    ge.globalAlpha = 0.5;
-    ge.fillRect(x + 6, 6, uw - 12, 34);
-    ge.globalAlpha = 1;
-    ge.fillStyle = '#fff';
-    ge.font = g.font;
-    ge.textAlign = 'center';
-    ge.textBaseline = 'middle';
-    ge.fillText(name, x + uw / 2, 24, uw - 30);
-    // windows with a warm interior
-    const wy = 48, wh = H - wy - 6;
-    const door = x + uw * (0.12 + r() * 0.6);
-    const interior = g.createLinearGradient(0, wy, 0, wy + wh);
-    interior.addColorStop(0, '#3c4650');
-    interior.addColorStop(0.6, '#59616a');
-    interior.addColorStop(1, '#2b2f33');
-    g.fillStyle = interior;
-    g.fillRect(x + 8, wy, uw - 16, wh);
-    // shelves / goods silhouettes
-    for (let k = 0; k < 14; k++) {
-      g.fillStyle = `hsla(${r() * 360},40%,${35 + r() * 30}%,0.8)`;
-      g.fillRect(x + 12 + r() * (uw - 30), wy + 20 + r() * (wh - 40), 6 + r() * 14, 8 + r() * 26);
-    }
-    // reflections
-    g.fillStyle = 'rgba(255,255,255,0.12)';
-    g.beginPath();
-    g.moveTo(x + 20, wy); g.lineTo(x + 60, wy); g.lineTo(x + 20, wy + wh); g.lineTo(x + 8, wy + wh);
-    g.fill();
-    // frames
-    g.fillStyle = '#2b2b2b';
-    for (let k = 0; k <= 3; k++) g.fillRect(x + 8 + (k * (uw - 16)) / 3 - 2, wy, 4, wh);
-    g.fillRect(x + 8, wy, uw - 16, 4);
-    // door
-    g.fillStyle = '#1d1f22';
-    g.fillRect(door, wy + 4, 34, wh - 4);
-    g.fillStyle = '#c0a060';
-    g.fillRect(door + 28, wy + wh / 2, 3, 12);
-    gr.fillStyle = 'rgb(0,20,0)';
-    gr.fillRect(x + 8, wy, uw - 16, wh);
-    ge.fillStyle = `rgb(${200 + r() * 50},${170 + r() * 50},${120 + r() * 60})`;
-    ge.globalAlpha = 0.55;
-    ge.fillRect(x + 8, wy, uw - 16, wh);
-    ge.globalAlpha = 1;
-  }
-  return { map: tex(c), emissive: tex(e), rough: tex(ro, { srgb: false }) };
-}
-
-// Neon sign text (glowing letters on black, drawn with additive blending).
 export function neonText(text, color, { font = "'Pacifico', 'Brush Script MT', cursive", vertical = false, w = 1024, h = 256 } = {}) {
   const c = vertical ? canvas(h, w) : canvas(w, h);
   const g = c.getContext('2d');
@@ -705,9 +668,9 @@ export function palmFrond() {
 // Light, almost white textures: the colour comes from the vertices, so one texture serves many colours.
 export function plaster(seed = 61) {
   const S = 256;
-  const n = noiseField(S, 16, 4, seed, 0.6);
+  const n = noiseField(S, 16, 4, seed, 0.75);
   const c = fieldToCanvas(n, S, (v, col) => {
-    const k = 222 + (v - 0.5) * 46;
+    const k = 226 + (v - 0.5) * 26;
     col[0] = col[1] = col[2] = k;
   });
   return { map: tex(c), normal: tex(normalFromHeight(n, S, 1.2), { srgb: false }) };
@@ -858,4 +821,93 @@ export function signAtlas(list) {
     cells.push([x / W, 1 - (y + ch) / H, (x + cw) / W, 1 - y / H]);
   });
   return { map: tex(c, { repeat: false }), cells };
+}
+
+// rough stone blocks, for the walls that hold up terraces on the hills
+export function stoneWall(seed = 71) {
+  const S = 256, r = rng(seed), n = noiseField(S, 16, 4, seed, 0.6);
+  const c = canvas(S), g = c.getContext('2d'), h = new Float32Array(S * S);
+  g.fillStyle = '#6f695f';
+  g.fillRect(0, 0, S, S);
+  const rows = 8, rh = S / rows;
+  for (let y = 0; y < rows; y++) {
+    const m = 4 + Math.floor(r() * 2), off = r() * S;
+    for (let k = 0; k < m; k++) {
+      const x0 = off + (k * S) / m + r() * 4, w = S / m - 3 - r() * 5, t = 150 + r() * 70, w2 = r() * 14;
+      for (const dx of [0, -S]) {
+        g.fillStyle = `rgb(${t + w2},${t + 2},${t - w2})`;
+        g.fillRect(x0 + dx, y * rh + 2, w, rh - 4);
+      }
+      for (let j = Math.floor(y * rh + 2); j < (y + 1) * rh - 2; j++) for (let i = 0; i < w; i++) h[j * S + (Math.floor(x0 + i) % S)] = 0.7 + r() * 0.05;
+    }
+  }
+  const im = g.getImageData(0, 0, S, S);
+  for (let i = 0; i < S * S; i++) {
+    const k = 0.72 + n[i] * 0.55;
+    for (let j = 0; j < 3; j++) im.data[i * 4 + j] *= k;
+    h[i] += n[i] * 0.8;
+  }
+  g.putImageData(im, 0, 0);
+  return { map: tex(c), normal: tex(normalFromHeight(h, S, 2.4), { srgb: false }) };
+}
+
+// Big flat things (roads, lawns, pavements, hills) repeat one picture over and over. This makes the
+// shader look at the same picture again, much bigger and much smaller, and mix it in: no two places look
+// quite alike, and there is something to see close up. It costs no memory at all.
+export function varied(m, { macro = 0.5, detail = 0.35, big = 0.093, small = 6.3 } = {}) {
+  const prev = m.onBeforeCompile;
+  const f = (v) => v.toFixed(3);
+  m.onBeforeCompile = function (s, r) {
+    if (prev) prev.call(this, s, r);
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+\t{
+\t\tvec3 vA = texture2D( map, vMapUv.yx * ${f(big)} + 0.37 ).rgb;
+\t\tvec3 vM = textureLod( map, vMapUv, 9.0 ).rgb + 0.001;
+\t\tdiffuseColor.rgb *= mix( vec3( 1.0 ), clamp( vA / vM, 0.55, 1.6 ), ${f(macro)} );
+${detail ? `\t\tvec3 vD = texture2D( map, vMapUv * ${f(small)} + 0.21 ).rgb;\n\t\tdiffuseColor.rgb *= mix( vec3( 1.0 ), clamp( vD / vM, 0.6, 1.5 ), ${f(detail)} );` : ''}
+\t}`);
+  };
+  const key = 'varied' + [macro, detail, big, small].join();
+  m.customProgramCacheKey = () => key;
+  return m;
+}
+
+// white pickets with gaps between them (see-through), and thin upright bars
+function sticks(n, w, pointed) {
+  const S = 128, c = canvas(S), g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,255,255,0.01)';
+  g.fillRect(0, 0, S, S);
+  const st = S / n;
+  for (let k = 0; k < n; k++) {
+    const x = k * st + (st - w * st) / 2, ww = w * st;
+    g.fillStyle = '#ffffff';
+    if (pointed) {
+      g.beginPath();
+      g.moveTo(x, S);
+      g.lineTo(x, 14);
+      g.lineTo(x + ww / 2, 1);
+      g.lineTo(x + ww, 14);
+      g.lineTo(x + ww, S);
+      g.fill();
+    } else g.fillRect(x, 0, ww, S);
+    g.fillStyle = 'rgba(0,0,0,0.16)';
+    g.fillRect(x + ww * 0.7, 0, ww * 0.3, S);
+  }
+  g.fillStyle = '#e8e8e8';
+  if (pointed) for (const y of [38, 92]) g.fillRect(0, y, S, 9);
+  return tex(c);
+}
+export const pickets = () => sticks(5, 0.52, true);
+export const railing = () => sticks(6, 0.24, false);
+
+// ribbed steel (shipping containers)
+export function corrugated() {
+  const S = 128, h = new Float32Array(S * S), n = noiseField(S, 8, 4, 91, 0.6);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) h[y * S + x] = clamp(Math.sin((x / S) * Math.PI * 2 * 8) * 1.6, -1, 1);
+  const c = fieldToCanvas(h, S, (v, col, x, y) => {
+    const k = (205 + v * 26) * (0.86 + n[y * S + x] * 0.24);
+    col[0] = k;
+    col[1] = col[2] = k * (n[y * S + x] > 0.66 ? 0.85 : 1);
+  });
+  return { map: tex(c), normal: tex(normalFromHeight(h, S, 1.6), { srgb: false }) };
 }

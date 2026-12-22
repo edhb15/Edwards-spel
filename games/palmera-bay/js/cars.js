@@ -6,6 +6,7 @@ import * as THREE from '../lib/three.min.js';
 import { GB } from './geo.js';
 import { rng, clamp, lerp, damp, wrapAngle, R as RAND } from './util.js';
 import { roadX, roadZ, NX, NZ, groundHeight, WATERLINE, clampWorld, hwFrame, HW_LANES, hwDeckY, hwHeight } from './city.js';
+import { hillLanes } from './hills.js';
 import * as T from './textures.js';
 import { CARMODELS, trimMaterial } from './carmodels.js';
 
@@ -168,10 +169,12 @@ function simpleTrim(trim, front, rear) {
   for (const [g0, look] of [[trim, [140, 76, 0, 0]], [front, [60, 0, 255, 0]], [rear, [60, 0, 0, 255]]]) {
     if (!g0) continue;
     const g = g0.index ? g0.toNonIndexed() : g0;
-    pos.push(...g.attributes.position.array);
-    nrm.push(...g.attributes.normal.array);
+    // (read one by one: geo.js packs normals and colours into bytes)
+    const { position: P, normal: N, color: C } = g.attributes;
     for (let i = 0; i < g.attributes.position.count; i++) {
-      if (g0 === trim) col.push(...g.attributes.color.array.slice(i * 3, i * 3 + 3));
+      pos.push(P.getX(i), P.getY(i), P.getZ(i));
+      nrm.push(N.getX(i), N.getY(i), N.getZ(i));
+      if (g0 === trim) col.push(C.getX(i), C.getY(i), C.getZ(i));
       else col.push(0.3, g0 === front ? 0.3 : 0.01, g0 === front ? 0.3 : 0.01);
       mat.push(...look);
     }
@@ -341,6 +344,19 @@ function buildNetwork() {
     segs.forEach((p, i) => (p.nextSeg = segs[(i + 1) % segs.length]));
     hw.push(...segs);
   }
+  // up in the hills the cars go round and round their loop
+  for (const pts of hillLanes()) {
+    const segs = [];
+    for (let k = 0; k < pts.length; k += 12) {
+      const sp = [];
+      for (let m = k; m <= Math.min(k + 12, pts.length); m++) sp.push(pts[m % pts.length]);
+      const path = new Path(sp);
+      Object.assign(path, { kind: 'hw', hill: true, turns: [], lane: 0 });
+      segs.push(path);
+    }
+    segs.forEach((p, i) => (p.nextSeg = segs[(i + 1) % segs.length]));
+    hw.push(...segs);
+  }
   return { lanes: [...lanes.values(), ...hw], byKey: lanes, key };
 }
 
@@ -358,7 +374,7 @@ export class Cars {
     this.net = buildNetwork();
     this.real = !!CARMODELS;
     if (this.real) useModels();
-    this.cap = q.low ? 42 : 72; // room per body type (only the cars in view are drawn)
+    this.cap = q.low ? 72 : 130; // room per body type (only the cars in view are drawn)
     this.time = 0;
     this.paint = new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });
     // a burnt-out wreck (instance colour WRECK, blue above 1) is matt black and sooty, without the shine
@@ -617,17 +633,15 @@ export class Cars {
       const j = Math.floor(r() * (i + 1));
       [spots[i], spots[j]] = [spots[j], spots[i]];
     }
-    const nParked = this.q.low ? 100 : 220;
+    const nParked = this.q.low ? 110 : 220;
+    this.spots = spots.map((sp) => ({ x: sp.x, z: sp.z, rot: sp.rot, car: null }));
     let placed = 0;
-    for (const sp of spots) {
+    for (const sp of this.spots) {
       if (placed >= nParked) break;
       const mi = this.randomModel(r);
       const car = this.makeCar(mi, r.pick(PAINT));
       if (!car) continue;
-      car.x = sp.x;
-      car.z = sp.z;
-      car.h = sp.rot + (r() - 0.5) * 0.03;
-      car.y = groundHeight(car.x, car.z);
+      this.park(car, sp, r);
       placed++;
     }
     // traffic
@@ -638,6 +652,44 @@ export class Cars {
       if (!car) continue;
       car.state = 'traffic';
       this.placeOnLane(car, playerPos, r, true);
+    }
+  }
+
+  park(car, sp, r) {
+    if (car.spot) car.spot.car = null;
+    car.spot = sp;
+    sp.car = car;
+    car.x = sp.x;
+    car.z = sp.z;
+    car.h = sp.rot + (r() - 0.5) * 0.03;
+    const fx = Math.sin(car.h) * 1.5, fz = Math.cos(car.h) * 1.5, a = groundHeight(car.x + fx, car.z + fz), b = groundHeight(car.x - fx, car.z - fz);
+    car.y = (a + b) / 2;
+    car.pitch = Math.atan2(b - a, 3);
+    car.dirty = true;
+  }
+  // The town has far more parking places than cars. Parked cars you have left behind turn up again in the
+  // streets you are coming to, out of sight: the streets are full everywhere, with few cars in all.
+  moveParked(ctx) {
+    const { x, z } = ctx.focus, IN = 230, OUT = 300, want = this.q.low ? 60 : 130;
+    const untouched = (c) => c.state === 'parked' && c.spot && !c.hidden && !c.mine && !c.noSteal && !c.police && !c.alarmT && c.hp >= 100 && Math.abs(c.x - c.spot.x) + Math.abs(c.z - c.spot.z) < 0.01;
+    let here = 0;
+    const away = [];
+    for (const c of this.cars) {
+      if (c.spot && c.spot.car === c && !untouched(c)) {
+        c.spot.car = c.spot = null; // somebody drove off in it (or hit it)
+        continue;
+      }
+      if (!c.spot) continue;
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (d < IN) here++;
+      else if (d > OUT && !(ctx.inView && d < 500 && ctx.inView(c.x, c.z))) away.push(c);
+    }
+    if (here >= want || !away.length) return;
+    const free = this.spots.filter((s) => !s.car && Math.abs(s.x - x) < IN && Math.abs(s.z - z) < IN && Math.hypot(s.x - x, s.z - z) > 45 && !(ctx.inView && ctx.inView(s.x, s.z)));
+    for (let k = 0; k < 8 && free.length && away.length && here < want; k++, here++) {
+      const s = free.splice(Math.floor(Math.random() * free.length), 1)[0];
+      if (this.cars.some((c) => !c.hidden && Math.abs(c.x - s.x) + Math.abs(c.z - s.z) < 4)) continue;
+      this.park(away.pop(), s, Math.random);
     }
   }
 
@@ -657,7 +709,7 @@ export class Cars {
       if (avoidView && avoidView(_o.x, _o.z)) continue;
       if (lane.cars.some((c) => Math.abs(c.s - s) < 12)) continue;
       this.setPath(car, lane, s);
-      car.v = car.vmax * (lane.kind === 'hw' ? 1.8 : 0.7);
+      car.v = car.vmax * (lane.kind === 'hw' && !lane.hill ? 1.8 : 0.7);
       return true;
     }
     return false;
@@ -683,7 +735,7 @@ export class Cars {
 
   // distance to the nearest thing ahead of a traffic car on its route
   gapAhead(car, ctx) {
-    const far = car.path.kind === 'hw' ? 140 : 60;
+    const far = car.path.kind === 'hw' && !car.path.hill ? 140 : 60;
     let best = far;
     const half = car.len / 2;
     const scan = (path, offset) => {
@@ -756,6 +808,11 @@ export class Cars {
   update(dt, ctx) {
     ctx.dt = dt;
     this.time += dt;
+    this.parkT = (this.parkT || 0) - dt;
+    if (this.parkT <= 0 && this.spots && ctx.focus) {
+      this.parkT = 0.4;
+      this.moveParked(ctx);
+    }
     for (const car of this.cars) {
       if (car.state === 'traffic' && car.path) this.drive(car, dt, ctx);
       if (car.state === 'player' || car.state === 'police') car.dirty = true;
@@ -812,8 +869,9 @@ export class Cars {
 
   drive(car, dt, ctx) {
     const gap = this.gapAhead(car, ctx);
-    const hw = car.path.kind === 'hw';
+    const hw = car.path.kind === 'hw' && !car.path.hill;
     let target = hw ? car.vmax * 2.25 : car.vmax; // 85-115 km/h on the highway
+    if (car.path.hill) target *= 0.75;
     if (car.path.kind === 'turn' && car.path.type !== 'straight') target = Math.min(target, 6.5);
     else if (car.path.kind === 'lane' && car.next && car.next.type !== 'straight' && car.path.length - car.s < 18) target = Math.min(target, 7.5);
     const vGap = Math.sqrt(Math.max(0, 2 * 4.2 * Math.max(0, gap - 1.5)));
@@ -844,9 +902,17 @@ export class Cars {
     car.h = _o.h;
     const turn = wrapAngle(car.h - ph) / Math.max(dt, 1e-3);
     car.roll = damp(car.roll, clamp(turn * car.v * 0.012, -0.05, 0.05), 5, dt);
-    car.pitch = damp(car.pitch, clamp(-(car.v - prev) / Math.max(dt, 1e-3) * 0.005, -0.03, 0.03), 5, dt);
+    let slope = 0;
+    if (hw) car.y = hwDeckY(car.x);
+    else {
+      // the slope under the wheels
+      const fx = Math.sin(car.h) * 1.5, fz = Math.cos(car.h) * 1.5;
+      const a = groundHeight(car.x + fx, car.z + fz), b = groundHeight(car.x - fx, car.z - fz);
+      car.y = (a + b) / 2;
+      slope = Math.atan2(b - a, 3);
+    }
+    car.pitch = damp(car.pitch, clamp(-(car.v - prev) / Math.max(dt, 1e-3) * 0.005, -0.03, 0.03) + slope, 7, dt);
     car.steer = clamp(turn * 0.35, -0.5, 0.5);
-    car.y = hw ? hwDeckY(car.x) : 0;
     car.wheelRot += (car.v * dt) / car.m.wheelR;
     car.dirty = true;
   }
@@ -888,7 +954,7 @@ export class Cars {
     for (const off of [-m.L * 0.32, 0, m.L * 0.32]) {
       p.set(car.x + fx * off, 0, car.z + fz * off);
       const ox = p.x, oz = p.z;
-      if (this.city.collide(p, car.radius * 0.95, 0.3, undefined, ram)) {
+      if (this.city.collide(p, car.radius * 0.95, car.y + 0.3, undefined, ram)) {
         const dx = p.x - ox, dz = p.z - oz;
         car.x += dx;
         car.z += dz;
@@ -1026,8 +1092,9 @@ export class Cars {
       }
       if (moving && night > 0.05 && pool < 80) {
         const fx = Math.sin(car.h), fz = Math.cos(car.h);
-        _p.set(car.x + fx * (car.m.L / 2 + 5), car.y + 0.03, car.z + fz * (car.m.L / 2 + 5));
-        _q.setFromEuler(_e.set(0, car.h, 0));
+        const px = car.x + fx * (car.m.L / 2 + 5), pz = car.z + fz * (car.m.L / 2 + 5), py = groundHeight(px, pz);
+        _p.set(px, py + 0.04, pz);
+        _q.setFromEuler(_e.set(clamp(Math.atan2(car.y - py, car.m.L / 2 + 5), -0.3, 0.3), car.h, 0));
         this.pools.setMatrixAt(pool++, _m.compose(_p, _q, _s));
       }
     }
@@ -1049,12 +1116,13 @@ export class Cars {
     const D = this.q.low ? [9, 32] : this.q.bloom ? [17, 60] : [13, 45];
     for (const set of this.meshes) for (const l of set.lods) l.n = 0;
     for (const w of this.wheels) for (const l of w) l.n = 0;
+    const far = (this.q.low ? 260 : 460) + Math.max(0, cp.y - groundHeight(cp.x, cp.z) - 20) * 2; // (tiny specks further off)
     let plates = 0;
     for (const car of this.cars) {
       if (car.hidden) continue;
       _sp.center.set(car.x, car.y + (car.lift || 0) + 0.8, car.z);
       const d = _sp.center.distanceTo(cp);
-      if (d > 40 && !_fr.intersectsSphere(_sp)) continue;
+      if (d > 40 && (d * zoom > far || !_fr.intersectsSphere(_sp))) continue;
       // (a little slack, so that a car at the limit doesn't flicker between two levels)
       const e = d * zoom, lod = e < D[0] * (car.lod < 1 ? 1.12 : 1) ? 0 : e < D[1] * (car.lod < 2 ? 1.12 : 1) ? 1 : 2;
       car.lod = lod;

@@ -3,9 +3,9 @@
 // The furniture of a building is made when you come close and thrown away when you leave again,
 // so only a handful of rooms exist at any time.
 import * as THREE from '../lib/three.min.js';
-import { GB, col } from './geo.js';
+import { GB, col, place, lifted } from './geo.js';
 import { rng, clamp, lerp } from './util.js';
-import { glowify, PART_T } from './houses.js';
+import { glowify, PART_T, inUnit } from './houses.js';
 import { gunInto, gunExtent } from './guns.js';
 
 // ------------------------------------------------------------------ what people say inside
@@ -1389,6 +1389,7 @@ export class Interiors {
     this.built = new Set();
     this.extra = []; // doors that come and go (the flats upstairs, made by floors.js)
     this.queue = [];
+    this.nearDoors = [];
     this.checkT = 0;
     this.inside = null;
     this.rIn = q.low ? 22 : 30;
@@ -1504,7 +1505,9 @@ export class Interiors {
   // ------------------------------------------------------------------ building and clearing rooms
   build(U) {
     const r = rng(U.seed);
-    const k = new Kit(U.F, U.y, r);
+    // (U.y is a height in the world already: the place only turns and moves the rooms)
+    const was = place(U.X && U.X.rot ? { ...U.X, y: 0 } : null);
+    const k = new Kit(U.FL || U.F, U.y, r);
     const f = LAYOUT[U.kind === 'shop' ? U.sub : U.kind] || LAYOUT.shop;
     try {
       f(k, U, r);
@@ -1535,7 +1538,12 @@ export class Interiors {
       if (s.patron && !s.lines) s.lines = LINES.patron;
       this.city.benches.push(s);
     }
-    for (const s of k.staff) s.unit = U;
+    for (const s of k.staff) {
+      s.unit = U;
+      const [x, z, , rot] = lifted(s.x, s.z);
+      Object.assign(s, { x, z, rot: s.rot + rot });
+    }
+    place(was);
     U.built = { group, boxes, seats: k.seats, staff: k.staff };
     this.built.add(U);
     if (this.people) this.people.fillUnit(U, U.built);
@@ -1578,6 +1586,10 @@ export class Interiors {
         else if (U.built && (d > this.rOut || U.gone)) this.clear(U);
       }
       this.queue.sort((a, b) => a[0] - b[0]);
+      // only the doors near you, or moving, need any work
+      this.nearDoors.length = 0;
+      for (const d of this.city.doors)
+        if ((Math.abs(d.x - px) < 60 && Math.abs(d.z - pz) < 60) || d.open || d.target || d.holdT > 0 || !!d.gone !== !!d.wasGone) this.nearDoors.push(d);
     }
     if (this.queue.length) {
       const [, U] = this.queue.shift();
@@ -1587,15 +1599,14 @@ export class Interiors {
     let inside = null;
     if (!inCar)
       for (const U of this.built) {
-        const R = U.rect;
-        if (px > R.x0 - 0.05 && px < R.x1 + 0.05 && pz > R.z0 - 0.05 && pz < R.z1 + 0.05 && Math.abs(player.y - U.y) < 1.3) inside = U;
+        if (inUnit(U, px, pz) && Math.abs(player.y - U.y) < 1.3) inside = U;
       }
     this.inside = inside;
     player.unit = inside;
     // doors
     const anyChange = this.changed || (this.changed = { wood: false, glass: false });
     anyChange.wood = anyChange.glass = false;
-    for (const d of this.city.doors) this.stepDoor(d, dt, player, inCar, anyChange);
+    for (const d of this.nearDoors) this.stepDoor(d, dt, player, inCar, anyChange);
     for (const d of this.extra) this.stepDoor(d, dt, player, inCar, null);
     if (anyChange.wood) this.meshes.wood.instanceMatrix.needsUpdate = true;
     if (anyChange.glass) {

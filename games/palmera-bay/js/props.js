@@ -112,26 +112,34 @@ export function palmMaterials() {
 }
 
 // ---------------------------------------------------------------- round trees
-export function treeGeometry(seed) {
+// lod 1: far away (a tenth of the triangles)
+export function treeGeometry(seed, lod = 0) {
   const r = rng(seed);
   const gb = new GB(true);
   const trunkH = r.range(2.2, 3.2);
   const m = new THREE.Matrix4();
-  const trunk = new THREE.CylinderGeometry(0.14, 0.22, trunkH, 8);
+  const trunk = new THREE.CylinderGeometry(0.14, 0.22, trunkH, lod ? 3 : 7, 1, true);
   m.makeTranslation(0, trunkH / 2, 0);
   gb.addGeometry(paint(trunk, '#6b5440'), m, new THREE.Color('#6b5440'));
   const blobs = r.int(5, 8);
   for (let b = 0; b < blobs; b++) {
-    const ico = new THREE.IcosahedronGeometry(r.range(1.1, 1.9), 1);
+    const ico = new THREE.IcosahedronGeometry(r.range(1.1, 1.9), lod ? 0 : 1);
     const p = ico.attributes.position;
     for (let k = 0; k < p.count; k++) {
       const s = 1 + (Math.sin(p.getX(k) * 3.1 + seed) * Math.cos(p.getZ(k) * 2.7 + b) * 0.18);
       p.setXYZ(k, p.getX(k) * s, p.getY(k) * s * 0.85, p.getZ(k) * s);
     }
-    ico.computeVertexNormals();
+    // (round, soft leaves: the light goes smoothly round every clump)
+    const nn = ico.attributes.normal, vv = new THREE.Vector3();
+    for (let k = 0; k < p.count; k++) {
+      vv.fromBufferAttribute(p, k).normalize();
+      nn.setXYZ(k, vv.x, vv.y, vv.z);
+    }
     const a = r() * Math.PI * 2, d = b === 0 ? 0 : r.range(0.8, 1.6);
     m.makeTranslation(Math.cos(a) * d, trunkH + 1.0 + r.range(0, 1.4), Math.sin(a) * d);
     const c = new THREE.Color().setHSL(0.24 + r() * 0.06, 0.45 + r() * 0.15, 0.2 + r() * 0.1);
+    if (lod && b % 2) continue;
+    if (lod) m.scale(new THREE.Vector3(1.2, 1.15, 1.2));
     gb.addGeometry(ico, m, c);
   }
   return gb.geometry();

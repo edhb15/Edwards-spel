@@ -59,6 +59,9 @@ export class Floors {
     const P = {
       hm: H,
       trim: new GB(true),
+      get fine() {
+        return this.trim;
+      },
       buckets: new Map(),
       bucket(m) {
         if (!this.buckets.has(m)) this.buckets.set(m, new GB(!!m.vertexColors));

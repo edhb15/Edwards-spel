@@ -7,7 +7,7 @@
 // apartment building are listed here (bld.levels) and made by floors.js when you go up.
 import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
-import { GB, col } from './geo.js';
+import { GB, col, placeNow, toWorld, toLocal } from './geo.js';
 import { clamp, lerp } from './util.js';
 
 const OPP = { N: 'S', S: 'N', E: 'W', W: 'E' };
@@ -74,11 +74,28 @@ export function houseMaterials(city) {
     stone: fl(T.terrazzo(), 0.25),
     carpet: fl(T.carpet(), 0.95),
   };
+  const st = T.stoneWall();
+  H.stone = new THREE.MeshStandardMaterial({ map: st.map, normalMap: st.normal, vertexColors: true, roughness: 0.95 });
+  // fences and railings: one flat picture with see-through gaps instead of hundreds of little sticks
+  const mesh = (t) => new THREE.MeshStandardMaterial({ map: t, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 });
+  H.fence = mesh(T.pickets());
+  H.bars = mesh(T.railing());
+  const cr = T.corrugated();
+  H.corr = new THREE.MeshStandardMaterial({ map: cr.map, normalMap: cr.normal, vertexColors: true, roughness: 0.6, metalness: 0.25 });
   H.floorScale = { wood: 0.5, tile: 0.67, checker: 0.5, stone: 0.4, carpet: 0.67 };
   const sa = T.signAtlas(SIGNS);
   H.sign = new THREE.MeshStandardMaterial({ map: sa.map, emissiveMap: sa.map, emissive: 0xffffff, emissiveIntensity: 0.1, roughness: 0.55 });
   H.signCells = sa.cells;
   H.reflective = [H.glass, H.glassDark, H.glassLit];
+  // these are drawn square by square (city.js), and the insides only from near by; the panes of glass
+  // that you can see through turn into dark ones when you are far away (so nothing has to be drawn behind)
+  const low = city.q.low, inFar = low ? 100 : 190;
+  for (const m of [H.plaster, H.tiles, H.shingles, H.stone, H.corr, H.glassDark, H.glassLit]) m.userData.region = true;
+  for (const m of [H.fence, H.bars]) Object.assign(m.userData, { region: true, far: low ? 110 : 200 });
+  for (const m of [H.wall, ...Object.values(H.floor)]) Object.assign(m.userData, { region: true, far: inFar });
+  Object.assign(H.glass.userData, { region: true, swap: [H.glass, H.glassDark, inFar - 5] });
+  Object.assign(H.sign.userData, { region: true, far: low ? 220 : 420, noShadow: true });
+  H.glassDark.userData.noShadow = H.glassLit.userData.noShadow = true;
   city.hm = H;
   city.units = [];
   city.doors = [];
@@ -120,9 +137,34 @@ export function frame(L, side) {
       return Math.atan2(d[0], d[1]);
     },
     ws: (ls) => (ls === 'f' ? side : ls === 'b' ? OPP[side] : ls === 'l' ? LEFT[side] : OPP[LEFT[side]]),
+    uv: (x, z) => [(x - ox) * ux + (z - oz) * uz, (x - ox) * vx + (z - oz) * vz],
     mat: () => new THREE.Matrix4().set(ux, 0, vx, ox, 0, 1, 0, 0, uz, 0, vz, oz, 0, 0, 0, 1),
   };
   return F;
+}
+
+// the same frame out in the world, for a building that was put somewhere and turned (geo.js place())
+function worldFrame(F, X) {
+  if (!X || !X.rot) return F;
+  const G = {
+    side: F.side, W: F.W, D: F.D, L: F.L,
+    p: (u, v) => toWorld(X, F.x(u, v), F.z(u, v)),
+    x: (u, v) => G.p(u, v)[0],
+    z: (u, v) => G.p(u, v)[1],
+    rect(u0, v0, u1, v1) {
+      const c = [G.p(u0, v0), G.p(u1, v0), G.p(u0, v1), G.p(u1, v1)], xs = c.map((p) => p[0]), zs = c.map((p) => p[1]);
+      return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+    },
+    dir(du, dv) {
+      const [x, z] = F.dir(du, dv);
+      return [x * X.c + z * X.s, -x * X.s + z * X.c];
+    },
+    yaw(du, dv) {
+      const d = G.dir(du, dv);
+      return Math.atan2(d[0], d[1]);
+    },
+  };
+  return G;
 }
 
 // a wall face in a frame. n = the way it faces: 'f' (-v, to the street), 'b' (+v), 'l' (-u), 'r' (+u);
@@ -148,10 +190,24 @@ export function lreveal(gb, F, n, c, h, depth, colr, sill = true) {
 }
 // a box sticking out of (o > 0) or sunk into (o < 0) a wall face
 export function pbox(gb, F, n, c, a0, a1, y0, y1, o0, o1, colr) {
-  if (n === 'f') F.box(gb, a0, y0, c - o1, a1, y1, c - o0, colr);
-  else if (n === 'b') F.box(gb, a0, y0, c + o0, a1, y1, c + o1, colr);
-  else if (n === 'l') F.box(gb, c - o1, y0, a0, c - o0, y1, a1, colr);
-  else F.box(gb, c + o0, y0, a0, c + o1, y1, a1, colr);
+  // (the side against the wall is never seen)
+  const opt = Math.abs(o0) < 0.03 ? { skip: F.ws({ f: 'b', b: 'f', l: 'r', r: 'l' }[n]) } : undefined;
+  if (n === 'f') F.box(gb, a0, y0, c - o1, a1, y1, c - o0, colr, opt);
+  else if (n === 'b') F.box(gb, a0, y0, c + o0, a1, y1, c + o1, colr, opt);
+  else if (n === 'l') F.box(gb, c - o1, y0, a0, c - o0, y1, a1, colr, opt);
+  else F.box(gb, c + o0, y0, a0, c + o1, y1, a1, colr, opt);
+}
+// a flat board on a wall: only its face, and the edges that can be seen (l, r along the wall, t, b)
+export function plate(gb, F, n, c, a0, a1, y0, y1, o, colr, edges = '') {
+  const k = n === 'f' || n === 'l' ? -1 : 1, c1 = c + k * o, lo = Math.min(c, c1), hi = Math.max(c, c1), along = n === 'f' || n === 'b';
+  lwall(gb, F, n, c1, a0, a1, y0, y1, null, colr, 0.5);
+  if (edges.includes('l')) lwall(gb, F, along ? 'l' : 'f', a0, lo, hi, y0, y1, null, colr, 0.5);
+  if (edges.includes('r')) lwall(gb, F, along ? 'r' : 'b', a1, lo, hi, y0, y1, null, colr, 0.5);
+  for (const e of 'tb')
+    if (edges.includes(e)) {
+      const R = along ? F.rect(a0, lo, a1, hi) : F.rect(lo, a0, hi, a1);
+      gb.flat(R.x0, R.z0, R.x1, R.z1, e === 't' ? y1 : y0, 0.5, colr, e === 'b');
+    }
 }
 const inward = (n) => (n === 'f' || n === 'l' ? 1 : -1);
 // a quad given by local points [u, y, v]
@@ -218,10 +274,16 @@ function addDoor(city, F, n, c, a0, a1, y, h, t, type, colr, opts = {}) {
   const k = inward(n);
   const cm = c + k * t * 0.5;
   const along = n === 'f' || n === 'b';
-  const A = along ? F.p(a0, cm) : F.p(cm, a0), B = along ? F.p(a1, cm) : F.p(cm, a1);
-  const inDir = along ? F.dir(0, k) : F.dir(k, 0);
+  let A = along ? F.p(a0, cm) : F.p(cm, a0), B = along ? F.p(a1, cm) : F.p(cm, a1);
+  let inDir = along ? F.dir(0, k) : F.dir(k, 0);
   const R = along ? F.rect(a0, c, a1, c + k * t) : F.rect(c, a0, c + k * t, a1);
   const box = city.addBox(R.x0, R.z0, R.x1, R.z1, y + h);
+  const X = placeNow(), up = X ? X.y : 0;
+  if (X) {
+    [A, B] = [toWorld(X, ...A), toWorld(X, ...B)];
+    inDir = [inDir[0] * X.c + inDir[1] * X.s, -inDir[0] * X.s + inDir[1] * X.c];
+    y += up;
+  }
   const door = {
     a: A, b: B, inDir, y, h, w: a1 - a0, type, color: colr, auto: !!opts.auto, double: !!opts.double, open: 0, target: 0, box,
     x: (A[0] + B[0]) / 2, z: (A[1] + B[1]) / 2, unit: null, id: city.doors.length,
@@ -231,9 +293,21 @@ function addDoor(city, F, n, c, a0, a1, y, h, t, type, colr, opts = {}) {
 }
 
 function addUnit(city, F, U) {
-  U.F = F;
+  // F: out in the world (people, police, the story); FL: in the building's own place X (walls, furniture)
+  const X = placeNow();
+  U.FL = F;
+  U.X = X;
+  U.F = worldFrame(F, X);
+  U.rect = U.F.rect(U.u0, U.v0, U.u1, U.v1);
   U.id = city.units.length;
-  U.rect = F.rect(U.u0, U.v0, U.u1, U.v1);
+  shell(city, U);
+  // from here on heights are heights in the world
+  const up = X ? X.y : 0;
+  U.y += up;
+  for (const o of U.open) {
+    o.y0 += up;
+    o.y1 += up;
+  }
   U.cx = (U.rect.x0 + U.rect.x1) / 2;
   U.cz = (U.rect.z0 + U.rect.z1) / 2;
   for (const d of U.doors) d.unit = U;
@@ -241,9 +315,18 @@ function addUnit(city, F, U) {
   return U;
 }
 
+// is (x, z) inside the unit's outline?
+export function inUnit(U, x, z, pad = 0.05) {
+  const R = U.rect;
+  if (x <= R.x0 - pad || x >= R.x1 + pad || z <= R.z0 - pad || z >= R.z1 + pad) return false;
+  if (!U.X || !U.X.rot) return true;
+  const [lx, lz] = toLocal(U.X, x, z), [u, v] = U.FL.uv(lx, lz);
+  return u > U.u0 - pad && u < U.u1 + pad && v > U.v0 - pad && v < U.v1 + pad;
+}
+
 // floor, ceiling and the inside of the walls of a unit's rooms (with holes for windows and doorways)
 export function shell(city, U) {
-  const H = city.hm, F = U.F;
+  const H = city.hm, F = U.FL || U.F;
   const wall = city.bucket(H.wall);
   const y0 = U.y, y1 = U.y + U.h;
   const eps = 0.02;
@@ -275,7 +358,7 @@ export function shell(city, U) {
         let a = a0;
         const cuts = hs.map((h) => [h[0], h[1]]).sort((p, q) => p[0] - q[0]);
         for (const [h0, h1] of [...cuts, [a1, a1]]) {
-          if (h0 > a + 0.05) pbox(city.trim, F, { b: 'f', f: 'b', r: 'l', l: 'r' }[n], c, a, h0, y0, y0 + 0.09, -0.02, 0, sc);
+          if (h0 > a + 0.05) plate(city.fine, F, n, c, a, h0, y0, y0 + 0.09, 0.02, sc, 't');
           a = Math.max(a, h1);
         }
       };
@@ -298,25 +381,35 @@ export function windowAt(city, F, n, c, a, w, y0, y1, o) {
   const H = city.hm;
   const t = o.t ?? WALL_T;
   const fc = col(o.frame || '#f6f4ee');
-  lreveal(city.trim, F, n, c, [a - w / 2, a + w / 2, y0, y1], t, fc);
+  lreveal(city.fine, F, n, c, [a - w / 2, a + w / 2, y0, y1], t, fc);
   const gm = o.clear ? H.glass : o.lit ? H.glassLit : H.glassDark;
   const k = inward(n);
   lwall(city.bucket(gm), F, n, c + k * t * (o.clear ? 0.5 : 0.35), a - w / 2, a + w / 2, y0, y1, null, null);
   if (o.trim === false) return;
-  const fw = 0.08;
-  pbox(city.trim, F, n, c, a - w / 2 - fw, a - w / 2, y0 - fw, y1 + fw, -0.01, 0.05, fc);
-  pbox(city.trim, F, n, c, a + w / 2, a + w / 2 + fw, y0 - fw, y1 + fw, -0.01, 0.05, fc);
-  pbox(city.trim, F, n, c, a - w / 2, a + w / 2, y1, y1 + fw, -0.01, 0.05, fc);
-  pbox(city.trim, F, n, c, a - w / 2 - 0.12, a + w / 2 + 0.12, y0 - 0.07, y0, -0.01, 0.13, fc);
-  // glazing bars at the glass
-  const g0 = -t * 0.5 - 0.025, g1 = -t * 0.5 + 0.025;
-  if (w > 0.9) pbox(city.trim, F, n, c, a - 0.025, a + 0.025, y0, y1, g0, g1, fc);
-  if (y1 - y0 > 1.1) pbox(city.trim, F, n, c, a - w / 2, a + w / 2, y0 + (y1 - y0) * 0.62, y0 + (y1 - y0) * 0.62 + 0.05, g0, g1, fc);
+  const fw = 0.08, g = city.fine, L0 = a - w / 2, L1 = a + w / 2;
+  plate(g, F, n, c, L0 - fw, L0, y0 - fw, y1 + fw, 0.05, fc, 'l');
+  plate(g, F, n, c, L1, L1 + fw, y0 - fw, y1 + fw, 0.05, fc, 'r');
+  plate(g, F, n, c, L0, L1, y1, y1 + fw, 0.05, fc, 't');
+  plate(g, F, n, c, L0 - 0.12, L1 + 0.12, y0 - 0.07, y0, 0.13, fc, 'lrtb');
+  // glazing bars at the glass (seen from both sides when you can look in)
+  const ym = y0 + (y1 - y0) * 0.62, back = { f: 'b', b: 'f', l: 'r', r: 'l' }[n];
+  const bar = (p0, p1, q0, q1) => {
+    plate(g, F, n, c, p0, p1, q0, q1, -t * 0.5 + 0.03, fc);
+    if (o.clear) lwall(g, F, back, c + k * (t * 0.5 + 0.03), p0, p1, q0, q1, null, fc);
+  };
+  if (w > 0.9) bar(a - 0.025, a + 0.025, y0, y1);
+  if (y1 - y0 > 1.1) bar(L0, L1, ym, ym + 0.05);
   if (o.shutters) {
     const sc = col(o.shutters), sw = Math.min(0.55, w * 0.45);
-    pbox(city.trim, F, n, c, a - w / 2 - fw - 0.04 - sw, a - w / 2 - fw - 0.04, y0 - 0.04, y1 + 0.04, 0, 0.05, sc);
-    pbox(city.trim, F, n, c, a + w / 2 + fw + 0.04, a + w / 2 + fw + 0.04 + sw, y0 - 0.04, y1 + 0.04, 0, 0.05, sc);
+    plate(g, F, n, c, L0 - fw - 0.04 - sw, L0 - fw - 0.04, y0 - 0.04, y1 + 0.04, 0.05, sc, 'lr');
+    plate(g, F, n, c, L1 + fw + 0.04, L1 + fw + 0.04 + sw, y0 - 0.04, y1 + 0.04, 0.05, sc, 'lr');
   }
+}
+
+// a fence or a railing from (u0, v0) to (u1, v1): one flat piece, us = how many times the picture repeats per metre
+function railTo(city, mat, F, u0, v0, u1, v1, y0, y1, colr, us) {
+  const P = F.p(u0, v0), Q = F.p(u1, v1);
+  city.bucket(mat).wall(P[0], P[1], Q[0], Q[1], y0, y1, 0, us, 1 / (y1 - y0), 0, colr);
 }
 
 // ------------------------------------------------------------------ pitched roofs
@@ -396,7 +489,7 @@ const ROOFS = [['tiles', '#c0643a'], ['tiles', '#b5532c'], ['tiles', '#cf7a4a'],
 const WALL_INSIDE = ['#f4efe6', '#e9f0ec', '#f6e9dc', '#e8eef5', '#fbf3e4', '#f0e6ef', '#eef0e2', '#fdf6ec'];
 const FLOOR_WOOD = ['#c8955a', '#a8764a', '#d9b07a', '#8a5a3a', '#e0c49a'];
 
-export function house(city, L, r) {
+export function house(city, L, r, opts = {}) {
   const side = L.street[0];
   const F = frame(L, side);
   const W = F.W, D = F.D;
@@ -409,8 +502,8 @@ export function house(city, L, r) {
     sm = (W - 14) / 2;
     hw = 14;
   }
-  const sb = r.range(3.6, 4.8);
-  const hd = clamp(Math.min(D - sb - 1.2, r.range(8.5, 11.5)), 7, 12);
+  const sb = opts.sb || r.range(3.6, 4.8);
+  const hd = clamp(Math.min(D - sb - 0.8, r.range(8.5, 11.5)), 7, 12);
   const hu0 = sm, hu1 = sm + hw, hv0 = sb, hv1 = sb + hd;
   const floors = hw * hd > 90 && r() < 0.55 ? 2 : 1;
   const fy = 0.45, storey = 3.1, ceil = 2.85;
@@ -522,29 +615,29 @@ export function house(city, L, r) {
   pbox(city.trim, F, 'r', hu1, hv0, hv1, 0.15, fy, 0, 0.04, plinth);
   void pcut;
   // corner boards and a band between the floors
-  for (const [u, v] of [[hu0, hv0], [hu1, hv0], [hu0, hv1], [hu1, hv1]]) F.box(city.trim, u - 0.07, fy, v - 0.07, u + 0.07, wallTop, v + 0.07, tc);
+  for (const [u, v] of [[hu0, hv0], [hu1, hv0], [hu0, hv1], [hu1, hv1]]) F.box(city.fine, u - 0.07, fy, v - 0.07, u + 0.07, wallTop, v + 0.07, tc);
   if (floors === 2) {
     const yb = fy + storey - 0.1;
-    pbox(city.trim, F, 'f', hv0, hu0, hu1, yb, yb + 0.16, 0, 0.05, tc);
-    pbox(city.trim, F, 'b', hv1, hu0, hu1, yb, yb + 0.16, 0, 0.05, tc);
-    pbox(city.trim, F, 'l', hu0, hv0, hv1, yb, yb + 0.16, 0, 0.05, tc);
-    pbox(city.trim, F, 'r', hu1, hv0, hv1, yb, yb + 0.16, 0, 0.05, tc);
+    pbox(city.fine, F, 'f', hv0, hu0, hu1, yb, yb + 0.16, 0, 0.05, tc);
+    pbox(city.fine, F, 'b', hv1, hu0, hu1, yb, yb + 0.16, 0, 0.05, tc);
+    pbox(city.fine, F, 'l', hu0, hv0, hv1, yb, yb + 0.16, 0, 0.05, tc);
+    pbox(city.fine, F, 'r', hu1, hv0, hv1, yb, yb + 0.16, 0, 0.05, tc);
   }
   const wallC = { f: hv0, b: hv1, l: hu0, r: hu1 };
   for (const w of wins) windowAt(city, F, w.n, wallC[w.n], w.a, w.w, w.y0, w.y1, { clear: w.clear, lit: w.lit, frame: trimCol, shutters: w.w > 0.9 ? shutters : null });
   // front door: reveal, frame, a little light
-  lreveal(city.trim, F, 'f', hv0, [dc - dw / 2, dc + dw / 2, fy, fy + dh], t, tc, false);
-  pbox(city.trim, F, 'f', hv0, dc - dw / 2 - 0.12, dc - dw / 2, fy, fy + dh + 0.12, -0.01, 0.06, tc);
-  pbox(city.trim, F, 'f', hv0, dc + dw / 2, dc + dw / 2 + 0.12, fy, fy + dh + 0.12, -0.01, 0.06, tc);
-  pbox(city.trim, F, 'f', hv0, dc - dw / 2 - 0.2, dc + dw / 2 + 0.2, fy + dh + 0.12, fy + dh + 0.26, -0.01, 0.09, tc);
+  lreveal(city.fine, F, 'f', hv0, [dc - dw / 2, dc + dw / 2, fy, fy + dh], t, tc, false);
+  pbox(city.fine, F, 'f', hv0, dc - dw / 2 - 0.12, dc - dw / 2, fy, fy + dh + 0.12, -0.01, 0.06, tc);
+  pbox(city.fine, F, 'f', hv0, dc + dw / 2, dc + dw / 2 + 0.12, fy, fy + dh + 0.12, -0.01, 0.06, tc);
+  pbox(city.fine, F, 'f', hv0, dc - dw / 2 - 0.2, dc + dw / 2 + 0.2, fy + dh + 0.12, fy + dh + 0.26, -0.01, 0.09, tc);
   pbox(city.neonTubes, F, 'f', hv0, dc + dw / 2 + 0.28, dc + dw / 2 + 0.4, fy + 1.85, fy + 2.05, 0, 0.12, col('#ffd9a0'));
   const door = addDoor(city, F, 'f', hv0, dc - dw / 2, dc + dw / 2, fy, dh, t, 'wood', doorCol);
   // garage door: panels set into the opening
   if (gd) {
-    lreveal(city.trim, F, 'f', hv0, gd, t, tc, false);
+    lreveal(city.fine, F, 'f', hv0, gd, t, tc, false);
     const gc = col(r() < 0.6 ? '#f4f2ec' : trimCol);
-    pbox(city.trim, F, 'f', hv0, gd[0], gd[1], gd[2], gd[3], -0.16, -0.1, gc);
-    for (let k = 1; k < 4; k++) pbox(city.trim, F, 'f', hv0, gd[0] + 0.05, gd[1] - 0.05, gd[2] + k * 0.57, gd[2] + k * 0.57 + 0.04, -0.1, -0.08, gc.clone().multiplyScalar(0.85));
+    pbox(city.fine, F, 'f', hv0, gd[0], gd[1], gd[2], gd[3], -0.16, -0.1, gc);
+    for (let k = 1; k < 4; k++) pbox(city.fine, F, 'f', hv0, gd[0] + 0.05, gd[1] - 0.05, gd[2] + k * 0.57, gd[2] + k * 0.57 + 0.04, -0.1, -0.08, gc.clone().multiplyScalar(0.85));
   }
 
   // ---- roof
@@ -610,13 +703,9 @@ export function house(city, L, r) {
     if (r() < 0.6) {
       const rail = (u0, u1, v0, v1) => {
         if (Math.abs(u1 - u0) + Math.abs(v1 - v0) < 0.3) return;
-        F.box(city.trim, Math.min(u0, u1) - 0.04, fy + 0.86, Math.min(v0, v1) - 0.04, Math.max(u0, u1) + 0.04, fy + 0.93, Math.max(v0, v1) + 0.04, tc);
-        F.box(city.trim, Math.min(u0, u1) - 0.03, fy + 0.1, Math.min(v0, v1) - 0.03, Math.max(u0, u1) + 0.03, fy + 0.15, Math.max(v0, v1) + 0.03, tc);
-        const len = Math.hypot(u1 - u0, v1 - v0), n = Math.floor(len / 0.22);
-        for (let k = 1; k < n; k++) {
-          const u = lerp(u0, u1, k / n), v = lerp(v0, v1, k / n);
-          F.box(city.trim, u - 0.025, fy + 0.15, v - 0.025, u + 0.025, fy + 0.86, v + 0.025, tc, { top: false });
-        }
+        F.box(city.fine, Math.min(u0, u1) - 0.04, fy + 0.86, Math.min(v0, v1) - 0.04, Math.max(u0, u1) + 0.04, fy + 0.93, Math.max(v0, v1) + 0.04, tc);
+        F.box(city.fine, Math.min(u0, u1) - 0.03, fy + 0.1, Math.min(v0, v1) - 0.03, Math.max(u0, u1) + 0.03, fy + 0.15, Math.max(v0, v1) + 0.03, tc);
+        railTo(city, H.bars, F, u0, v0, u1, v1, fy + 0.13, fy + 0.88, tc, 1.1);
         const Rr = F.rect(Math.min(u0, u1) - 0.05, Math.min(v0, v1) - 0.05, Math.max(u0, u1) + 0.05, Math.max(v0, v1) + 0.05);
         city.addBox(Rr.x0, Rr.z0, Rr.x1, Rr.z1, fy + 0.95);
       };
@@ -648,6 +737,13 @@ export function house(city, L, r) {
   if (gd) {
     const dr = F.rect(gd[0] - 0.1, 0, gd[1] + 0.1, hv0);
     sw.flat(dr.x0, dr.z0, dr.x1, dr.z1, 0.18, 0.25);
+    // somebody's car on the drive
+    if (opts.parked && sb > 6) city.parking.push({ x: F.x((gd[0] + gd[1]) / 2, hv0 - 3), z: F.z((gd[0] + gd[1]) / 2, hv0 - 3), rot: F.yaw(0, -1) });
+  }
+  // steps from the path down to the pavement, where the lot lies higher than the street
+  if (placeNow() && placeNow().y && city.steps) {
+    const o = F.dir(0, -1);
+    city.steps(F.x(dc, 0), F.z(dc, 0), o[0], o[1], 1.5, 0.15);
   }
   const fence = r();
   const gaps = [[dc - 0.75, dc + 0.75]];
@@ -668,13 +764,7 @@ export function house(city, L, r) {
       } else {
         // white picket fence
         const pc = col('#f7f5ef');
-        F.box(city.trim, fa, 0.55, fv0 + 0.03, fb, 0.62, fv1 - 0.03, pc);
-        F.box(city.trim, fa, 0.3, fv0 + 0.03, fb, 0.36, fv1 - 0.03, pc);
-        const n = Math.floor((fb - fa) / 0.2);
-        for (let k = 0; k <= n; k++) {
-          const u = lerp(fa + 0.04, fb - 0.04, n ? k / n : 0.5);
-          F.box(city.trim, u - 0.04, 0.15, fv0 + 0.05, u + 0.04, 0.9, fv0 + 0.08, pc, { top: true });
-        }
+        railTo(city, H.fence, F, fa, fv0 + 0.06, fb, fv0 + 0.06, 0.15, 0.95, pc, 1.25);
       }
       const Rf = F.rect(fa, fv0 - 0.05, fb, fv1 + 0.05);
       city.addBox(Rf.x0, Rf.z0, Rf.x1, Rf.z1, 0.95);
@@ -684,16 +774,16 @@ export function house(city, L, r) {
   // mailbox by the path
   {
     const u = dc + 1.0, v = 0.5;
-    F.box(city.trim, u - 0.04, 0.15, v - 0.04, u + 0.04, 1.05, v + 0.04, col('#4a4a4a'));
-    F.box(city.trim, u - 0.14, 1.05, v - 0.25, u + 0.14, 1.3, v + 0.2, col(r.pick(['#1d3557', '#2a2a2a', '#b5281e', '#ffffff'])));
+    F.box(city.fine, u - 0.04, 0.15, v - 0.04, u + 0.04, 1.05, v + 0.04, col('#4a4a4a'));
+    F.box(city.fine, u - 0.14, 1.05, v - 0.25, u + 0.14, 1.3, v + 0.2, col(r.pick(['#1d3557', '#2a2a2a', '#b5281e', '#ffffff'])));
   }
   // shrubs along the front of the house
   for (let u = hu0 + 0.5; u < hu1 - 0.4; u += r.range(0.9, 1.5)) {
     if (Math.abs(u - dc) < 2.0 || (gd && u > gd[0] - 0.4 && u < gd[1] + 0.4)) continue;
     const s = r.range(0.35, 0.55);
     const [x, z] = F.p(u, hv0 - 0.6);
-    city.trim.ball(x, 0.17 + s * 0.7, z, s, s * 0.85, s, col(r.pick(['#3c7a3a', '#4f8f3f', '#2f6a3a', '#5a9a4a']), 0.1, r), 6);
-    if (r() < 0.3) city.trim.ball(x + 0.1, 0.17 + s * 1.3, z, 0.08, 0.08, 0.08, col(r.pick(['#ff6fa0', '#ffd23f', '#ff8c42', '#ffffff'])), 4);
+    city.fine.ball(x, 0.17 + s * 0.7, z, s, s * 0.85, s, col(r.pick(['#3c7a3a', '#4f8f3f', '#2f6a3a', '#5a9a4a']), 0.1, r), 6);
+    if (r() < 0.3) city.fine.ball(x + 0.1, 0.17 + s * 1.3, z, 0.08, 0.08, 0.08, col(r.pick(['#ff6fa0', '#ffd23f', '#ff8c42', '#ffffff'])), 4);
   }
   if (r() < 0.6) {
     const u = r() < 0.5 ? 1.3 : W - 1.3;
@@ -706,8 +796,8 @@ export function house(city, L, r) {
   {
     const n = garage === 'l' ? 'r' : 'l';
     const u = n === 'l' ? hu0 - 0.55 : hu1 + 0.55, v = hv1 - 1.5;
-    F.box(city.trim, u - 0.4, 0.17, v - 0.45, u + 0.4, 0.9, v + 0.45, col('#c9cbcd'));
-    F.box(city.trim, u - 0.3, 0.9, v - 0.35, u + 0.3, 0.92, v + 0.35, col('#55595c'));
+    F.box(city.fine, u - 0.4, 0.17, v - 0.45, u + 0.4, 0.9, v + 0.45, col('#c9cbcd'));
+    F.box(city.fine, u - 0.3, 0.9, v - 0.35, u + 0.3, 0.92, v + 0.35, col('#55595c'));
     const [x, z] = F.p(u, v);
     city.addCircle(x, z, 0.55, 1);
   }
@@ -718,7 +808,7 @@ export function house(city, L, r) {
     u0: iu0, v0: iv0, u1: iu1, v1: iv1, y: fy, h: ceil, rooms, ways, open, doors: [door], flip, seed: Math.floor(r() * 1e9),
     backRooms: backRooms.map(([n, a, b]) => ({ n, a, b })), vb, dc, wallCol,
   });
-  shell(city, U);
+  void U;
   // collision: walls, partitions and the roof
   const passages = [{ u0: dc - dw / 2, v0: hv0 - 0.01, u1: dc + dw / 2, v1: iv0 + 0.01 }];
   for (const w of ways) passages.push({ u0: w.c0, v0: vb - 0.01, u1: w.c1, v1: vb + PART_T + 0.01 });
@@ -730,7 +820,7 @@ export function house(city, L, r) {
 // ------------------------------------------------------------------ shop fronts and entrances
 // the ground floor band on the street side: shops, apartment entrances, hotel and office lobbies.
 // segs: [{a0, a1, type: 'shop'|'lobby'|'hotel'|'office', depth, sub?, name?}]
-export function frontBand(city, F, r, { top, segs, bandCol, frameCol = '#2b2b2b', sign = true, deco = false }) {
+export function frontBand(city, F, r, { top, segs, bandCol, frameCol = '#2b2b2b', sign = true, deco = false, blind = [] }) {
   const H = city.hm, t = WALL_T;
   const holes = [];
   const bc = col(bandCol), fc = col(frameCol);
@@ -800,6 +890,13 @@ export function frontBand(city, F, r, { top, segs, bandCol, frameCol = '#2b2b2b'
     U.rooms = [{ u0: U.u0, v0: U.v0, u1: U.u1, v1: U.v1, floor: s.floor || 'tile', floorCol: s.floorCol || '#ffffff', wall: s.wall || '#f2eee6', ceil: '#f7f5f0', skirt: s.type === 'lobby' ? '#6b5a4a' : null }];
     units.push(U);
   }
+  // stretches without a shop of their own (the side of the shop on the corner): tall dark windows
+  for (const [ba, bb] of blind) {
+    const n = Math.floor((bb - ba - 0.8) / 2.3);
+    if (n < 1) continue;
+    const st = (bb - ba) / n;
+    for (let k = 0; k < n; k++) holes.push([ba + st * k + 0.4, ba + st * (k + 1) - 0.4, 0.8, winTop, 'blind']);
+  }
   // the band wall with all the holes, the reveals and the glass
   lwall(city.bucket(H.plaster), F, 'f', 0, 0, F.W, 0.15, top, holes.map((h) => h.slice(0, 4)), bc);
   // a darker plinth along the bottom (not across the doors)
@@ -812,33 +909,70 @@ export function frontBand(city, F, r, { top, segs, bandCol, frameCol = '#2b2b2b'
     }
   }
   for (const h of holes) {
-    lreveal(city.trim, F, 'f', 0, h.slice(0, 4), t, fc, h[4] !== 'door');
+    lreveal(city.fine, F, 'f', 0, h.slice(0, 4), t, fc, h[4] !== 'door');
+    if (h[4] === 'blind') lwall(city.bucket(r() < 0.5 ? H.glassLit : H.glassDark), F, 'f', t * 0.45, h[0], h[1], h[2], h[3], null, null);
     if (h[4] === 'win') {
       lwall(glassG, F, 'f', t * 0.45, h[0], h[1], h[2], h[3], null, null);
       // thin frame where the glass meets the reveal
-      pbox(city.trim, F, 'f', 0, h[0], h[1], h[2], h[2] + 0.06, -t * 0.5, -t * 0.4, fc);
-      pbox(city.trim, F, 'f', 0, h[0], h[1], h[3] - 0.05, h[3], -t * 0.5, -t * 0.4, fc);
+      pbox(city.fine, F, 'f', 0, h[0], h[1], h[2], h[2] + 0.06, -t * 0.5, -t * 0.4, fc);
+      pbox(city.fine, F, 'f', 0, h[0], h[1], h[3] - 0.05, h[3], -t * 0.5, -t * 0.4, fc);
     }
   }
   for (const U of units) {
     addUnit(city, F, U);
-    shell(city, U);
   }
   return units;
+}
+
+// a rectangle in frame G, seen from frame F of the same building
+function inFrame(F, G, u0, v0, u1, v1) {
+  const a = F.uv(...G.p(u0, v0)), b = F.uv(...G.p(u1, v1));
+  return { u0: Math.min(a[0], b[0]), v0: Math.min(a[1], b[1]), u1: Math.max(a[0], b[0]), v1: Math.max(a[1], b[1]) };
+}
+// real shops along the other streets of a building too, in what room is left behind the ones already there
+export function sideShops(city, L, units, sides, r, { top, bandCol, frameCol, sign = true }) {
+  const out = [];
+  for (const side of sides) {
+    const G = frame(L, side);
+    const used = [...units, ...out].map((U) => inFrame(G, U.FL, U.u0 - 0.2, U.v0 - 0.2, U.u1 + 0.2, U.v1 + 0.2));
+    // the longest free stretch along this street
+    let best = [0, 0], a = 0;
+    const cuts = used.filter((q) => q.v0 < 5.6).map((q) => [q.u0, q.u1]).sort((p, q) => p[0] - q[0]);
+    for (const [c0, c1] of [...cuts, [G.W, G.W]]) {
+      if (c0 - a > best[1] - best[0]) best = [a, c0];
+      a = Math.max(a, c1);
+    }
+    [a] = best;
+    const b = Math.min(G.W, best[1]);
+    let segs = [];
+    if (b - a >= 5) {
+      let depth = Math.min(G.D - 0.6, r.range(8.5, 10.5));
+      for (const q of used) if (q.u1 > a && q.u0 < b) depth = Math.min(depth, q.v0);
+      const n = b - a > 19 ? 2 : 1;
+      for (let k = 0; k < n; k++) {
+        const sub = r.pick(SHOP_KINDS);
+        segs.push({ a0: a + ((b - a) * k) / n, a1: a + ((b - a) * (k + 1)) / n, type: 'shop', sub, depth, ...shopLook(sub, r) });
+      }
+    }
+    const blind = segs.length ? [[0, a], [b, G.W]] : [[0, G.W]];
+    out.push(...frontBand(city, G, r, { top, segs, bandCol, frameCol, sign, blind: blind.filter(([p, q]) => q - p > 2.4) }));
+  }
+  return out;
 }
 
 // collision for a building whose ground floor has units along its street side
 function bandSolids(city, F, units, ceilY, top) {
   const holes = [];
   for (const U of units) {
-    holes.push({ u0: U.u0, v0: U.v0, u1: U.u1, v1: U.v1 });
     const d = U.door;
-    holes.push({ u0: d.dc - d.dw / 2, v0: -0.01, u1: d.dc + d.dw / 2, v1: U.v0 + 0.01 });
+    holes.push(inFrame(F, U.FL, U.u0, U.v0, U.u1, U.v1), inFrame(F, U.FL, d.dc - d.dw / 2, -0.01, d.dc + d.dw / 2, U.v0 + 0.01));
   }
   return solids(city, F, { u0: 0, v0: 0, u1: F.W, v1: F.D }, holes, ceilY, { y0: ceilY, h: top });
 }
 // the floors you can go up to from an apartment lobby (made by floors.js when you get there)
 function upstairs(units, bld) {
+  const X = placeNow();
+  if (X) for (const l of bld.levels) l.y += X.y;
   for (const U of units) {
     if (U.kind !== 'lobby') continue;
     U.bld = bld;
@@ -890,10 +1024,12 @@ function shopLook(sub, r) {
 const BANDS = ['#2b2b2b', '#1f3a2f', '#f4f1ea', '#7a2e2e', '#1d3557', '#e8dcc4', '#2f5d62', '#ffffff', '#4a3a2a'];
 
 // a regular building (flats over shops) gets real shop fronts on its main street side
-export function shopsOnFront(city, L, r, { shopTop, bandCol, lobby = false, guns = false }) {
+export function shopsOnFront(city, L, r, { shopTop, bandCol, lobby = false, guns = false, sides = null }) {
   const F = frame(L, L.street[0]);
   const segs = shopSegs(F.W, r, { lobby, D: F.D, depth: Math.min(F.D - 1, r.range(8.5, 11)), guns });
-  const units = frontBand(city, F, r, { top: shopTop, segs, bandCol: bandCol || r.pick(BANDS), frameCol: r.pick(['#2b2b2b', '#f4f1ea', '#3a3a3a', '#1f3a2f']) });
+  const look = { top: shopTop, bandCol: bandCol || r.pick(BANDS), frameCol: r.pick(['#2b2b2b', '#f4f1ea', '#3a3a3a', '#1f3a2f']) };
+  const units = frontBand(city, F, r, { ...look, segs });
+  units.push(...sideShops(city, L, units, (sides || L.street).slice(1), r, look));
   return { F, units };
 }
 export function finishBand(city, F, units, ceilY, top) {
@@ -908,7 +1044,7 @@ export function walkup(city, L, r) {
   const top = shopTop + floors * fh;
   const mat = r.pick(city.fac.brick);
   const others = L.street.slice(1);
-  city.prism(L.x0, L.z0, L.x1, L.z1, base, top, mat, { shops: others, shopMat: r.pick(city.shopMats), shopTop, r, skip: [side], fixedU: true });
+  city.prism(L.x0, L.z0, L.x1, L.z1, base, top, mat, { shopTop, r, skip: L.street, fixedU: true });
   const { F, units } = shopsOnFront(city, L, r, { shopTop, lobby: true });
   city.cornice(L, side, shopTop, r, '#e9e2d4');
   for (const f of others) city.cornice(L, f, shopTop, r, '#e9e2d4');
@@ -971,8 +1107,7 @@ function fireEscape(city, F, uA, uB, y0, floors, fh, r) {
       F.box(g, u, y + 0.95, -dep, u + 0.04, y + 1.0, 0, c);
       F.box(g, u, y, -dep, u + 0.04, y + 1.0, -dep + 0.04, c);
     }
-    const bar = city.q.low ? 0.4 : 0.2;
-    for (let u = uA + bar; u < uB - 0.1; u += bar) F.box(g, u, y, -dep + 0.01, u + 0.02, y + 0.95, -dep + 0.03, c, { top: false });
+    railTo(city, city.hm.bars, F, uA, -dep + 0.02, uB, -dep + 0.02, y, y + 0.95, c, 0.9);
     // a steep flight of steps down to the landing below
     if (k > 0) {
       const run = 2.3, ua = uA + 0.35, vb = -dep + 0.08, va = -dep + 0.62;
@@ -1025,11 +1160,12 @@ export function panelBlock(city, L, r, { enter = true } = {}) {
   let units = [];
   const gTop = base + podFl;
   if (enter && L.street.length) {
-    city.prism(L.x0, L.z0, L.x1, L.z1, base, podTop, podMat, { shopTop: gTop, skip: [side], shops: [], r });
+    city.prism(L.x0, L.z0, L.x1, L.z1, base, podTop, podMat, { shopTop: gTop, skip: L.street, r });
     const segs = shopSegs(W, r, { lobby: true, D, depth: Math.min(D - 1, r.range(8, 10)) });
-    units = frontBand(city, F, r, { top: gTop, segs, bandCol: podMat.userData.wall, frameCol: '#f4f1ea' });
+    const look = { top: gTop, bandCol: podMat.userData.wall, frameCol: '#f4f1ea' };
+    units = frontBand(city, F, r, { ...look, segs });
+    units.push(...sideShops(city, L, units, others, r, look));
   } else city.prism(L.x0, L.z0, L.x1, L.z1, base, podTop, podMat, { r });
-  void others;
   // band between podium and tower
   F.box(city.trim, -0.2, podTop - 0.12, -0.2, W + 0.2, podTop + 0.22, D + 0.2, col('#f2efe8'));
   // tower walls with a column of recessed balconies (loggias) on the street side
@@ -1106,9 +1242,11 @@ export function hotelLobby(city, L, r, { lobbyTop, name, deco }) {
 export function officeLobby(city, L, r, side, shopTop) {
   const F = frame(L, side);
   const depth = Math.min(F.D - 2, 15);
+  const look = { top: shopTop, bandCol: r.pick(['#2a2f35', '#d8d4cc', '#3a3530']), frameCol: '#1f2328' };
   const units = frontBand(city, F, r, {
-    top: shopTop, sign: true, bandCol: r.pick(['#2a2f35', '#d8d4cc', '#3a3530']), frameCol: '#1f2328',
+    ...look, sign: true,
     segs: [{ a0: 0, a1: F.W, type: 'office', depth, floor: 'stone', floorCol: r.pick(['#ffffff', '#efe8dc', '#e4e8ec']), wall: r.pick(['#ece9e2', '#e2e6ea', '#f1ebe0']) }],
   });
+  units.push(...sideShops(city, L, units, ['N', 'S', 'E', 'W'].filter((f) => f !== side), r, look));
   return { F, units };
 }

@@ -97,6 +97,9 @@ Flygvapnet på Fort Palmera kommer efter dig i uppdraget *Sky Thief*, och i frit
 ## Vad finns i staden?
 
 - Många stadsdelar: Mango Heights och North Shore (villor), Coral Quarter, Downtown och Midtown (skyskrapor), **Bayfront** (de allra högsta tornen, runda eller åttkantiga, upp till över 60 våningar, med avsatser, en lysande krona och en spira med rött ljus i toppen), Palm Grove Park, Flamingo Park, Sunset Plaza (foodtrucks), Neon Mile (art deco-hotell med neon), South Point, Harbor Yards (lagerhus och containrar) och **Palmera Arena**, en oval arena med läktare och strålkastare. Staden är mycket större än förut, med fler kvarter åt alla håll och en skyline som syns långt bortifrån. Runt den finns The Glades: ängar, kullar och dungar med träd och palmer.
+- **Backar och höjder:** staden ligger inte längre på en platt skiva. Gatorna går upp och ner för kullarna, husen står på stensatta terrasser med trappor upp till dörren, och bilar, folk, poliser och bråte följer marken.
+- **Bergen runt staden:** norr och söder om rutnätet ligger sju nya områden på höjderna, Vista Hills, Eagle Ridge, Seaview, Cypress Canyon, Laguna Heights, Mirador och Orange Grove. Där slingrar sig vägarna, husen står i alla vinklar längs dem och utsikten räcker till havet. Där finns också små affärer, en stor PALMERA-skylt på en bergssida och en radiomast. Vägarna dit går från stadens avenyer.
+- **Kvarter som inte är rutor:** i villaområdena ligger husen kring små gator, i ring runt en gård eller snett mot gatan, och bland de höga husen finns små torg och indragna fasader.
 - **Motorvägen Palmera Expressway** går runt hela staden: tre filer åt varje håll, mitträcke, vägräcken, gatlyktor, gröna vägskyltar och påfarter från stadens stora avenyer. På östra sidan går den ut över havet på en lång bro på pelare, **Palmera Causeway**. Bilarna kör mycket fortare på motorvägen än inne i stan, och du kan köra där själv.
 - **Flygbasen Fort Palmera** väster om motorvägen, med en egen väg dit: en lång landningsbana med ljus, taxibana, stridsflygplan, skyddsvärn av betong, två hangarer, flygledartorn, högkvarter med flagga, kaserner, verkstad, bränsletankar, radar, vakttorn och ett staket med grind och vaktkur runt alltihop.
 - Strand med parasoller, solstolar, livräddartorn, strandbaren Sandbar och en lång pir.
@@ -109,6 +112,7 @@ Flygvapnet på Fort Palmera kommer efter dig i uppdraget *Sky Thief*, och i frit
 - Människor med skelett och procedurell animation: de håller till höger på trottoaren, väntar på grönt, pratar med varandra, tittar i mobilen, sitter på bänkar och kaféer, solar, badar, joggar, dansar på natten och säljer tacos. De tittar på dig, svarar när du pratar med dem, blir sura om du springer in i dem och hoppar undan om du kör för nära. Kör du på någon i låg fart ramlar hen bara omkull, men i hög fart kastas hen iväg och blir liggande.
 - Trafik som håller sig i filen, stannar vid rödljus, köar och bromsar för fotgängare.
 - Många sorters hus: villor med veranda, staket och tegeltak, tegelhus med brandtrappor och vattentorn, betonghus med balkonger, butiksgator, hotell och kontorstorn.
+- **Alla affärer är riktiga:** det finns över 1 200 affärer, på alla sidor av kvarteren, även längst ner i skyskraporna. Varje skyltfönster med en skylt över är en affär du kan gå in i.
 - Du kan gå in i husen. Villornas ytterdörrar öppnar du med E, affärernas glasdörrar glider upp av sig själva. Inne finns vardagsrum, kök, sovrum, barnrum och badrum, och ett 15-tal sorters affärer: kafé, bageri, pizzeria, diner, glassbar, juicebar, livsmedelsbutik, apotek, klädbutik, bokhandel, blomsteraffär, spelhall, surfbutik, leksaksaffär, elektronikbutik och frisör. Hotell och kontor har reception, trappor och hissar.
 - I affärerna står det personal bakom disken som pratar med dig, gäster sitter vid borden och ibland är någon hemma i villorna.
 - **Flervåningshus:** i trapphusen i tegelhusen och betonghusen kan du ta hissen (en panel med en knapp för varje våning) eller gå uppför trappan, en våning i taget. Uppe finns en korridor med lampor, hissen i ena änden och trapporna i den andra, och dörrar till lägenheterna längs väggarna. Lägenheterna kan du gå in i: vardagsrum med kök, sovrum, barnrum och badrum, och fönster med utsikt över staden. Ibland är någon hemma. Bara våningen du är på finns på riktigt: den byggs när du kommer dit och försvinner när du går därifrån.
@@ -180,6 +184,9 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 ## Filer
 
 - `js/city.js` – staden (kvarter, gator, strand, pir, gångvägar för folk)
+- `js/layout.js` – stadens mått: gatunätet, vattnet, motorvägen och avenyerna ut ur staden
+- `js/terrain.js` – marken: kullarna i staden, bergen runt omkring och hur högt det är på varje plats
+- `js/hills.js` – områdena på höjderna: slingrande vägar, tomter, hus, affärer, lyktor och PALMERA-skylten
 - `js/houses.js` – husen: fasader, tak, dörrar, fönster och rummen man kan gå in i
 - `js/interiors.js` – möbler och inredning (byggs när du kommer nära), dörrar som öppnas och folket inne i husen
 - `js/floors.js` – våningarna i flervåningshusen: korridoren, lägenheterna, deras dörrar och fönster (byggs när du kommer dit)
@@ -214,13 +221,15 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/main.js` – startar allt och kör spelet (och startskärmen)
 - `lib/three.min.js` – three.js r186 (MIT, se `lib/three-LICENSE.txt`)
 
+**En sval telefon:** på mobilen ritas 30 bilder i sekunden (ändra under *Frame rate* i menyn), och bara tio när spelet är pausat. Skuggorna ritas om varannan bild. Bara bilar du kan se ritas, träd och palmer långt bort har färre trianglar, staket och räcken är en enda genomskinlig bild i stället för hundratals pinnar, och små detaljer (fönsterkarmar, lister) ritas bara nära dig. Parkerade bilar som du har lämnat bakom dig flyttas i smyg till gatorna du är på väg mot, så att det räcker med få. Spelet laddar bara ner ett par megabyte och sparar bara dina inställningar och framsteg i webbläsaren.
+
 **Minnet på mobilen:** en iPhone får slut på minne långt innan den blir för långsam, och då stänger Safari av grafiken ("The graphics took a little break") eller hela fliken ("Ett problem uppstod flera gånger"). Därför målas texturerna i halv storlek på mobiler och surfplattor, varje canvas töms så fort bilden ligger på grafikkortet (`tex()` i `js/textures.js`, alla texturer laddas upp medan spelet startar), och stadens stora former släpper sin kopia i JavaScript när de ligger på grafikkortet (`lean()` i `js/geo.js`). En canvas som ritas om medan man spelar (som avgångstavlan) skapas med `tex(c, { dynamic: true })`.
 
 Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/index.html`. Lägg till `?fps` i adressen för att se bilder per sekund, eller `?simple` för de enkla människorna utan kroppsmodellen.
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=16`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=19`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

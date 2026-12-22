@@ -47,6 +47,48 @@ export function tag(id = 0) {
 }
 export const tagNow = () => TAG;
 
+// Where things are built. place({x, z, y, rot}) puts everything that is built next in a frame of its
+// own: turned rot round the y axis and moved to (x, y, z), so a house can be drawn as if it stood at
+// the origin and still end up at any angle on any hill. place(null) goes back to the world.
+// Without a place, everything stands on the ground: setGround(h) gives the height of the land, flat
+// things are draped over it and the rest is lifted to it.
+let PL = null, GROUND = null, DY = 0, BUSY = false;
+export function place(p) {
+  const was = PL;
+  PL = p ? { x: 0, z: 0, y: 0, rot: 0, ...p, c: Math.cos(p.rot || 0), s: Math.sin(p.rot || 0) } : null;
+  return was;
+}
+export const placeNow = () => PL;
+export function setGround(h) {
+  const was = GROUND;
+  GROUND = h;
+  return was;
+}
+export const groundNow = () => (PL ? null : GROUND);
+// from a place's own coordinates to the world, and back
+export const toWorld = (p, x, z) => (p ? [p.x + x * p.c + z * p.s, p.z - x * p.s + z * p.c] : [x, z]);
+export const toLocal = (p, x, z) => (p ? [(x - p.x) * p.c - (z - p.z) * p.s, (x - p.x) * p.s + (z - p.z) * p.c] : [x, z]);
+// the same for a point of a thing that is not in a builder: [x, z, how much to lift it, how much to turn it]
+export function lifted(x, z) {
+  if (PL) return [PL.x + x * PL.c + z * PL.s, PL.z - x * PL.s + z * PL.c, PL.y, PL.rot];
+  return [x, z, GROUND ? GROUND(x, z) : 0, 0];
+}
+const DRAPE = 12; // the size of the ground's triangles in town
+const OFF = 6; // (the grid's lines go through x = 6, 18, 30 ... + n * 84)
+function lift(gb, x, z, fn) {
+  BUSY = true;
+  DY = GROUND(x, z);
+  fn();
+  DY = 0;
+  BUSY = false;
+}
+const cut = (a, b) => {
+  const out = [a];
+  for (let c = Math.ceil((a - OFF + 1e-6) / DRAPE) * DRAPE + OFF; c < b - 1e-6; c += DRAPE) out.push(c);
+  out.push(b);
+  return out;
+};
+
 export class GB {
   constructor(colors = false) {
     this.p = new Grow(Float32Array);
@@ -67,7 +109,16 @@ export class GB {
       }
       this.b.push(TAG);
     }
-    this.p.push(x, y, z);
+    if (PL) {
+      const { c, s } = PL, wx = PL.x + x * c + z * s;
+      z = PL.z - x * s + z * c;
+      x = wx;
+      y += PL.y;
+      const mx = nx * c + nz * s;
+      nz = nz * c - nx * s;
+      nx = mx;
+    }
+    this.p.push(x, y + DY, z);
     this.n.push(nx, ny, nz);
     this.u.push(u, v);
     if (this.c) this.c.push(col ? col.r : 1, col ? col.g : 1, col ? col.b : 1);
@@ -84,14 +135,85 @@ export class GB {
   // vertical wall from P to Q (left to right seen from outside)
   wall(px, pz, qx, qz, y0, y1, u0 = 0, us = 1, vs = 1, v0 = 0, col) {
     const dx = qx - px, dz = qz - pz;
+    if (GROUND && !PL && !BUSY) {
+      if (y1 < 1 && (!dx || !dz) && Math.abs(dx + dz) > 2) return this.kerb(px, pz, qx, qz, y0, y1, u0, us, vs, v0, col);
+      return lift(this, (px + qx) / 2, (pz + qz) / 2, () => this.wall(px, pz, qx, qz, y0, y1, u0, us, vs, v0, col));
+    }
     const len = Math.hypot(dx, dz) || 1;
     const n = [-dz / len, 0, dx / len];
     const u1 = u0 + len * us;
     const va = v0, vb = v0 + (y1 - y0) * vs;
     this.quad([px, y0, pz], [qx, y0, qz], [qx, y1, qz], [px, y1, pz], n, [u0, va], [u1, va], [u1, vb], [u0, vb], col);
   }
+  // a low wall (a kerb) that follows the ground
+  kerb(px, pz, qx, qz, y0, y1, u0, us, vs, v0, col) {
+    const along = Math.abs(qx - px) > Math.abs(qz - pz);
+    const a = along ? px : pz, b = along ? qx : qz, len = Math.abs(b - a);
+    const cs = cut(Math.min(a, b), Math.max(a, b));
+    if (b < a) cs.reverse();
+    const n = [-(qz - pz) / len, 0, (qx - px) / len];
+    BUSY = true;
+    for (let i = 0; i < cs.length - 1; i++) {
+      const [ax, az, bx, bz] = along ? [cs[i], pz, cs[i + 1], pz] : [px, cs[i], px, cs[i + 1]];
+      const ga = GROUND(ax, az), gb = GROUND(bx, bz), ua = u0 + Math.abs(cs[i] - a) * us, ub = u0 + Math.abs(cs[i + 1] - a) * us, vb = v0 + (y1 - y0) * vs;
+      this.quad([ax, ga + y0, az], [bx, gb + y0, bz], [bx, gb + y1, bz], [ax, ga + y1, az], n, [ua, v0], [ub, v0], [ub, vb], [ua, vb], col);
+    }
+    BUSY = false;
+  }
+  // a flat rectangle laid over the ground like a cloth, exactly on the ground's own triangles
+  drape(x0, z0, x1, z1, y, us, col, uo, vo) {
+    let xs = cut(x0, x1), zs = cut(z0, z1);
+    BUSY = true;
+    const cell = (v) => Math.floor((v - OFF) / DRAPE) * DRAPE + OFF;
+    // (flat land needs no cuts)
+    let level = true;
+    for (let x = cell(x0); level && x < x1 + DRAPE; x += DRAPE) for (let z = cell(z0); z < z1 + DRAPE; z += DRAPE) if (GROUND(x, z) !== 0) { level = false; break; }
+    if (level) {
+      this.flat(x0, z0, x1, z1, y, us, col, false, uo, vo);
+      BUSY = false;
+      return;
+    }
+    for (let i = 0; i < xs.length - 1; i++)
+      for (let j = 0; j < zs.length - 1; j++) {
+        const a = xs[i], b = xs[i + 1], c = zs[j], d = zs[j + 1];
+        const cx = cell((a + b) / 2), cz = cell((c + d) / 2);
+        const h00 = GROUND(cx, cz), h10 = GROUND(cx + DRAPE, cz), h01 = GROUND(cx, cz + DRAPE), h11 = GROUND(cx + DRAPE, cz + DRAPE);
+        const parts = [];
+        if (Math.abs(h00 + h11 - h10 - h01) < 0.004) parts.push([[a, c], [a, d], [b, d], [b, c]]);
+        else {
+          // two triangles, split along x - cx = z - cz
+          const box = [[a, c], [a, d], [b, d], [b, c]];
+          for (const s of [1, -1]) {
+            const poly = [];
+            for (let k = 0; k < 4; k++) {
+              const p = box[k], q = box[(k + 1) % 4];
+              const fp = (p[0] - cx - (p[1] - cz)) * s, fq = (q[0] - cx - (q[1] - cz)) * s;
+              if (fp >= -1e-9) poly.push(p);
+              if ((fp > 1e-9 && fq < -1e-9) || (fp < -1e-9 && fq > 1e-9)) {
+                const t = fp / (fp - fq);
+                poly.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+              }
+            }
+            if (poly.length >= 3) parts.push(poly);
+          }
+        }
+        for (const poly of parts) {
+          const o = this.count;
+          for (const [x, z] of poly) {
+            const gx = (GROUND(x + 4, z) - GROUND(x - 4, z)) / 8, gz = (GROUND(x, z + 4) - GROUND(x, z - 4)) / 8, l = 1 / Math.hypot(gx, 1, gz);
+            this.vert(x, GROUND(x, z) + y, z, -gx * l, l, -gz * l, x * us + uo, -z * us + vo, col);
+          }
+          for (let k = 1; k < poly.length - 1; k++) this.i.push(o, o + k, o + k + 1);
+        }
+      }
+    BUSY = false;
+  }
   // horizontal rectangle facing up (or down)
   flat(x0, z0, x1, z1, y, us = 1, col, down = false, uoff = 0, voff = 0) {
+    if (GROUND && !PL && !BUSY) {
+      if (!down && y < 1) return this.drape(x0, z0, x1, z1, y, us, col, uoff, voff);
+      return lift(this, (x0 + x1) / 2, (z0 + z1) / 2, () => this.flat(x0, z0, x1, z1, y, us, col, down, uoff, voff));
+    }
     if (!down)
       this.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0],
         [x0 * us + uoff, -z1 * us + voff], [x1 * us + uoff, -z1 * us + voff], [x1 * us + uoff, -z0 * us + voff], [x0 * us + uoff, -z0 * us + voff], col);
@@ -99,16 +221,18 @@ export class GB {
       this.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, -1, 0], [0, 0], [1, 0], [1, 1], [0, 1], col);
   }
   // axis-aligned box from corner to corner (all 6 faces unless told otherwise)
-  box(x0, y0, z0, x1, y1, z1, col, us = 0.5, { bottom = false, top = true } = {}) {
-    this.wall(x1, z0, x0, z0, y0, y1, 0, us, us, 0, col);
-    this.wall(x0, z0, x0, z1, y0, y1, 0, us, us, 0, col);
-    this.wall(x0, z1, x1, z1, y0, y1, 0, us, us, 0, col);
-    this.wall(x1, z1, x1, z0, y0, y1, 0, us, us, 0, col);
+  box(x0, y0, z0, x1, y1, z1, col, us = 0.5, { bottom = false, top = true, skip = '' } = {}) {
+    if (GROUND && !PL && !BUSY) return lift(this, (x0 + x1) / 2, (z0 + z1) / 2, () => this.box(x0, y0, z0, x1, y1, z1, col, us, { bottom, top, skip }));
+    if (skip !== 'N') this.wall(x1, z0, x0, z0, y0, y1, 0, us, us, 0, col);
+    if (skip !== 'W') this.wall(x0, z0, x0, z1, y0, y1, 0, us, us, 0, col);
+    if (skip !== 'S') this.wall(x0, z1, x1, z1, y0, y1, 0, us, us, 0, col);
+    if (skip !== 'E') this.wall(x1, z1, x1, z0, y0, y1, 0, us, us, 0, col);
     if (top) this.flat(x0, z0, x1, z1, y1, us, col);
     if (bottom) this.flat(x0, z0, x1, z1, y0, us, col, true);
   }
   // rotated box: centre, size, rotation around y
   obox(cx, cy, cz, sx, sy, sz, rot, col) {
+    if (GROUND && !PL && !BUSY) return lift(this, cx, cz, () => this.obox(cx, cy, cz, sx, sy, sz, rot, col));
     const c = Math.cos(rot), s = Math.sin(rot);
     const hx = sx / 2, hz = sz / 2;
     const pt = (lx, lz) => [cx + lx * c + lz * s, cz - lx * s + lz * c];
@@ -123,6 +247,7 @@ export class GB {
   }
   // add an existing BufferGeometry (with optional colour) transformed by matrix
   addGeometry(geo, matrix, col) {
+    if (GROUND && !PL && !BUSY) return lift(this, matrix.elements[12], matrix.elements[14], () => this.addGeometry(geo, matrix, col));
     const g = geo.index ? geo.toNonIndexed() : geo;
     const pos = g.attributes.position, nrm = g.attributes.normal, uv = g.attributes.uv;
     const v = new THREE.Vector3(), nn = new THREE.Vector3();
@@ -208,14 +333,26 @@ export class GB {
   ball(x, y, z, sx, sy, sz, col, seg = 6) {
     this.addGeometry(SPHERE(seg), new THREE.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z), col);
   }
-  geometry() {
-    const g = new THREE.BufferGeometry();
+  // The finished geometry, packed small: normals and colours are bytes (they were 32-bit numbers),
+  // and what a material does not use is left out ({ uv: false } for plain painted things). It is
+  // about half the memory, and less for the graphics chip to read: phones stay cooler.
+  geometry({ uv = true } = {}) {
+    const g = new THREE.BufferGeometry(), n = this.count;
     g.setAttribute('position', new THREE.BufferAttribute(this.p.take(), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(this.n.take(), 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(this.u.take(), 2));
-    if (this.c) g.setAttribute('color', new THREE.BufferAttribute(this.c.take(), 3));
-    if (this.b) g.setAttribute('bid', new THREE.BufferAttribute(this.b.take(), 1));
-    g.setIndex(new THREE.BufferAttribute(this.count > 65535 ? this.i.take() : this.i.take(Uint16Array), 1));
+    const bytes = (src, k, T, name) => {
+      const a = new T(n * 4), s = src.a;
+      for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) a[i * 4 + j] = Math.round(Math.max(-1, Math.min(1, s[i * 3 + j])) * k);
+      g.setAttribute(name, new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(a, 4), 3, 0, true));
+    };
+    bytes(this.n, 127, Int8Array, 'normal');
+    if (uv) g.setAttribute('uv', new THREE.BufferAttribute(this.u.take(), 2));
+    if (this.c) bytes(this.c, 255, Uint8Array, 'color');
+    if (this.b) {
+      const a = new Uint16Array(n * 2);
+      for (let i = 0; i < n; i++) a[i * 2] = this.b.a[i];
+      g.setAttribute('bid', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(a, 2), 1, 0, false));
+    }
+    g.setIndex(new THREE.BufferAttribute(n > 65535 ? this.i.take() : this.i.take(Uint16Array), 1));
     g.computeBoundingSphere();
     g.computeBoundingBox();
     return g;
@@ -229,7 +366,7 @@ function drop() {
   this.array = null;
 }
 export function lean(g) {
-  for (const k in g.attributes) g.attributes[k].onUpload(drop);
+  for (const k in g.attributes) (g.attributes[k].data || g.attributes[k]).onUpload(drop);
   if (g.index) g.index.onUpload(drop);
   return g;
 }

@@ -42,18 +42,18 @@ if (bid > 1.5) {
   if (bs.x != 0.0 || bs.w != 0.0) {
     vec4 bq = texelFetch(uBld, bc + ivec2(0, 1), 0);
     // shudder before it goes
-    transformed.xz += vec2(sin(uBldT * 53.0 + bq.x), cos(uBldT * 47.0 + bq.y)) * bq.z;
+    transformed.xz += vec2(sin(uBldT * 53.0 + bq.x), cos(uBldT * 47.0 + bq.x * 1.7)) * bq.z;
     // drop into the footprint, leaning more the higher up
-    float h = transformed.y - bs.x;
+    float h = transformed.y - bq.y - bs.x; // (bq.y: the ground it stands on)
     float above = max(h, 0.0);
     transformed.xz += vec2(cos(bs.z), sin(bs.z)) * above * bs.y;
-    transformed.y = h - above * bs.y * bs.y * 0.5;
+    transformed.y = bq.y + h - above * bs.y * bs.y * 0.5;
     // buckle: every corner is pushed about a little (shared corners move together: no gaps)
     float n1 = fract(sin(dot(position.xz + position.y * 0.37, vec2(12.9898, 78.233))) * 43758.5453);
     float n2 = fract(n1 * 91.17 + 0.31), n3 = fract(n1 * 47.31 + 0.71);
     transformed += (vec3(n1, n2, n3) - 0.5) * bq.w * vec3(2.2, 1.6, 2.2);
     // nothing comes back up through the ground
-    if (transformed.y < 0.0 && h < 0.0) transformed.y = min(transformed.y, h);
+    if (h < 0.0) transformed.y = min(transformed.y, bq.y + h);
 #ifndef BLD_DEPTH
     vSoot = bs.w;
 #endif
@@ -173,7 +173,7 @@ export class Demolition {
     // a quick way to find the buildings near a point
     this.grid = new Map();
     for (const B of this.list) {
-      B.hp = B.hp0 = 8 * Math.sqrt(Math.max(30, (B.x1 - B.x0) * (B.z1 - B.z0) * B.top));
+      B.hp = B.hp0 = 8 * Math.sqrt(Math.max(30, (B.x1 - B.x0) * (B.z1 - B.z0) * (B.top - B.y0)));
       B.state = 'ok';
       B.dmg = 0;
       for (let cx = Math.floor(B.x0 / 64); cx <= Math.floor(B.x1 / 64); cx++)
@@ -208,7 +208,7 @@ export class Demolition {
     const Rr = 9 * power, full = 1500 * Math.pow(power / 3.5, 1.5);
     for (const B of this.near(x, z, Rr)) {
       if (B.state !== 'ok' && B.state !== 'hurt') continue;
-      const dx = Math.max(B.x0 - x, 0, x - B.x1), dz = Math.max(B.z0 - z, 0, z - B.z1), dy = Math.max(-y, 0, y - B.top);
+      const dx = Math.max(B.x0 - x, 0, x - B.x1), dz = Math.max(B.z0 - z, 0, z - B.z1), dy = Math.max(B.y0 - y, 0, y - B.top);
       const d = Math.hypot(dx, dy, dz);
       if (d >= Rr) continue;
       const dmg = full * (1 - d / Rr) * (from === B ? 1.3 : 1);
@@ -230,7 +230,7 @@ export class Demolition {
     B.dmg = Math.max(B.dmg, k);
     B.burnT = Math.max(B.burnT || 0, 25 + k * 40);
     B.fireAt = B.fireAt || [];
-    if (B.fireAt.length < 4) B.fireAt.push([clamp(x, B.x0, B.x1), clamp(y, 1, B.top), clamp(z, B.z0, B.z1)]);
+    if (B.fireAt.length < 4) B.fireAt.push([clamp(x, B.x0, B.x1), clamp(y, B.y0 + 1, B.top), clamp(z, B.z0, B.z1)]);
     this.set(B, 0, 0, 0, Math.min(0.75, 0.15 + k * 0.8), 0, 0);
   }
 
@@ -246,11 +246,11 @@ export class Demolition {
     let a = Math.atan2(cz - z, cx - x);
     if (Math.hypot(cx - x, cz - z) < 2) a = Math.random() * Math.PI * 2;
     B.leanDir = a + R(-0.5, 0.5);
-    B.lean = R(0.04, 0.16) * (B.top > 40 ? 0.7 : 1);
-    B.fallT = Math.sqrt((2 * (B.top + 3)) / G);
+    B.lean = R(0.04, 0.16) * (B.top - B.y0 > 40 ? 0.7 : 1);
+    B.fallT = Math.sqrt((2 * (B.top - B.y0 + 3)) / G);
     B.emit = 0;
     B.debrisT = 0;
-    B.rubbleH = clamp(1.6 + B.top * 0.11, 2, 13);
+    B.rubbleH = clamp(1.6 + (B.top - B.y0) * 0.11, 2, 13);
     for (const b of B.boxes) b.off = true;
     for (const U of B.units) U.gone = true;
     for (const d of B.doors) {
@@ -259,7 +259,7 @@ export class Demolition {
     }
     for (const m of B.meshes) m.visible = false;
     if (this.onCollapse) this.onCollapse(B);
-    if (this.sound) this.sound.collapse(this.camDist(cx, cz), clamp(B.top / 60, 0.3, 1.4));
+    if (this.sound) this.sound.collapse(this.camDist(cx, cz), clamp((B.top - B.y0) / 60, 0.3, 1.4));
     this.mapMark(B, true);
   }
 
@@ -278,7 +278,7 @@ export class Demolition {
     D[a + 2] = dir;
     D[a + 3] = soot;
     D[b] = (B.x0 * 0.37) % 6.28;
-    D[b + 1] = (B.z0 * 0.53) % 6.28;
+    D[b + 1] = B.y0;
     D[b + 2] = shake;
     D[b + 3] = crumple;
     this.dirty = true;
@@ -289,13 +289,14 @@ export class Demolition {
     const r = rng(B.id * 31 + 7);
     const M = moundGeometry(B, B.rubbleH, r);
     const mesh = new THREE.Mesh(M.g, this.moundMat);
+    mesh.position.y = B.y0;
     mesh.receiveShadow = true;
     mesh.castShadow = !this.q.low;
     mesh.scale.y = 0.01;
     this.scene.add(mesh);
     B.mound = mesh;
     B.moundAt = M.at;
-    B.rub = addRubble(M.rect, (x, z) => M.at(x, z) * mesh.scale.y + 0.1);
+    B.rub = addRubble(M.rect, (x, z) => B.y0 + M.at(x, z) * mesh.scale.y + 0.1);
     // slabs, beams and bits of wall lying about (and some sticking up)
     const n = clamp(Math.round(((B.x1 - B.x0) * (B.z1 - B.z0)) / 9), 14, this.q.low ? 40 : 110);
     B.chunks = [];
@@ -312,7 +313,7 @@ export class Demolition {
       else [sx, sy, sz] = [R(0.4, 1.2), R(0.4, 1.0), R(0.4, 1.2)]; // lumps
       _e.set(R(-0.6, 0.6) * (kind > 0.7 && kind < 0.85 ? 0.6 : 1), R(0, 6.28), R(-0.6, 0.6));
       _q.setFromEuler(_e);
-      _p.set(x, y + sy * 0.25, z);
+      _p.set(x, B.y0 + y + sy * 0.25, z);
       _s.set(sx, sy, sz);
       this.chunks.setMatrixAt(i, _m.compose(_p, _q, _s));
       const t = r();
@@ -327,7 +328,7 @@ export class Demolition {
   // ------------------------------------------------------------------ the dust and the smoke
   dust(B, k, dt) {
     const fx = this.fx, cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2, hx = (B.x1 - B.x0) / 2, hz = (B.z1 - B.z0) / 2;
-    const big = clamp(Math.sqrt(B.top / 20), 0.7, 2.6);
+    const big = clamp(Math.sqrt((B.top - B.y0) / 20), 0.7, 2.6);
     const sink = B.sink;
     B.emit -= dt;
     if (B.emit > 0) return;
@@ -343,7 +344,7 @@ export class Demolition {
         drag: 0.55, buoy: 0.12, wind: 1, cell: fx.puffCell(), spin: R(-0.2, 0.2), r: g, g: g * 0.97, b: g * 0.9, a: 0.8, fin: 0.03, fout: 0.55 }));
     }
     // a cloud boiling up where the top is coming down
-    const top = Math.max(B.top - sink, 1);
+    const top = Math.max(B.top - sink, B.y0 + 1);
     for (let i = 0; i < (this.q.low ? 1 : 3); i++) {
       const px = R(B.x0, B.x1), pz = R(B.z0, B.z1);
       fx.smoke.add(fx.P({ x: px, y: top + R(-2, 3), z: pz, vx: R(-3, 3), vy: R(1, 5), vz: R(-3, 3), life: R(8, 14), size: R(3, 6) * big, grow: R(2.5, 4),
@@ -364,11 +365,11 @@ export class Demolition {
   // the last of it: a big puff all round, fires in the heap
   settle(B) {
     const fx = this.fx, cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2;
-    const big = clamp(Math.sqrt(B.top / 20), 0.7, 2.6);
+    const big = clamp(Math.sqrt((B.top - B.y0) / 20), 0.7, 2.6);
     for (let i = 0; i < (this.q.low ? 10 : 24); i++) {
       const a = Math.random() * Math.PI * 2, sp = R(6, 16) * big;
       const g = 0.62 + Math.random() * 0.12;
-      fx.smoke.add(fx.P({ x: cx + Math.cos(a) * (B.x1 - B.x0) * 0.4, y: R(1, 4), z: cz + Math.sin(a) * (B.z1 - B.z0) * 0.4, vx: Math.cos(a) * sp, vy: R(0.5, 3), vz: Math.sin(a) * sp,
+      fx.smoke.add(fx.P({ x: cx + Math.cos(a) * (B.x1 - B.x0) * 0.4, y: B.y0 + R(1, 4), z: cz + Math.sin(a) * (B.z1 - B.z0) * 0.4, vx: Math.cos(a) * sp, vy: R(0.5, 3), vz: Math.sin(a) * sp,
         life: R(10, 18), size: R(4, 7) * big, grow: R(3, 4.5), drag: 0.5, buoy: 0.1, wind: 1, cell: fx.puffCell(), spin: R(-0.2, 0.2), r: g, g: g * 0.97, b: g * 0.9, a: 0.85, fin: 0.03, fout: 0.55 }));
     }
     const nf = clamp(Math.round((B.x1 - B.x0) * (B.z1 - B.z0) / 120), 2, 7);
@@ -403,7 +404,7 @@ export class Demolition {
         const k = clamp(t / B.fallT, 0, 1);
         B.sink = 0.5 * G * t * t;
         const lean = B.lean * smoothstep(0, 1, k) * (1 + k);
-        this.set(B, B.sink, lean, B.leanDir, clamp(0.35 + k, 0, 1), 0.06 * (1 - k), k * clamp(B.top / 25, 0.5, 2.2));
+        this.set(B, B.sink, lean, B.leanDir, clamp(0.35 + k, 0, 1), 0.06 * (1 - k), k * clamp((B.top - B.y0) / 25, 0.5, 2.2));
         this.dust(B, k, dt);
         if (!B.mound && k > 0.25) this.rubble(B);
         if (B.mound) B.mound.scale.y = smoothstep(0.25, 1, k);
@@ -412,7 +413,7 @@ export class Demolition {
         if (k >= 1) {
           B.state = 'down';
           B.t = 0;
-          this.set(B, B.top + 50, 0, 0, 1, 0, 0);
+          this.set(B, B.top - B.y0 + 50, 0, 0, 1, 0, 0);
           if (B.mound) B.mound.scale.y = 1;
           this.settle(B);
         }
@@ -427,7 +428,7 @@ export class Demolition {
             B.emit = this.q.low ? 0.5 : 0.25;
             const k = B.smokeT / 90, dark = Math.random() < 0.6;
             const gg = dark ? R(0.08, 0.16) : R(0.45, 0.6);
-            this.fx.smoke.add(this.fx.P({ x: R(B.x0, B.x1), y: B.rubbleH * 0.6, z: R(B.z0, B.z1), vx: R(-0.5, 0.5), vy: R(1.5, 3.5), vz: R(-0.5, 0.5), life: R(8, 14), size: R(1.5, 3) * (0.5 + k),
+            this.fx.smoke.add(this.fx.P({ x: R(B.x0, B.x1), y: B.y0 + B.rubbleH * 0.6, z: R(B.z0, B.z1), vx: R(-0.5, 0.5), vy: R(1.5, 3.5), vz: R(-0.5, 0.5), life: R(8, 14), size: R(1.5, 3) * (0.5 + k),
               grow: 5, drag: 0.6, buoy: 0.5, wind: 1.2, cell: this.fx.puffCell(), spin: R(-0.2, 0.2), r: gg, g: gg, b: gg, r1: dark ? [0.3, 0.29, 0.28] : null, a: 0.75 * (0.4 + k), fin: 0.05, fout: 0.5 }));
           }
         }
@@ -504,11 +505,7 @@ export class Demolition {
       g.fillStyle = '#6b5a4a';
       g.fillRect(X(B.x0), Z(B.z0), (B.x1 - B.x0) * k, (B.z1 - B.z0) * k);
     } else
-      for (const [x0, z0, x1, z1, h] of B.foot || []) {
-        const t = clamp(h / 120, 0, 1);
-        g.fillStyle = `rgb(${210 - t * 70},${200 - t * 70},${190 - t * 60})`;
-        g.fillRect(X(x0), Z(z0), (x1 - x0) * k, (z1 - z0) * k);
-      }
+      for (const f of B.foot || []) c.mapHouse(g, f, k);
   }
   // is there a heap of rubble or a falling building here (for people walking into it)
   down(B) {
