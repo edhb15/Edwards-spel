@@ -33,7 +33,7 @@ Den som har nästa jobb väntar på sin plats under en ljuspelare i sin färg, o
 3. **House Call** (Ghost) – ta dig in i huset där Victors revisor bor i Mango Heights och hitta den svarta boken. Ett tyst larm går, och polisen kommer.
 4. **Hot Pursuit** (Flamingo) – sno en polisbil och lämna den hos Flamingo, utan stjärnor. Går polisbilen sönder misslyckas uppdraget.
 5. **Stick 'Em Up** (Ghost) – råna vapenaffären som Victor äger. Ghost ger dig en pistol om du inte har något vapen.
-6. **Penthouse** (Ghost) – Colonel Hawk har ett nyckelkort till flygbasen i ett kassaskåp. Ta hissen upp till hans lägenhet på översta våningen i ett höghus, hitta kassaskåpet och knäck det (håll E), ta dig ut, skaka av dig polisen och lämna nyckelkortet till Ace.
+6. **Penthouse** (Ghost) – Colonel Hawk har ett nyckelkort till flygbasen i ett kassaskåp. Ta hissen upp till hans lägenhet på översta våningen i ett höghus, hitta kassaskåpet och knäck det (håll E, eller ✋ på mobilen), ta dig ut, skaka av dig polisen och lämna nyckelkortet till Ace.
 7. **Sky Thief** (Ace) – sno ett stridsflygplan på flygbasen och lyft. Två Vipers kommer efter dig, och sedan Colonel Hawk själv. Skjut ner alla tre (se *Luftstrid* nedan).
 8. **Shark Bait** (Flamingo) – hoppa in i Flamingos rosa sportbil och jaga Victors svarta, bepansrade bil genom staden. Kör in i den eller skjut på den tills den börjar brinna. Då hoppar Victor ur och springer: stoppa honom innan han kommer undan!
 
@@ -57,6 +57,7 @@ Klarar du ett uppdrag blir det **MISSION PASSED!** och pengar ($300 för det fö
 | W / S och E (eller 0–9) | tryck på en knapp | välja våning i hissen (Q stänger) |
 | F | 🚗 | köra en parkerad bil, sno en bil från någon som kör, sno ett flygplan / gå ur |
 | G | ✋ / 🔫 | sno något i en affär, eller råna affären om du håller ett vapen (sikta på expediten går också) |
+| I (eller Tab) | 🎒 | öppna väskan |
 | R i bilen eller flygplanet (T i stridsflygplanen, med Shift bakåt) | 📻 | byta radiostation |
 | R | knappen på skärmen | försöka igen när ett uppdrag har misslyckats |
 | H | 📯 | tuta (sirenen på och av i en polisbil) |
@@ -98,6 +99,7 @@ Flygvapnet på Fort Palmera kommer efter dig i uppdraget *Sky Thief*, och i frit
 
 - Många stadsdelar: Mango Heights och North Shore (villor), Coral Quarter, Downtown och Midtown (skyskrapor), **Bayfront** (de allra högsta tornen, runda eller åttkantiga, upp till över 60 våningar, med avsatser, en lysande krona och en spira med rött ljus i toppen), Palm Grove Park, Flamingo Park, Sunset Plaza (foodtrucks), Neon Mile (art deco-hotell med neon), South Point, Harbor Yards (lagerhus och containrar) och **Palmera Arena**, en oval arena med läktare och strålkastare. Staden är mycket större än förut, med fler kvarter åt alla håll och en skyline som syns långt bortifrån. Runt den finns The Glades: ängar, kullar och dungar med träd och palmer.
 - **Backar och höjder:** staden ligger inte längre på en platt skiva. Gatorna går upp och ner för kullarna, husen står på stensatta terrasser med trappor upp till dörren, och bilar, folk, poliser och bråte följer marken.
+- **Bilar som flyger:** kör du fort över ett krön eller utför ett stup lättar bilen och faller tills den landar. En hård landning skadar bilen, och en mycket hård skadar dig också. Är backen för brant att stå på glider bilen ner, och rakt uppför ett stup går det inte att köra.
 - **Bergen runt staden:** norr och söder om rutnätet ligger sju nya områden på höjderna, Vista Hills, Eagle Ridge, Seaview, Cypress Canyon, Laguna Heights, Mirador och Orange Grove. Där slingrar sig vägarna, husen står i alla vinklar längs dem och utsikten räcker till havet. Där finns också små affärer, en stor PALMERA-skylt på en bergssida och en radiomast. Vägarna dit går från stadens avenyer.
 - **Kvarter som inte är rutor:** i villaområdena ligger husen kring små gator, i ring runt en gård eller snett mot gatan, och bland de höga husen finns små torg och indragna fasader.
 - **Motorvägen Palmera Expressway** går runt hela staden: tre filer åt varje håll, mitträcke, vägräcken, gatlyktor, gröna vägskyltar och påfarter från stadens stora avenyer. På östra sidan går den ut över havet på en lång bro på pelare, **Palmera Causeway**. Bilarna kör mycket fortare på motorvägen än inne i stan, och du kan köra där själv.
@@ -135,6 +137,7 @@ Den som blir träffad för många gånger ramlar ihop och blir liggande en stund
 ## Vapen, hälsa och sjukhuset
 
 - **Vapen (siffran är tangenten):** 1 knytnävar och basebollträ, 2 pistol och revolver, 3 kulsprutepistol, 4 hagelgevär, 5 gevär, 6 prickskyttegevär med kikarsikte, 7 minigun (pipan måste snurra upp innan den skjuter, och den är tung att bära) och 8 granatkastare och raketgevär. Granaterna studsar och smäller efter en stund, raketerna flyger rakt fram med en rökstrimma efter sig och smäller när de träffar något. Explosionerna knockar folk, spränger bilar och skadar polishelikoptern. Du börjar med en pistol. Skotten tar aldrig slut, så du behöver aldrig ladda om. Vapen, pengar (💵), hälsa (❤️) och skyddsväst (🛡️) snurrar på marken på stranden, piren och gatorna. De syns som små prickar på kartan och kommer tillbaka efter en stund.
+- **Väskan (I eller 🎒):** här ser du allt du bär på: saker till uppdraget, vapnen, mat, medicin, skyddsvästar och det du har snott i affärerna. Välj något för att använda det (äta, ta på dig, byta vapen). Mat, första hjälpen och västar som du köper när du inte behöver dem hamnar i väskan till senare, högst nio av varje. Väskan sparas i webbläsaren, och du har kvar den när du vaknar på sjukhuset.
 - **Pengar:** du börjar med $250. Pengarna syns nere till höger (uppe till höger på mobilen). Du får mer genom att plocka upp sedelbuntar på marken, köra gatulopp, äga företag eller råna affärer. Läs mer under *Vad kan man göra med pengarna?* nedan.
 - **Vapenaffärer:** det finns fem vapenaffärer i staden (Bayside Arms, Guns & Ammo och Palm Armory). De syns med 🔫 på kartan (den närmaste även när den är långt bort). Inne finns en glasdisk med pistoler, en vägg full av vapen, ett ställ med gevär och en minigun på ett bord. Prata med expediten (E) för att öppna menyn och köpa vapen, skyddsväst eller ett förbandskit. Tryck på en vara (eller välj med W A S D och tryck E) för att köpa den. Vapnet du köper hamnar direkt i handen, och i menyn står det vad som hände (köpt, har redan, för lite pengar). Är du efterlyst blir expediten nervös men säljer ändå. Har du nyss rånat affären säljer expediten ingenting till dig på en stund.
 - **Sikta och skjuta:** håll höger musknapp för att sikta över axeln och klicka för att skjuta. Klickar du utan att sikta skjuter du från höften, mindre träffsäkert. På iPhone och iPad trycker du på 💥: spelet hjälper dig att sikta på den som är närmast mitt i bilden. Med de långa vapnen står du lite på snedden, med kolven mot axeln.
@@ -207,6 +210,7 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/guns.js` – alla vapens namn, egenskaper, priser och modeller (byggda av lådor, rör och koner), och bilderna av dem i menyn
 - `js/weapons.js` – vapnen: att sikta och skjuta, basebollträet, granater och raketer, träffar, pengarna, saker att plocka upp och sjukhuset
 - `js/shop.js` – allt man kan köpa (vapen, mat, kläder, frisör, hotellrum och företag), lönen från företagen och rånen
+- `js/bag.js` – väskan: maten, medicinen och sakerna du bär på
 - `js/homes.js` – husen du kan köpa: skyltarna, priserna, att sova och byta kläder hemma och att sälja huset
 - `js/radio.js` – bilradion: stationerna, att byta station, strömmarna från Radio Paradise och Sveriges Radio och stationens namn på skärmen
 - `js/races.js` – gatuloppen: start, kontroller, tid, medaljer och pengar (och ljuspelarna som berättelsen också använder)
@@ -230,7 +234,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=19`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=22`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

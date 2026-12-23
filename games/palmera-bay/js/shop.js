@@ -9,6 +9,7 @@
 import { GUNS, PRICES, ORDER, SLOT } from './guns.js';
 import { store } from './util.js';
 import { money } from './homes.js';
+import { Bag } from './bag.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const EXTRAS = {
@@ -61,6 +62,7 @@ export class Shops {
   constructor(ctx) {
     Object.assign(this, ctx); // arsenal, people, police, sound, ui, city
     this.time = 0;
+    this.bag = new Bag(FOOD); // what you carry
     this.menu = null; // { U, clerk, list, sel, player, kind }
     this.rob = null; // { U, clerk, gun, t, need, lineT, away }
     this.aimT = 0; // how long you have pointed your gun at a clerk
@@ -124,11 +126,11 @@ export class Shops {
     if (kind === 'guns') {
       for (const k of ORDER.filter((k) => PRICES[k]).sort((a, b) => PRICES[a] - PRICES[b]))
         list.push({ id: k, type: 'gun', name: GUNS[k].name, price: Math.round(PRICES[k] * off), icon: this.arsenal.icons[k], key: SLOT[k] });
-      list.push({ id: 'armor', type: 'armor', ...EXTRAS.armor, price: Math.round(EXTRAS.armor.price * off), emoji: EXTRAS.armor.icon });
-      list.push({ id: 'health', type: 'heal', hp: 100, med: true, ...EXTRAS.health, price: Math.round(EXTRAS.health.price * off), emoji: EXTRAS.health.icon });
+      list.push({ id: 'armor', type: 'armor', bag: 'armor', ...EXTRAS.armor, price: Math.round(EXTRAS.armor.price * off), emoji: EXTRAS.armor.icon });
+      list.push({ id: 'health', type: 'heal', bag: 'medkit', hp: 100, med: true, ...EXTRAS.health, price: Math.round(EXTRAS.health.price * off), emoji: EXTRAS.health.icon });
     } else if (kind === 'food') {
       const med = U && U.sub === 'pharmacy';
-      for (const [id, name, emoji, price, hp] of FOOD[U ? U.sub : 'truck']) list.push({ id, type: 'heal', name, emoji, price: Math.max(1, Math.round(price * off)), hp, med, desc: `+${hp} ❤️` });
+      for (const [id, name, emoji, price, hp] of FOOD[U ? U.sub : 'truck']) list.push({ id, type: 'heal', bag: `${U ? U.sub : 'truck'}.${id}`, name, emoji, price: Math.max(1, Math.round(price * off)), hp, med, desc: `+${hp} ❤️` });
     } else if (kind === 'style' && U.sub === 'boutique') {
       list.push({ id: 'outfit', type: 'look', name: 'Summer outfit', emoji: '👕', price: 120, desc: 'new clothes' });
       list.push({ id: 'beach', type: 'look', name: 'Beachwear', emoji: '🩳', price: 90, desc: 'for the beach' });
@@ -148,8 +150,9 @@ export class Shops {
   // what to show instead of the price (null: it is for sale)
   state(it, P) {
     if (it.type === 'gun') return this.arsenal.has(it.id) ? 'Owned ✓' : null;
-    if (it.type === 'armor') return P.armor >= 100 ? 'Full ✓' : null;
-    if (it.type === 'heal') return P.hp >= 100 ? 'Full ✓' : null;
+    // (what you don't need now goes in your bag)
+    if (it.type === 'armor') return P.armor >= 100 && this.bag.full(it.bag) ? 'Bag full' : null;
+    if (it.type === 'heal') return P.hp >= 100 && this.bag.full(it.bag) ? 'Bag full' : null;
     if (it.type === 'biz') return this.mine(this.menu && this.menu.U) ? 'Yours ✓' : null;
     if (it.type === 'look' && P.spec) {
       if (it.id === 'shades' && P.spec.sunglasses) return 'Wearing ✓';
@@ -228,6 +231,57 @@ export class Shops {
       this.ui.shopMsg('Looking good! 😎', 'ok');
     }
   }
+  // your bag: things for the mission, your guns, and what you have bought or grabbed (a tap uses it)
+  bagItems() {
+    const A = this.arsenal, list = [];
+    for (const t of this.story ? this.story.carrying() : []) list.push({ type: 'story', ...t });
+    for (const k of ORDER) if (k !== 'fists' && A.has(k)) list.push({ id: k, type: 'gun', name: GUNS[k].name, icon: A.icons[k] });
+    for (const t of this.bag.list()) list.push({ type: 'thing', ...t, desc: t.hp ? `+${t.hp} ❤️` : t.armor ? 'put it on' : t.wear ? 'wear them' : 'souvenir' });
+    if (!list.length) list.push({ type: 'none', name: 'Empty', emoji: '🎒' });
+    return list;
+  }
+  openBag(player, sel = 0) {
+    const list = this.bagItems();
+    this.menu = { bag: true, U: null, list, sel: Math.min(sel, list.length - 1), player, kind: 'bag' };
+    const label = (it) => (it.type === 'gun' ? (this.arsenal.cur === it.id ? 'In hand ✓' : `Key ${SLOT[it.id]}`) : it.type === 'thing' ? `× ${this.bag.count(it.id)}` : it.type === 'story' ? 'Mission' : '–');
+    this.ui.shop({ ...this.menu, title: 'Your bag 🎒' }, (i) => this.buy(i), () => this.closeMenu(), label, this.arsenal.cash);
+    if (this.onOpen) this.onOpen();
+  }
+  useBag(it) {
+    const P = this.menu.player, sel = this.menu.sel;
+    const no = (msg) => {
+      this.ui.shopMsg(msg, 'warn');
+      this.sound.nope();
+    };
+    let msg;
+    if (it.type === 'none') return no('Buy or grab something in the shops and it ends up here.');
+    if (it.type === 'story') return no(`You need this for the mission: it is ${it.desc}.`);
+    if (it.type === 'gun') {
+      this.arsenal.select(it.id);
+      msg = `${it.name} in your hand!`;
+    } else if (it.hp) {
+      if (P.hp >= 100) return no('You\'re as healthy as can be! Save it for later. 💪');
+      this.bag.take(it.id);
+      P.hp = Math.min(100, P.hp + it.hp);
+      msg = `${it.name} ${it.emoji} – ${it.med ? 'you feel better' : 'yum'}! +${it.hp} health`;
+      if (!it.med && this.sound.eat) this.sound.eat();
+      else this.sound.pickup();
+    } else if (it.armor) {
+      if (P.armor >= 100) return no('Your armor is fine.');
+      this.bag.take(it.id);
+      P.armor = 100;
+      msg = 'Body armor on! 🛡️';
+      this.sound.pickup();
+    } else if (it.wear) {
+      if (P.spec && P.spec.sunglasses) return no('You\'re already wearing sunglasses. 😎');
+      this.bag.take(it.id);
+      if (this.onStyle) this.onStyle(it.wear);
+      msg = 'Looking good! 😎';
+      this.sound.click(0.6);
+    } else return no(`${it.emoji} Just a souvenir. Nice, though!`);
+    this.openBag(P, sel);
+    this.ui.shopMsg(msg, 'ok');
+  }
   closeMenu() {
     if (!this.menu) return;
     this.menu = null;
@@ -241,9 +295,10 @@ export class Shops {
     const it = M.list[i], P = M.player;
     this.ui.shopSel(i);
     if (M.home) return this.useHome(it);
+    if (M.bag) return this.useBag(it);
     const st = this.state(it, P);
     if (st) {
-      const msg = it.type === 'gun' ? `You already have a ${it.name}.` : it.type === 'armor' ? 'Your armor is fine.' : it.type === 'heal' ? 'You\'re as healthy as can be! 💪' : it.type === 'biz' ? 'You already own this place, boss.' : it.id === 'shades' ? 'You\'re already wearing sunglasses. 😎' : 'Nothing to take off.';
+      const msg = it.type === 'gun' ? `You already have a ${it.name}.` : it.type === 'armor' || it.type === 'heal' ? 'You can\'t carry any more of those. 🎒' : it.type === 'biz' ? 'You already own this place, boss.' : it.id === 'shades' ? 'You\'re already wearing sunglasses. 😎' : 'Nothing to take off.';
       this.ui.shopMsg(msg, 'warn');
       this.sound.nope();
       return;
@@ -264,6 +319,9 @@ export class Shops {
     if (it.type === 'gun') {
       this.arsenal.give(it.id);
       msg = `You bought a ${it.name}! It's in your hand (${it.key}). ${it.id === 'bat' ? '⚾' : '🔫'}`;
+    } else if ((it.type === 'armor' && P.armor >= 100) || (it.type === 'heal' && P.hp >= 100)) {
+      this.bag.add(it.bag);
+      msg = `${it.name} ${it.emoji} – in your bag for later (${this.bag.count(it.bag)}) 🎒`;
     } else if (it.type === 'armor') {
       P.armor = 100;
       msg = 'Body armor on! 🛡️';
@@ -312,7 +370,7 @@ export class Shops {
     if (input.hit('KeyD', 'ArrowRight')) M.sel = (M.sel + 1) % n;
     this.ui.shopSel(M.sel);
     if (input.hit('KeyE', 'Enter', 'Space')) return this.buy(M.sel);
-    if (input.hit('KeyQ', 'Backspace', 'Escape', 'btn:weap')) this.closeMenu();
+    if (input.hit('KeyQ', 'Backspace', 'Escape', 'btn:weap') || (M.bag && input.hit('KeyI', 'Tab'))) this.closeMenu();
   }
 
   // ------------------------------------------------------------------ the businesses you own
@@ -428,7 +486,9 @@ export class Shops {
   update(dt, { player, live, aiming, aimTarget }) {
     this.time += dt;
     const M = this.menu;
-    if (M && M.home) {
+    if (M && M.bag) {
+      if (!live) this.closeMenu();
+    } else if (M && M.home) {
       if (!live || player.unit !== M.U || (!M.inside && Math.hypot(M.home.x - player.x, M.home.z - player.z) > 4) || M.home.U.gone) this.closeMenu();
     } else if (M && (!live || (M.U ? player.unit !== M.U : !!player.unit) || !M.clerk.active || M.clerk.state === 'ko' || M.clerk.state === 'handsup' || Math.hypot(M.clerk.x - player.x, M.clerk.z - player.z) > 5)) this.closeMenu();
     // payday: your businesses pay you every minute you play

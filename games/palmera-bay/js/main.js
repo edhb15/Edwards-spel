@@ -25,6 +25,7 @@ import { Sound } from './audio.js';
 import * as Human from './human.js';
 import { loadBodyTemplate } from './body.js';
 import { Homes } from './homes.js';
+import { LOOT } from './bag.js';
 import { setAniso, setTexScale } from './textures.js';
 import { clamp, lerp, smoothstep, store, nextFrame, dampAngle } from './util.js';
 import { tickPlayTime } from './playtime.js';
@@ -333,6 +334,7 @@ async function boot() {
     exitCar: (force) => car && exitCar(force),
     exitPlane: (force) => plane && exitPlane(force),
   });
+  shops.story = story; // (what you carry for the mission is in your bag)
   // the houses for sale (not the one the story needs)
   homes = shops.homes = new Homes(scene, { city, arsenal, not: story.findHouse() });
   // every building can come down (it has to know them all: after everything is built)
@@ -684,13 +686,6 @@ function hookEvents() {
 }
 // ------------------------------------------------------------------ crime and the police
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const ITEMS = {
-  cafe: ['a blueberry muffin', '🧁'], grocery: ['a mango', '🥭'], boutique: ['a pair of sunglasses', '🕶️'], bakery: ['a cinnamon roll', '🥐'],
-  pizza: ['a slice of pizza', '🍕'], gelato: ['a gelato', '🍨'], books: ['a comic book', '📘'], flowers: ['a sunflower', '🌻'],
-  arcade: ['a teddy bear', '🧸'], surf: ['some board wax', '🏄'], toys: ['a bouncy ball', '⚽'], pharmacy: ['a bottle of sunscreen', '🧴'],
-  diner: ['a milkshake', '🥤'], juice: ['a smoothie', '🥤'], electronics: ['some headphones', '🎧'], salon: ['a hairbrush', '💇'],
-  guns: ['a box of bullets', '📦'],
-};
 const SHOP_YELL = ['Hey! You have to pay for that!', 'Thief! I\'m calling the police!', 'Stop! Come back here!', 'That\'s not free!'];
 const HOME_WARN = ['Um... who are you?', 'Excuse me, this is MY house!', 'Hello?! You can\'t just walk in here!'];
 let grabT = 0, sirenT = 0;
@@ -1108,8 +1103,9 @@ function carjack(c) {
 function grab(U) {
   if (grabT > 0) return;
   grabT = 1.2;
-  const it = ITEMS[U.sub] || ['something', '🛍️'];
-  ui.toast(`You grabbed ${it[0]}! ${it[1]}`, 2.2);
+  const it = LOOT[U.sub] || ['something', '🛍️'];
+  const kept = shops.bag.add('loot.' + U.sub);
+  ui.toast(`You grabbed ${it[0]}! ${it[1]}${kept ? ' It\'s in your bag. 🎒' : ''}`, 2.4);
   sound.grab();
   const staff = people.active.find((n) => n.unit === U && n.state === 'vendor');
   if (staff) {
@@ -1170,6 +1166,7 @@ function enterCar(c) {
   car = c;
   car.state = 'player';
   car.v = 0;
+  cars.settle(car);
   player.hide(true);
   rig.yaw = car.h;
   rig.pitch = 0.2;
@@ -1181,8 +1178,8 @@ function enterCar(c) {
   }
 }
 function exitCar(force = false) {
-  if (!force && Math.abs(car.v) > 2.5) {
-    ui.toast('Slow down first!', 1.5);
+  if (!force && (Math.abs(car.v) > 2.5 || car.air)) {
+    ui.toast(car.air ? 'Wait until you land!' : 'Slow down first!', 1.5);
     return;
   }
   const c = car;
@@ -1544,7 +1541,8 @@ function frame(now) {
       if (near && !player.seat && (near.state === 'parked' || stealable)) add(f + (near.police ? 'Steal the police car' : near.state === 'parked' ? 'Drive' : 'Steal the car'));
       if (nearPlane) add(f + (nearPlane.owner === 'left' ? 'Fly the plane' : 'Steal the ' + nearPlane.spec.crew) + ' ✈️');
       if (shop && !shops.rob) add((touch ? '' : '<b>G</b> ') + (robbable ? 'Rob the shop 🔫' : 'Grab something'));
-      document.body.classList.toggle('cangrab', !!shop && !shops.rob);
+      // (✋ is also what you hold to crack the safe in the story)
+      document.body.classList.toggle('cangrab', (!!shop && !shops.rob) || !!(sAct && sAct.hold));
       ui.grabIcon(robbable);
       if (shop && !shops.rob && input.hit('KeyG', 'btn:grab')) {
         if (robbable) {
@@ -1571,6 +1569,7 @@ function frame(now) {
         else if (stealable) carjack(near);
         else ui.toast('Too fast! Wait until it slows down.', 1.6);
       }
+      if (input.hit('KeyI', 'Tab', 'btn:bag') && !shops.menu && !lift && !shops.rob && !car && !plane) shops.openBag(player);
       trespass(wdt);
       // weapons: switch
       if (input.hit('KeyQ', 'btn:weap')) arsenal.next(1);
@@ -1618,13 +1617,19 @@ function frame(now) {
         sound.crash(v);
         rig.shake = Math.min(1, v / 14);
       },
+      onLand: (v) => {
+        sound.crash(v * 0.6);
+        rig.shake = Math.max(rig.shake, Math.min(1, v / 16));
+        if (v > 12) hurtPlayer((v - 12) * 2);
+      },
       onCarHit: (o, v) => {
         if (o.police && v > 4) police.crime('ram', car.x, car.z);
         story.onRam(o, v);
       },
     });
-    prompt = Math.abs(car.v) < 2.5 && !races.racing ? (touch ? 'Get out' : '<b>F</b> Get out') : null;
-    if (input.hit('KeyF', 'btn:car')) exitCar();
+    // (a very hard landing can knock you out: then there is no car any more)
+    prompt = car && Math.abs(car.v) < 2.5 && !races.racing ? (touch ? 'Get out' : '<b>F</b> Get out') : null;
+    if (car && input.hit('KeyF', 'btn:car')) exitCar();
     // weapons: switch (fists and the bat stay on the seat)
     if (car && free) {
       if (input.hit('KeyQ', 'btn:weap')) arsenal.nextGun();

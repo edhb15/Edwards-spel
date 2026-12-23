@@ -301,12 +301,15 @@ export class UI {
       const pr = document.createElement('span');
       pr.className = 'pr';
       b.appendChild(pr);
-      b.setAttribute('aria-label', `${it.name}, $${it.price}`);
+      b.setAttribute('aria-label', st.bag ? it.name : `${it.name}, $${it.price}`);
       tapOn(b, () => buy(i));
       box.appendChild(b);
     });
     el.querySelector('.sname').textContent = st.title || (st.U && st.U.name) || 'Shop';
     el.classList.toggle('mine', !!st.own);
+    el.classList.toggle('bag', !!st.bag);
+    el.querySelector('.shint .verb').textContent = st.bag ? 'use' : 'buy';
+    el.querySelector('.shint .t').textContent = st.bag ? 'Tap something to use it' : 'Tap something to buy it';
     const x = el.querySelector('.sclose');
     if (!x.dataset.bound) {
       x.dataset.bound = '1';

@@ -394,7 +394,7 @@ export class CameraRig {
       const car = target.car;
       // shooting out of the window: the camera a little higher and flatter, to see over the roof
       this.driveW = damp(this.driveW || 0, target.aim ? 1 : 0, 8, dt);
-      _t.set(car.x, car.y + 1.45 + 0.8 * this.driveW, car.z);
+      _t.set(car.x, car.y + (car.bump || 0) + 1.45 + 0.8 * this.driveW, car.z);
       const sp = Math.abs(car.v);
       dist = this.carDist + Math.min(sp * 0.05, 2);
       fov = 63 + Math.min(sp * 0.35, 14);
