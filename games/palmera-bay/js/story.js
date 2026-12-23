@@ -254,7 +254,7 @@ function penthouse(S, d) {
         tick: (dt) => {
           const s = atTop() ? S.safeSpot(d) : null;
           S.item(s ? 'safe' : null, s && s.x, s && s.y, s && s.z, s && s.dir);
-          if (s && S.close(s.x, s.y, s.z, 1.7) && S.g.input.down('KeyE', 'btn:act')) {
+          if (s && S.close(s.x, s.y, s.z, 1.7) && S.g.input.down('KeyE', 'KeyG', 'btn:act', 'btn:grab')) {
             d.crack += dt;
             d.cracking = true;
             S.g.ui.robbery(d.crack / 4, 'Cracking the safe… 🔐');
@@ -1284,6 +1284,15 @@ export class Story {
     if (!n.active || n.state === 'ko' || this.g.car || this.g.plane) return null;
     if (Math.hypot(n.x - this.P.x, n.z - this.P.z) > 2.8 || Math.abs(n.y - this.P.y) > 1.5) return null;
     return { text: `Talk to ${CAST[M.giver].name} ${CAST[M.giver].emoji}`, run: () => this.begin(this.m) };
+  }
+
+  // what you carry for the mission (shown in your bag)
+  carrying() {
+    const C = this.cur, d = C && C.d;
+    if (!C) return [];
+    if (C.def.id === 'house' && d.got) return [{ name: 'Black book', emoji: '📕', desc: 'for Ghost' }];
+    if (C.def.id === 'penthouse' && d.crack >= 4) return [{ name: "Hawk's keycard", emoji: '💳', desc: 'for Ace' }];
+    return [];
   }
 
   // ------------------------------------------------------------------ every frame

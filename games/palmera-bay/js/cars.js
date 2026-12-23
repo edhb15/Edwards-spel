@@ -165,6 +165,8 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const _w = new THREE.Matrix4(), _w2 = new THREE.Matrix4(), _pm = new THREE.Matrix4(), _fr = new THREE.Frustum(), _sp = new THREE.Sphere(new THREE.Vector3(), 6);
 
+const GRAVITY = 15; // for cars that fly (m/s²: a little more than real, it feels better)
+
 export class Cars {
   constructor(scene, city, q) {
     this.scene = scene;
@@ -616,6 +618,22 @@ export class Cars {
       if (car.state === 'player' || car.state === 'police') car.dirty = true;
       if (car.alarmT > 0) car.alarmT -= dt;
       if (car.hidden) continue;
+      // nobody at the wheel any more up in the air (the driver jumped, it blew up): it falls on by itself
+      if (!car.drove) {
+        if (car.air && car.state !== 'traffic') {
+          const x0 = car.x, z0 = car.z;
+          car.x += Math.sin(car.h) * car.v * dt;
+          car.z += Math.cos(car.h) * car.v * dt;
+          this.ride(car, dt, ctx, x0, z0);
+          if (!car.air) car.v = 0;
+          car.dirty = true;
+        } else if (car.air || car.bump) {
+          car.air = false;
+          car.bump = 0;
+          car.dirty = true;
+        }
+      }
+      car.drove = false;
       // on fire: it gets worse by itself, then it blows up
       if (car.state !== 'wreck' && car.hp < 25) {
         car.hp = Math.max(0, car.hp - dt * 4);
@@ -729,16 +747,20 @@ export class Cars {
     if (input.handbrake) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 9);
     const onSand = car.x > 266 && hwHeight(car.x, car.z) === null;
     if (onSand) a -= fwd * 0.6;
-    car.v = clamp(car.v + a * dt, -9, maxV);
+    if (car.air) a = 0; // (no grip up in the air)
+    car.v = car.air ? car.v : clamp(car.v + a * dt, -9, Math.max(maxV, car.v));
     car.brake = brk > 0 || input.handbrake ? 1 : 0;
     const steerMax = 0.6 / (1 + Math.abs(car.v) / 14);
     car.steer = damp(car.steer, -steerIn * steerMax, 8, dt);
     const wb = m.zA - m.zB;
-    const yawRate = (car.v / wb) * Math.tan(car.steer) * (input.handbrake && Math.abs(car.v) > 6 ? 1.7 : 1);
+    const yawRate = (car.v / wb) * Math.tan(car.steer) * (input.handbrake && Math.abs(car.v) > 6 ? 1.7 : 1) * (car.air ? 0.1 : 1);
     car.h += yawRate * dt;
     // slide a little when the handbrake is on
     car.slip = damp(car.slip || 0, input.handbrake && Math.abs(car.v) > 6 ? yawRate * 0.25 : 0, 3, dt);
     const dir = car.h - car.slip;
+    // (put here from somewhere else since last time: straight down on the wheels)
+    if (car.px === undefined || Math.abs(car.x - car.px) + Math.abs(car.z - car.pz) > 6) this.settle(car);
+    const x0 = car.x, z0 = car.z;
     const nx = car.x + Math.sin(dir) * car.v * dt, nz = car.z + Math.cos(dir) * car.v * dt;
     car.x = nx;
     car.z = nz;
@@ -761,7 +783,7 @@ export class Cars {
     }
     // other cars
     for (const o of this.cars) {
-      if (o === car || o.hidden) continue;
+      if (o === car || o.hidden || Math.abs(o.y - car.y) > 2) continue; // (one can fly over the other)
       const dx = o.x - car.x, dz = o.z - car.z;
       const d2 = dx * dx + dz * dz;
       if (d2 > 49) continue;
@@ -788,7 +810,11 @@ export class Cars {
     }
     // keep out of the deep sea, and inside the world
     if (car.x > WATERLINE + 4 && hwHeight(car.x, car.z) === null) {
-      car.x = WATERLINE + 4;
+      if (car.x > WATERLINE + 12) {
+        // (off the causeway: the railing stops it)
+        car.x = x0;
+        car.z = z0;
+      } else car.x = WATERLINE + 4;
       hit = Math.max(hit, 0.5);
     }
     const ox = car.x, oz = car.z;
@@ -805,13 +831,79 @@ export class Cars {
       if (Math.abs(car.v) > 15 && hit > 0.1) this.damage(car, (Math.abs(car.v) - 15) * 3.5);
       car.v *= hit > 0.15 ? 0.35 : 0.8;
     }
-    const gy = groundHeight(car.x, car.z);
-    car.y = damp(car.y, gy, 12, dt);
-    const gf = groundHeight(car.x + fx * 1.6, car.z + fz * 1.6), gr = groundHeight(car.x - fx * 1.6, car.z - fz * 1.6);
-    car.pitch = damp(car.pitch, clamp(-a * 0.004, -0.04, 0.04) + Math.atan2(gr - gf, 3.2), 6, dt);
-    car.roll = damp(car.roll, clamp(yawRate * car.v * 0.01, -0.07, 0.07), 6, dt);
+    this.ride(car, dt, ctx, x0, z0, clamp(-a * 0.004, -0.04, 0.04), clamp(yawRate * car.v * 0.01, -0.07, 0.07));
     car.wheelRot += (car.v * dt) / m.wheelR;
     car.dirty = true;
+    car.drove = true;
+    car.px = car.x;
+    car.pz = car.z;
+  }
+
+  // on the ground, standing still up and down
+  settle(car) {
+    car.y = groundHeight(car.x, car.z);
+    car.vy = car.bump = car.slide = 0;
+    car.air = false;
+  }
+  // Up and down: the car has a speed of its own that way. The wheels push it up when the ground rises, and
+  // when the ground falls away faster than the car can drop (over a crest, off a cliff) it flies until it
+  // lands. (x0, z0): where it was before this step; lean and tilt: from braking and cornering.
+  ride(car, dt, ctx, x0, z0, lean = 0, tilt = 0) {
+    const fx = Math.sin(car.h), fz = Math.cos(car.h), s = car.v < 0 ? -1 : 1, v = Math.abs(car.v), mx = fx * s, mz = fz * s;
+    // the foot of a cliff is a wall, not a road
+    if (v > 0.5 && groundHeight(car.x + mx * 1.2, car.z + mz * 1.2) - car.y > 0.3 + 1.2 * (1.2 + v * dt)) {
+      car.x = x0;
+      car.z = z0;
+      if (v > 4 && ctx.onCrash) ctx.onCrash(v);
+      if (v > 15) this.damage(car, (v - 15) * 3.5);
+      car.v *= -0.2;
+    }
+    const g0 = groundHeight(x0, z0), gy = groundHeight(car.x, car.z);
+    car.vy = (car.vy || 0) - (car.air ? GRAVITY : GRAVITY * 2) * dt; // (the springs hold it down over small bumps)
+    car.y += car.vy * dt;
+    if (car.y <= gy) {
+      let vg;
+      if (car.air) {
+        // landing: hard on the flat, softer on a slope that goes the same way
+        vg = clamp((groundHeight(car.x + mx, car.z + mz) - groundHeight(car.x - mx, car.z - mz)) / 2, -2, 0.35) * v;
+        const hard = vg - car.vy;
+        if (hard > 6) vg += hard * 0.18; // it bounces
+        if (hard > 10) {
+          car.v *= 0.75;
+          this.damage(car, Math.min(45, (hard - 10) * 3));
+        }
+        if (hard > 3 && ctx.onLand) ctx.onLand(hard);
+        car.air = false;
+      } else {
+        // the slope it has just driven over (not the one in front: that is how it can leave the edge)
+        vg = clamp((gy - groundHeight(car.x - mx * 2.5, car.z - mz * 2.5)) / 2.5, -2, 0.35) * v;
+        if (dt > 0) vg = Math.max(vg, (gy - g0) / dt - 1);
+        vg = Math.min(vg, 0.35 * v);
+        // up a kerb: the springs take it
+        const step = gy - g0 - Math.max(0, vg) * dt;
+        if (step > 0.06) car.bump = Math.max(-0.4, (car.bump || 0) - step);
+      }
+      car.y = gy;
+      car.vy = vg;
+    } else if (car.y - gy > 0.2) car.air = true;
+    car.bump = damp(car.bump || 0, 0, 12, dt);
+    if (car.air) {
+      // the nose follows the way it is falling
+      car.pitch = damp(car.pitch, clamp(Math.atan2(-car.vy, Math.max(v, 4)) * 0.9, -0.5, 1.15) * s, 2.2, dt);
+      car.roll = damp(car.roll, 0, 1, dt);
+      return;
+    }
+    const up = (groundHeight(car.x + fx * 1.6, car.z + fz * 1.6) - groundHeight(car.x - fx * 1.6, car.z - fz * 1.6)) / 3.2;
+    car.pitch = damp(car.pitch, lean + clamp(Math.atan(-up), -1.1, 1.1), 6, dt);
+    car.roll = damp(car.roll, tilt, 6, dt);
+    // too steep to stand on: it rolls down, or slides if it stands across
+    if (Math.abs(up) > 0.4) car.v = clamp(car.v - 9.8 * Math.sin(Math.atan(up)) * dt, -20, 50);
+    const lx = fz, lz = -fx, side = (groundHeight(car.x + lx * 1.2, car.z + lz * 1.2) - groundHeight(car.x - lx * 1.2, car.z - lz * 1.2)) / 2.4;
+    if (Math.abs(side) > 0.7) {
+      car.slide = Math.min(8, (car.slide || 0) + 8 * dt);
+      car.x -= lx * Math.sign(side) * car.slide * dt;
+      car.z -= lz * Math.sign(side) * car.slide * dt;
+    } else car.slide = 0;
   }
 
   takeFromTraffic(car) {
@@ -843,7 +935,7 @@ export class Cars {
       const dead = car.state === 'wreck';
       if (car.dirty) {
         car.dirty = car.state !== 'parked' && car.state !== 'wreck';
-        _p.set(car.x, car.y + (car.lift || 0), car.z);
+        _p.set(car.x, car.y + (car.lift || 0) + (car.bump || 0), car.z);
         _q.setFromEuler(_e.set(car.pitch, car.h, car.roll));
         _m.compose(_p, _q, _s);
         _m.toArray(car.mat);

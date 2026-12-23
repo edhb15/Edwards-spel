@@ -186,6 +186,7 @@ body:not(.driving) #steer { display: none; }
 .b-left { left: 0; }
 .b-right { left: 106px; }
 .b-grab { right: 6px; bottom: 164px; }
+.b-bag { right: 78px; bottom: 146px; }
 body:not(.cangrab) #btns .b-grab { display: none; }
 body:not(.driving):not(.flying) #btns .drive { display: none; }
 body.driving #btns .foot:not(.armed) { display: none; }
@@ -383,6 +384,8 @@ body.touch #robbar { bottom: auto; top: max(132px, calc(env(safe-area-inset-top)
 #shop .sitem.poor .pr { color: #ff8a7a; }
 #shop .sitem.own { opacity: .5; }
 #shop .sitem.own .pr { color: #d8d4cc; }
+#shop.bag .sitem.own { opacity: 1; }
+#shop.bag .sitem .pr { color: #ffdf8a; }
 #shop .sitem.sel { border-color: #ffcc33; background: rgba(255, 204, 51, .16); box-shadow: 0 0 12px rgba(255, 190, 40, .55); }
 #shop .smsg { min-height: 0; max-width: 560px; margin: 8px auto 0; font-weight: 700; font-size: 13.5px; line-height: 1.3; color: #fff; white-space: normal; }
 #shop .smsg:empty { display: none; }
