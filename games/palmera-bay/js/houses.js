@@ -399,8 +399,14 @@ export function windowAt(city, F, n, c, a, w, y0, y1, o) {
   };
   if (w > 0.9) bar(a - 0.025, a + 0.025, y0, y1);
   if (y1 - y0 > 1.1) bar(L0, L1, ym, ym + 0.05);
+  const sw = Math.min(0.55, w * 0.45);
+  if (city.facades) {
+    // (the parts that are only there when you are near)
+    const [P, Q] = ends(F, n, c, L0, L1);
+    city.facades.house(P, Q, y0, y1, fc, o.shutters ? col(o.shutters) : null, sw, fw + 0.04);
+  }
   if (o.shutters) {
-    const sc = col(o.shutters), sw = Math.min(0.55, w * 0.45);
+    const sc = col(o.shutters);
     plate(g, F, n, c, L0 - fw - 0.04 - sw, L0 - fw - 0.04, y0 - 0.04, y1 + 0.04, 0.05, sc, 'lr');
     plate(g, F, n, c, L1 + fw + 0.04, L1 + fw + 0.04 + sw, y0 - 0.04, y1 + 0.04, 0.05, sc, 'lr');
   }
@@ -1058,8 +1064,8 @@ export function walkup(city, L, r) {
     for (let u = 0.6; u < G.W - 0.4; u += 1.6) G.box(city.trim, u - 0.08, top - 0.95, -0.55, u + 0.08, top - 0.6, 0, cc);
   }
   // fire escape on the street side, in line with two columns of windows
-  const texW = mat.userData.texW, bay = texW / 8;
-  const nb = Math.floor(F.W / bay);
+  const bay0 = mat.userData.texW / 8, fit = (w) => w / Math.max(1, Math.round(w / bay0)); // (the windows are spread out evenly: facades.js)
+  const nb = Math.floor(F.W / bay0), bay = fit(F.W);
   if (nb >= 3 && r() < 0.8) {
     const k = r.int(0, nb - 2);
     fireEscape(city, F, k * bay + 0.25, (k + 2) * bay - 0.25, shopTop, floors, fh, r);
@@ -1067,7 +1073,7 @@ export function walkup(city, L, r) {
   // air conditioners in some windows
   for (const f of L.street) {
     const G = frame(L, f);
-    const n = Math.floor(G.W / bay);
+    const n = Math.floor(G.W / bay0), bay = fit(G.W);
     for (let fl = 0; fl < floors; fl++)
       for (let b = 0; b < n; b++) {
         if (r() > 0.12) continue;
@@ -1169,8 +1175,7 @@ export function panelBlock(city, L, r, { enter = true } = {}) {
   // band between podium and tower
   F.box(city.trim, -0.2, podTop - 0.12, -0.2, W + 0.2, podTop + 0.22, D + 0.2, col('#f2efe8'));
   // tower walls with a column of recessed balconies (loggias) on the street side
-  const texW = mat.userData.texW, texH = mat.userData.texH, bay = texW / 8;
-  const nb = Math.floor(W / bay);
+  const bay0 = mat.userData.texW / 8, nb = Math.floor(W / bay0), bay = W / Math.max(1, Math.round(W / bay0)); // (a whole number of windows)
   const pts = [[0, 0]];
   let n0 = -1, n1 = -1;
   const dn = 1.4;
@@ -1187,8 +1192,12 @@ export function panelBlock(city, L, r, { enter = true } = {}) {
     const [a, b] = [pts[i], pts[i + 1]];
     const P = F.p(a[0], a[1]), Q = F.p(b[0], b[1]);
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    gb.wall(P[0], P[1], Q[0], Q[1], podTop + 0.22, top, ua / texW, 1 / texW, 1 / texH, 0);
-    ua += len;
+    // (the sides of the balconies have no windows)
+    if (n0 >= 0 && len === dn) gb.wall(P[0], P[1], Q[0], Q[1], podTop + 0.22, top, ua / 8, 0.004, 1 / mat.userData.texH, 0);
+    else {
+      city.facades.wall(gb, mat, P[0], P[1], Q[0], Q[1], podTop + 0.22, top, (ua % 8) / 8);
+      ua += Math.max(1, Math.round(len / bay0));
+    }
   }
   if (n0 >= 0) {
     const pc = accent, sc = col('#e9e6df');

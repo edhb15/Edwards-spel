@@ -378,6 +378,12 @@ export function facade(opts) {
   gr.fillStyle = 'rgb(0,230,0)'; // green channel = roughness (rough walls)
   gr.fillRect(0, 0, S, S);
 
+  // where the windows are, for the real ones near you (facades.js): the part of its square each one fills
+  // (from the bottom left), how far down its blind is, the light in it at night
+  const cells = new Array(BAYS * FLOORS).fill(null);
+  const note = (bx, fy, wx, wy, ww, wh) => (cells[fy * BAYS + bx] = { x0: wx / cw - bx, x1: (wx + ww) / cw - bx, y0: fy + 1 - (wy + wh) / ch, y1: fy + 1 - wy / ch, blind: 0, lit: [0, 0, 0] });
+  const light = (c) => (c.lit = new THREE.Color(ge.fillStyle).toArray().map((v) => v * ge.globalAlpha));
+
   // wall with plaster noise
   g.fillStyle = wall;
   g.fillRect(0, 0, S, S);
@@ -440,9 +446,10 @@ export function facade(opts) {
         grd.addColorStop(1, '#' + gl.getHexString());
         g.fillStyle = grd;
         g.fillRect(wx, wy, ww, wh);
+        const cell = note(bx, fy, wx, wy, ww, wh);
         if (r() < 0.3) {
           g.fillStyle = `rgba(${210 + r() * 45},${200 + r() * 40},${180 + r() * 40},0.7)`;
-          g.fillRect(wx, wy, ww, wh * (0.3 + r() * 0.5));
+          g.fillRect(wx, wy, ww, wh * (cell.blind = 0.3 + r() * 0.5));
         }
         g.fillStyle = frame;
         if (ww > cw * 0.4) g.fillRect(wx + ww * 0.62, wy, 3, wh);
@@ -453,6 +460,7 @@ export function facade(opts) {
         if (r() < lit) {
           ge.fillStyle = r() < warm ? `rgb(${230 + r() * 25},${165 + r() * 55},${90 + r() * 50})` : `rgb(${170 + r() * 50},${200 + r() * 40},255)`;
           ge.globalAlpha = 0.5 + r() * 0.5;
+          light(cell);
           ge.fillRect(wx, wy, ww, wh);
           ge.globalAlpha = 1;
         }
@@ -487,6 +495,7 @@ export function facade(opts) {
     for (let fy = 0; fy < FLOORS; fy++)
       for (let bx = 0; bx < BAYS; bx++) {
         const x = bx * cw, y = fy * ch;
+        const cell = note(bx, fy, x, y + ch * 0.18, cw, ch * 0.82);
         const tone = 0.85 + r() * 0.3;
         const gl = new THREE.Color(glass).multiplyScalar(tone);
         const grd = g.createLinearGradient(x, y, x + cw, y + ch);
@@ -504,6 +513,7 @@ export function facade(opts) {
           const warmLight = r() < warm;
           ge.fillStyle = warmLight ? `rgb(${220 + r() * 35},${170 + r() * 50},${100 + r() * 40})` : `rgb(${180 + r() * 40},${210 + r() * 30},255)`;
           ge.globalAlpha = 0.45 + r() * 0.55;
+          light(cell);
           ge.fillRect(x + 1, y + ch * 0.2, cw - 2, ch * 0.78);
           ge.globalAlpha = 1;
         }
@@ -531,10 +541,10 @@ export function facade(opts) {
         g.fillStyle = grd;
         g.fillRect(wx, wy, ww, wh);
         // curtains / blinds
-        const blind = r();
+        const cell = note(bx, fy, wx, wy, ww, wh), blind = r();
         if (blind < 0.35) {
           g.fillStyle = `rgba(${200 + r() * 55},${190 + r() * 50},${170 + r() * 50},0.75)`;
-          g.fillRect(wx, wy, ww, wh * (0.2 + r() * 0.6));
+          g.fillRect(wx, wy, ww, wh * (cell.blind = 0.2 + r() * 0.6));
         }
         // mullion (sash windows get a cross)
         g.fillStyle = frame;
@@ -562,6 +572,7 @@ export function facade(opts) {
           const warmLight = r() < warm;
           ge.fillStyle = warmLight ? `rgb(${230 + r() * 25},${160 + r() * 60},${80 + r() * 50})` : `rgb(${170 + r() * 50},${200 + r() * 40},255)`;
           ge.globalAlpha = 0.5 + r() * 0.5;
+          light(cell);
           ge.fillRect(wx, wy, ww, wh);
           if (blind < 0.35) {
             ge.globalAlpha *= 0.5;
@@ -576,6 +587,7 @@ export function facade(opts) {
     map: tex(c),
     emissive: tex(e),
     rough: tex(ro, { srgb: false }),
+    cells,
   };
 }
 

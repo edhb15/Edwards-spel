@@ -246,6 +246,7 @@ async function boot() {
     env.reflective.add(m);
   }
   for (const m of city.hm.reflective) env.reflective.add(m);
+  env.reflective.add(city.facades.glass);
   cars.paint.envMapIntensity = 0.5;
   cars.glassMat.envMapIntensity = 1.0;
   env.reflective.add(cars.paint);
@@ -1706,6 +1707,8 @@ function frame(now) {
     player.y = ride.y;
   }
   rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, plane ? { plane } : car ? { car, aim: arsenal.aiming } : state === 'title' && charOpen ? { player, showcase: true } : { player, aim: arsenal.aiming && !player.dead, scope: scoped, deathT: deadT }, settings, time);
+  // the windows near the camera are real ones
+  if (demolition) city.facades.update(camera, city.blds, demolition.active, 1 - env.night, env.night * 1.15);
   // high up you see further, through less haze
   const camY = camera.position.y;
   if (camY > 30) scene.fog.density *= lerp(1, 0.4, clamp((camY - 30) / 500, 0, 1));

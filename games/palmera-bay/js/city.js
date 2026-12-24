@@ -10,6 +10,7 @@ import { GB, col, lean, tag, tagNow, place, placeNow, setGround, toWorld, lifted
 import { PITCH, NX, NZ, X0, Z0, XE, ZE, roadX, roadZ, gridX, gridZ, WATER_Y, WATERLINE, BEACH_X, PROM_X, PIER, AIRPORT, HWY, BASE, LINKS, BOUNDS, CROSS, SPEEDWAY, OLD_ROW, OLD_ROWS, hillEdge, sandH, hwDist, hwHeight, inBase } from './layout.js';
 import { initTerrain, ground, range } from './terrain.js';
 import { planRoads, deckAt, nearRibbon } from './roads.js';
+import { Facades } from './facades.js';
 import { hillAt, hillPlace, hillFree, plan } from './hills.js';
 import { rng, clamp, lerp, smoothstep, nextFrame } from './util.js';
 import * as Hs from './houses.js';
@@ -209,6 +210,7 @@ export class City {
       return [R.x0, R.z0, R.x1, R.z1, h + dy, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => toWorld(X, x, z))];
     });
     this.neonSigns = [];
+    this.facades = new Facades(quality); // the real windows near you
     this.lights = []; // street lights (for light pools)
     this.signals = []; // traffic signal heads
     this.benches = standing(seat); // seats people can use
@@ -692,10 +694,11 @@ export class City {
         map: t.map, emissiveMap: t.emissive, roughnessMap: t.rough, bumpMap: this.q.low ? null : t.rough, bumpScale: 2.2, roughness: 1, metalness: glass ? 0.75 : 0.02,
         emissive: 0xffffff, emissiveIntensity: 0, envMapIntensity: glass ? 1.1 : 0.7,
       });
-      m.userData = { texW: o.texW, texH: o.texH, family, wall: o.wall || o.glass };
+      m.userData = { texW: o.texW, texH: o.texH, family, wall: o.wall || o.glass, no: o.seed, cells: t.cells, look: o };
+      if (o.style !== 'shed') this.facades.cut(m);
       return m;
     };
-    this.fac = { deco: [], stucco: [], office: [], glass: [] };
+    this.fac = { deco: [], stucco: [], office: [], glass: [] }; // (the pictures of walls)
     let seed = 100;
     DECO_WALLS.forEach((w) => this.fac.deco.push(mk({ wall: w, frame: '#fbfaf6', glass: '#3a5d70', seed: seed++, winW: 0.62, winH: 0.5, texW: 25.6, texH: 26.4, lit: 0.42 }, 'deco')));
     STUCCO.forEach((w, k) =>
@@ -756,7 +759,7 @@ export class City {
   // walls of a prism with a facade material (skip: the sides whose ground floor houses.js builds)
   prism(x0, z0, x1, z1, y0, y1, mat, { shopTop = 4.6, r, uo = 0, skip = null, fixedU = false } = {}) {
     const gb = this.bucket(mat);
-    const { texW, texH } = mat.userData;
+    const { texW, texH } = mat.userData, real = mat.userData.family !== 'shed';
     if (!this.lastWall) this.lastWall = mat.userData.wall;
     const sides = [
       ['N', x1, z0, x0, z0],
@@ -768,7 +771,15 @@ export class City {
       const u0 = uo + (r && !fixedU ? r.int(0, 7) / 8 : 0);
       if (skip && skip.includes(f)) {
         // the ground floor of this side is built by houses.js (shop fronts, entrances)
-        if (y1 > shopTop + 0.01) gb.wall(px, pz, qx, qz, shopTop, y1, u0, 1 / texW, 1 / texH, 0);
+        if (y1 > shopTop + 0.01) {
+          if (real) this.facades.wall(gb, mat, px, pz, qx, qz, shopTop, y1, u0);
+          else gb.wall(px, pz, qx, qz, shopTop, y1, u0, 1 / texW, 1 / texH, 0);
+        }
+      } else if (real) {
+        if (y0 < shopTop - 1 && y1 > shopTop + 1) {
+          this.facades.wall(gb, mat, px, pz, qx, qz, shopTop, y1, u0);
+          this.facades.wall(gb, mat, px, pz, qx, qz, y0, shopTop, u0, 7);
+        } else this.facades.wall(gb, mat, px, pz, qx, qz, y0, y1, u0);
       } else {
         gb.wall(px, pz, qx, qz, y0, y1, u0, 1 / texW, 1 / texH, (y0 - shopTop) / texH);
       }
@@ -854,7 +865,7 @@ export class City {
       // cornice above the shops and some awnings
       for (const f of shops) this.cornice(L, f, shopTop, r);
     }
-    if (kind === 'R' || ((kind === 'M' || kind === 'V') && r() < 0.5)) this.balconies(L, street, base + (shops ? shopTop : 0), top, fh, r);
+    if (kind === 'R' || ((kind === 'M' || kind === 'V') && r() < 0.5)) this.balconies(L, street, shops ? shopTop : base, top, fh, r, mat.userData.texW / 8);
     if (band) Hs.finishBand(this, band.F, band.units, shopTop - 0.4, top + 1);
     else this.addBox(x0, z0, x1, z1, top + 1);
     this.footprints.push([x0, z0, x1, z1, top]);
@@ -893,21 +904,32 @@ export class City {
     }
   }
 
-  balconies(L, street, y0, top, fh, r) {
+  // (bay: how wide the squares of wall with a window in them are in the picture)
+  balconies(L, street, y0, top, fh, r, bay = 3.2) {
     const { x0, z0, x1, z1 } = L;
     const c = col(r.pick(['#f4f1ea', '#d9d2c4', '#6f7a80', '#ffffff']));
     for (const f of street) {
       const len = f === 'N' || f === 'S' ? x1 - x0 : z1 - z0;
-      const bays = Math.floor(len / 3.2);
+      const bays = Math.floor(len / 3.2), nb = Math.max(1, Math.round(len / bay)), bw = len / nb;
       for (let fl = 1; fl < Math.round((top - y0) / fh); fl++) {
         const y = y0 + fl * fh;
         for (let b = 1; b < bays; b += 2) {
           if (r() < 0.25) continue;
-          const a = b * 3.2 - 1.3, e = a + 2.6, d = 1.0;
-          if (f === 'N') { this.trim.box(x0 + a, y - 0.1, z0 - d, x0 + e, y + 0.05, z0, c); this.trim.box(x0 + a, y + 0.05, z0 - d, x0 + e, y + 1.0, z0 - d + 0.06, c); }
-          if (f === 'S') { this.trim.box(x0 + a, y - 0.1, z1, x0 + e, y + 0.05, z1 + d, c); this.trim.box(x0 + a, y + 0.05, z1 + d - 0.06, x0 + e, y + 1.0, z1 + d, c); }
-          if (f === 'W') { this.trim.box(x0 - d, y - 0.1, z0 + a, x0, y + 0.05, z0 + e, c); this.trim.box(x0 - d, y + 0.05, z0 + a, x0 - d + 0.06, y + 1.0, z0 + e, c); }
-          if (f === 'E') { this.trim.box(x1, y - 0.1, z0 + a, x1 + d, y + 0.05, z0 + e, c); this.trim.box(x1 + d - 0.06, y + 0.05, z0 + a, x1 + d, y + 1.0, z0 + e, c); }
+          if (b >= nb) continue;
+          // in front of a window (the walls run from left to right seen from outside)
+          const wide = Math.min(2.6, bw - 0.3), at = f === 'S' || f === 'W' ? (b + 0.5) * bw : len - (b + 0.5) * bw, a = at - wide / 2, e = a + wide, d = 1.0;
+          // a slab, a wall in front and at both ends, and a handrail on top
+          const put = (p, q0, q, r0, y0, y1) => {
+            // (p..q along the wall, q0..r0 out from it)
+            if (f === 'N') this.trim.box(x0 + p, y0, z0 - r0, x0 + q, y1, z0 - q0, c, 0.5, { bottom: true });
+            else if (f === 'S') this.trim.box(x0 + p, y0, z1 + q0, x0 + q, y1, z1 + r0, c, 0.5, { bottom: true });
+            else if (f === 'W') this.trim.box(x0 - r0, y0, z0 + p, x0 - q0, y1, z0 + q, c, 0.5, { bottom: true });
+            else this.trim.box(x1 + q0, y0, z0 + p, x1 + r0, y1, z0 + q, c, 0.5, { bottom: true });
+          };
+          put(a, 0, e, d, y - 0.12, y + 0.05);
+          put(a, d - 0.06, e, d, y + 0.05, y + 0.95);
+          for (const p of [a, e - 0.06]) put(p, 0, p + 0.06, d - 0.06, y + 0.05, y + 0.95);
+          put(a - 0.03, d - 0.1, e + 0.03, d + 0.03, y + 0.95, y + 1.02);
         }
       }
     }
@@ -2237,6 +2259,7 @@ export class City {
     }
     this.buckets.clear();
     setGround(null);
+    this.facades.build(this.scene, this.mats);
     this.farGround();
     // ------- every square becomes a group of meshes
     const geos = {
