@@ -11,7 +11,7 @@
 import * as THREE from '../lib/three.min.js';
 import { GB, col } from './geo.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle } from './util.js';
-import { roadX, roadZ, gridX, gridZ, NX, NZ, X0, XE, Z0, ZE, groundHeight } from './city.js';
+import { roadX, roadZ, gridX, gridZ, NX, NZ, X0, XE, Z0, ZE, groundHeight, WATER_Y } from './city.js';
 import { inUnit } from './houses.js';
 import * as T from './textures.js';
 
@@ -36,12 +36,13 @@ export const CRIMES = {
   ko: { heat: 1.5, cool: 0.6, text: 'Person down!' },
   shootcop: { heat: 3, cool: 1.5, text: 'Attacking the police!' },
   copko: { heat: 4, cool: 0.6, text: 'Officer down!' },
+  heli: { heat: 5, cool: 3, text: 'You shot down the police helicopter!' },
   explosion: { heat: 2.5, cool: 2, text: 'Explosion!' },
   vandal: { heat: 0.4, cool: 1.5, text: 'Vandalism!' },
   robbery: { heat: 4, cool: 20, text: 'Armed robbery!' },
   gunrobbery: { heat: 6.5, cool: 20, text: 'You robbed a gun shop!' },
 };
-const ANGRY = new Set(['shootcop', 'copko', 'hitcop']), ARMED = new Set(['gunfire', 'shoot', 'ko', 'explosion', 'robbery', 'gunrobbery']);
+const ANGRY = new Set(['heli', 'shootcop', 'copko', 'hitcop']), ARMED = new Set(['gunfire', 'shoot', 'ko', 'explosion', 'robbery', 'gunrobbery']);
 const PATROLS = 2;
 const cix = (i) => clamp(i, 0, NX), ciz = (i) => clamp(i, 0, NZ);
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);
@@ -1011,15 +1012,44 @@ export class Police {
     H.state = 'off';
     H.root.visible = H.beam.visible = H.pool.visible = false;
   }
-  // shooting at the helicopter: enough hits and it turns away (and stays away for a while)
+  // shooting at the helicopter: enough hits and it comes down (and it takes a while before they send a new one)
   hitHeli(dmg) {
     const H = this.heli;
-    if (H.state !== 'in') return;
+    if (H.state !== 'in' && H.state !== 'out') return;
     H.hp -= dmg;
-    if (H.hp <= 0) {
-      H.state = 'out';
-      this.heliT = 60;
+    if (H.hp > 0) return;
+    Object.assign(H, { state: 'fall', hp: 0, vy: 1, spin: Math.random() < 0.5 ? -1 : 1, fallT: 0 });
+    H.beam.visible = H.pool.visible = false;
+    this.heliT = 90;
+    this.crime('heli', H.x, H.z);
+    if (this.onHeliHit) this.onHeliHit(H);
+  }
+  // out of control: it spins round and round on its way down, and blows up where it lands
+  fallHeli(dt) {
+    const H = this.heli;
+    H.fallT += dt;
+    H.vy = Math.max(H.vy - 9 * dt, -26);
+    const step = Math.hypot(H.vx, H.vy, H.vz) * dt, k = dt / (step || 1);
+    let boom = H.fallT > 12;
+    // into a roof or a wall on the way
+    if (step > 0 && this.city.raycast(_o.set(H.x, H.y, H.z), _d.set(H.vx * k, H.vy * k, H.vz * k), step + 1.2) < step + 1.2) boom = true;
+    H.x += H.vx * dt;
+    H.y += H.vy * dt;
+    H.z += H.vz * dt;
+    H.h += H.spin * Math.min(7, 2 + H.fallT * 4) * dt;
+    const gy = Math.max(groundHeight(H.x, H.z, H.y), WATER_Y);
+    if (H.y < gy + 1.3) {
+      H.y = gy + 1.3;
+      boom = true;
     }
+    H.root.position.set(H.x, H.y, H.z);
+    H.root.rotation.set(0.35 + Math.sin(H.fallT * 5) * 0.15, H.h, H.spin * Math.min(0.5, H.fallT * 0.5), 'YXZ');
+    H.rotor.rotation.y += dt * 14;
+    H.lamp.visible = this.time % 0.3 < 0.15;
+    if (!boom) return;
+    H.state = 'off';
+    H.root.visible = false;
+    if (this.onHeliDown) this.onHeliDown(H.x, H.y, H.z);
   }
 
   // ------------------------------------------------------------------ the helicopter
@@ -1032,6 +1062,7 @@ export class Police {
         H.root.visible = true;
       } else return;
     }
+    if (H.state === 'fall') return this.fallHeli(dt);
     if (H.state === 'in' && this.stars < 4) H.state = 'out';
     const c = this.seen ? P : this.lastSeen;
     let tx, tz, ty;

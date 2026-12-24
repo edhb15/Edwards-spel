@@ -972,7 +972,7 @@ export class Story {
     const cars = this.g.cars;
     let c = this.pink;
     if (!c || c.hidden || c.state === 'wreck' || c.state === 'player') {
-      if (!c || c.state === 'player') c = cars.makeCar(3, '#ff6eb8') || cars.cars.find((o) => o.state === 'parked' && !o.police && !o.hidden && !o.noSteal);
+      if (!c || c.state === 'player') c = cars.makeCar(3, '#ff6eb8') || cars.cars.find((o) => o.state === 'parked' && !o.police && !o.hidden && !o.own && !o.show && !o.noSteal);
       if (!c) return null;
       this.pink = c;
     }
@@ -988,7 +988,7 @@ export class Story {
     const cars = this.g.cars, p = this.pos();
     let c = this.vCar;
     if (!c) {
-      c = cars.makeCar(2, '#141416') || cars.cars.find((o) => o.state === 'parked' && !o.police && !o.hidden && o !== this.pink);
+      c = cars.makeCar(2, '#141416') || cars.cars.find((o) => o.state === 'parked' && !o.police && !o.hidden && !o.own && !o.show && o !== this.pink);
       this.vCar = c;
     }
     cars.paintCar(c, '#141416');

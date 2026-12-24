@@ -31,7 +31,7 @@ const FOOD = {
 // what a business costs (it earns about 4% of that every minute)
 const BIZ = {
   cafe: 3000, bakery: 2500, pizza: 3500, diner: 4000, gelato: 2000, juice: 2000, grocery: 4500, books: 2500, flowers: 2000, arcade: 6000,
-  surf: 3500, toys: 3000, pharmacy: 5000, electronics: 7500, salon: 2500, boutique: 5000, guns: 12000, hotel: 40000, office: 90000,
+  surf: 3500, toys: 3000, pharmacy: 5000, electronics: 7500, salon: 2500, boutique: 5000, guns: 12000, cars: 25000, hotel: 40000, office: 90000,
 };
 const RATE = 0.04;
 const PAYDAY = 60; // seconds between paydays
@@ -42,6 +42,7 @@ const CAPS = ['#ff3d6e', '#26c6da', '#ffca28', '#7c4dff', '#00e676', '#ff7043', 
 const SAY = {
   hello: ['Welcome! Take a look.', 'What can I get you?', 'Cash only, friend.', 'Hi there! Have a look around.'],
   helloGuns: ['Welcome to the gun shop! Take a look.', 'What can I get you?', 'Cash only, friend.'],
+  helloCars: ['Welcome! Looking for something fast?', 'Feel free to drool on the paint.', 'Which one do you want to see your neighbours stare at?'],
   nervous: ['Make it quick, I can hear sirens…', 'I didn\'t see you, okay? What do you want?', 'Cops are looking for you, huh? Fine. Be quick.'],
   bought: ['Pleasure doing business!', 'Good choice!', 'Enjoy!', 'Come back soon!', 'Thank you!'],
   eat: ['Enjoy your meal!', 'Bon appétit!', 'Fresh and hot!', 'Enjoy!'],
@@ -103,7 +104,7 @@ export class Shops {
     if (n.unit) {
       const U = n.unit;
       if (U !== player.unit || this.clerkOf(U) !== n) return null;
-      if (U.kind === 'shop') return U.sub === 'guns' ? 'guns' : FOOD[U.sub] ? 'food' : U.sub === 'boutique' || U.sub === 'salon' ? 'style' : BIZ[U.sub] ? 'biz' : null;
+      if (U.kind === 'shop') return U.sub === 'guns' ? 'guns' : U.sub === 'cars' ? 'cars' : FOOD[U.sub] ? 'food' : U.sub === 'boutique' || U.sub === 'salon' ? 'style' : BIZ[U.sub] ? 'biz' : null;
       if (U.kind === 'hotel') return 'hotel';
       if (U.kind === 'office') return 'biz';
       return null;
@@ -113,6 +114,7 @@ export class Shops {
   }
   static promptFor(kind, U) {
     if (kind === 'guns') return 'Buy guns 🛒';
+    if (kind === 'cars') return 'Buy a sports car 🏎️';
     if (kind === 'food') return U && U.sub === 'pharmacy' ? 'Buy medicine 💊' : 'Order food 🍔';
     if (kind === 'style') return U.sub === 'salon' ? 'Get a haircut 💇' : 'Buy clothes 👕';
     if (kind === 'hotel') return 'Reception 🛎️';
@@ -143,6 +145,12 @@ export class Shops {
     } else if (kind === 'hotel') {
       list.push({ id: 'room', type: 'room', name: 'Room for the night', emoji: '🛏️', price: 80, desc: 'sleep & heal' });
     }
+    list.push(...this.business(U, off));
+    return list;
+  }
+  // the place itself is for sale too
+  business(U, off = 1) {
+    const list = [];
     const base = U && (U.kind === 'shop' ? BIZ[U.sub] : BIZ[U.kind]);
     if (base) list.push({ id: 'biz', type: 'biz', name: U.kind === 'shop' ? 'Buy the business' : U.kind === 'hotel' ? 'Buy the hotel' : 'Buy the building', emoji: U.kind === 'shop' ? '🏪' : '🏨', price: base, desc: `earns ${money(base * RATE)}/min` });
     return list;
@@ -153,6 +161,7 @@ export class Shops {
     // (what you don't need now goes in your bag)
     if (it.type === 'armor') return P.armor >= 100 && this.bag.full(it.bag) ? 'Bag full' : null;
     if (it.type === 'heal') return P.hp >= 100 && this.bag.full(it.bag) ? 'Bag full' : null;
+    if (it.tag) return it.tag;
     if (it.type === 'biz') return this.mine(this.menu && this.menu.U) ? 'Yours ✓' : null;
     if (it.type === 'look' && P.spec) {
       if (it.id === 'shades' && P.spec.sunglasses) return 'Wearing ✓';
@@ -169,19 +178,20 @@ export class Shops {
       this.sound.nope();
       return false;
     }
-    const list = this.items(U, kind);
+    const list = kind === 'cars' ? this.dealer.items(U) : this.items(U, kind);
     if (!list.length) return false;
     // start on the cheapest gun you don't have yet (or the first thing you can buy)
     const sel = list.findIndex((it) => !this.state(it, player) && it.type !== 'armor' && it.type !== 'biz');
     this.menu = { U, clerk, list, sel: Math.max(0, sel), player, kind };
     const own = this.mine(U);
-    const say = own ? SAY.owner : this.police.stars > 0 ? SAY.nervous : kind === 'guns' ? SAY.helloGuns : null;
+    const say = own ? SAY.owner : this.police.stars > 0 ? SAY.nervous : kind === 'guns' ? SAY.helloGuns : kind === 'cars' ? SAY.helloCars : null;
     this.people.say(clerk, say ? pick(say) : this.people.contextLine ? this.people.contextLine(clerk, {}) : pick(SAY.hello), 2.8);
     clerk.lookT = 8;
     clerk.lookAt = player;
     const title = U ? U.name : 'Food truck';
     this.ui.shop({ ...this.menu, title, own }, (i) => this.buy(i), () => this.closeMenu(), (it) => this.state(it, player), this.arsenal.cash);
     this.ui.shopMsg(own ? 'This place is yours – everything is half price! 💼' : kind === 'guns' && this.police.stars > 0 ? 'The clerk looks nervous… but sells.' : '');
+    if (kind === 'cars') this.dealer.open(this.menu);
     this.sound.click(0.6);
     if (this.onOpen) this.onOpen();
     return true;
@@ -296,6 +306,7 @@ export class Shops {
     this.ui.shopSel(i);
     if (M.home) return this.useHome(it);
     if (M.bag) return this.useBag(it);
+    if (it.type.startsWith('car')) return this.dealer.use(it);
     const st = this.state(it, P);
     if (st) {
       const msg = it.type === 'gun' ? `You already have a ${it.name}.` : it.type === 'armor' || it.type === 'heal' ? 'You can\'t carry any more of those. 🎒' : it.type === 'biz' ? 'You already own this place, boss.' : it.id === 'shades' ? 'You\'re already wearing sunglasses. 😎' : 'Nothing to take off.';
@@ -347,7 +358,7 @@ export class Shops {
       say = SAY.sold;
       // your own shop: everything is half price from now on
       const keep = M.sel;
-      M.list = this.items(M.U, M.kind);
+      M.list = M.kind === 'cars' ? this.dealer.items(M.U) : this.items(M.U, M.kind);
       this.ui.shop({ ...M, title: M.U.name, own: true }, (k) => this.buy(k), () => this.closeMenu(), (x) => this.state(x, P), this.arsenal.cash);
       M.sel = keep;
       this.ui.shopSel(keep);

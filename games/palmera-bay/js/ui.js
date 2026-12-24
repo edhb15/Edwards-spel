@@ -115,7 +115,7 @@ export class UI {
     }
     this.el.speed.hidden = false;
     this._flightHTML = null;
-    this.el.speed.innerHTML = `${Math.round(Math.abs(v) * 2.237)}<small>mph</small>`;
+    this.el.speed.innerHTML = `${Math.round(Math.abs(v) * 3.6)}<small>km/h</small>`;
   }
 
   // in a plane: speed in knots, height in feet and the throttle
@@ -326,7 +326,7 @@ export class UI {
     el.querySelector('.scash').textContent = '$' + cash.toLocaleString('en-US');
     el.querySelectorAll('.sitem').forEach((b, i) => {
       const it = this.shopList[i], st = this.shopState(it);
-      b.classList.toggle('own', !!st);
+      b.classList.toggle('own', !!st && !it.type.startsWith('car')); // (at the car dealer it is only a label)
       b.classList.toggle('poor', !st && cash < it.price);
       b.querySelector('.pr').textContent = st || (it.price ? '$' + it.price.toLocaleString('en-US') : 'Free');
     });

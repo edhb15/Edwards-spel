@@ -399,7 +399,7 @@ export class Speedway {
     me.s += d;
     me.i = n.i;
     const o = (car.x - this.pts[n.i].x) * -this.pts[n.i].hz + (car.z - this.pts[n.i].z) * this.pts[n.i].hx;
-    const field = this.rivals.filter((R) => R.c.state === 'rival'), top = { sport: 44, van: 26, suv: 33 }[car.m.name] || 36;
+    const field = this.rivals.filter((R) => R.c.state === 'rival'), top = car.top ? Math.min(car.top, 50) : { sport: 44, van: 26, suv: 33 }[car.m.name] || 36;
     let place = 1;
     for (const R of field) {
       const c = R.c, i = Math.floor(((((R.s % this.len) + this.len) % this.len) / this.len) * N) % N;

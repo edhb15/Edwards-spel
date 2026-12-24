@@ -25,6 +25,7 @@ import { Sound } from './audio.js';
 import * as Human from './human.js';
 import { loadBodyTemplate } from './body.js';
 import { Homes } from './homes.js';
+import { Dealer } from './dealer.js';
 import { LOOT } from './bag.js';
 import { setAniso, setTexScale } from './textures.js';
 import { clamp, lerp, smoothstep, store, nextFrame, dampAngle } from './util.js';
@@ -197,6 +198,7 @@ const speedway = new Speedway(city);
 new Hills(city); // the districts up on the hills
 const people = new People(scene, city, q);
 let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce;
+let dealer = null; // the car dealers and your sports cars
 let homes = null; // the houses you can buy
 let START = null; // where you begin (and come back to from the main menu)
 let state = 'loading';
@@ -342,6 +344,8 @@ async function boot() {
   shops.story = story; // (what you carry for the mission is in your bag)
   // the houses for sale (not the one the story needs)
   homes = shops.homes = new Homes(scene, { city, arsenal, not: story.findHouse() });
+  // the car dealers, and the sports cars you bought there
+  dealer = shops.dealer = new Dealer({ city, cars, shops, arsenal, ui, sound, interiors });
   // every building can come down (it has to know them all: after everything is built)
   demolition = new Demolition(scene, city, fx, q);
   demolition.sound = sound;
@@ -566,6 +570,7 @@ function startGame(mode) {
   // free roam: a new day starts at home, if you have one
   const home = mode === 'free' && homes.start();
   if (home) teleport(home.x, home.z, home.dir);
+  dealer.bringAll(player);
   rig.yaw = player.dir;
   rig.pivotJump = true;
   play();
@@ -705,6 +710,12 @@ function hookPolice() {
   police.onLevel = (s) => {
     const say = { 6: 'Six stars! The police are not messing around any more.', 7: 'Seven stars! A sharpshooter in the helicopter! 🚁', 8: 'Eight stars! Every cruiser in town is after you!', 9: 'Nine stars! 🔥', 10: 'TEN STARS! You are the most wanted person in Palmera Bay! 🚨' };
     if (say[s]) ui.toast(say[s], 3.5);
+  };
+  police.onHeliHit = (H) => sound.boom(Math.hypot(H.x - camera.position.x, H.z - camera.position.z, H.y - camera.position.y) * 2 + 30);
+  police.onHeliDown = (x, y, z) => {
+    arsenal.blast(x, y, z, 1.4, { camera, rig });
+    fx.explosion(x + (Math.random() - 0.5) * 4, y + 1.5, z + (Math.random() - 0.5) * 4, 1.2);
+    ui.toast('You shot down the police helicopter! 🚁💥', 4);
   };
   police.onLost = () => {
     ui.toast('You lost the cops! 😎', 3);
@@ -1653,6 +1664,7 @@ function frame(now) {
     if (races.prompt) prompt = races.prompt;
   }
   if (state !== 'loading') homes.update(wdt);
+  if (state !== 'loading') dealer.update();
   if (state !== 'loading') shops.update(wdt, { player, live: live && !travel, aiming: arsenal.aiming && free && !car && !plane, aimTarget: arsenal.aimTarget });
   // in a conversation: you turn to them, and the camera looks past you at them
   const mate = story.talking && story.partner && !car && !plane ? story.partner : null;
@@ -1728,7 +1740,7 @@ function frame(now) {
     ui.clock(env.hour);
     const f = focusVec();
     ui.setPlace(!car && interiors.inside ? interiors.inside.name : placeName(f.x, f.z));
-    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(gunMarks(f.x, f.z), shops.marks(), homes.marks(f.x, f.z), arsenal.radarDots(f.x, f.z), police.blips(), races.marks(f.x, f.z), story.marks(), airforce.marks()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
+    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(gunMarks(f.x, f.z), shops.marks(), homes.marks(f.x, f.z), dealer.marks(f.x, f.z, car), arsenal.radarDots(f.x, f.z), police.blips(), races.marks(f.x, f.z), story.marks(), airforce.marks()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
     if (plane) ui.flight(plane);
     else ui.speed(car ? car.v : null);
     reticle();
@@ -1884,4 +1896,4 @@ function sim(n, dt = 0.05) {
     demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
+window.palmera = { radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get dealer() { return dealer; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };

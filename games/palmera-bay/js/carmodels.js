@@ -62,6 +62,19 @@ export const TYPES = {
     cab: [1.12, 0.28, -1.48, -2.02], roof: 1.61, wb: 0.845, wr: 0.65, doors: [0.88, -0.2, -1.08], hood: 1.07, spoiler: true, rails: true, clad: 0.13,
     lamp: 'split', tail: 'bar', grille: 'tall',
   },
+  // the dealers' own (dealer.js): a long-nosed muscle car, and a very low one that is nearly all engine
+  muscle: {
+    W: 1.95, zf: 2.4, zr: -2.26, zA: 1.52, zB: -1.34, R: 0.355, ra: 0.4, sill: 0.19, rim: 2,
+    top: [[-2.3, 0.95], [-1.9, 0.99], [-1.3, 0.985], [-0.5, 0.925], [0.6, 0.915], [1.4, 0.925], [1.95, 0.86], [2.4, 0.74]],
+    cab: [0.7, -0.3, -0.95, -1.95], roof: 1.29, wb: 0.8, wr: 0.56, doors: [0.5, -0.82], hood: 0.66, flare: 0.05, spoiler: true,
+    lamp: 'round', tail: 'wide', grille: 'low', ew: 0.3,
+  },
+  hyper: {
+    W: 2.02, zf: 2.3, zr: -2.28, zA: 1.42, zB: -1.36, R: 0.355, ra: 0.4, sill: 0.14, rim: 3,
+    top: [[-2.35, 0.9], [-1.9, 0.94], [-1.3, 0.95], [-0.5, 0.85], [0.6, 0.81], [1.4, 0.865], [1.85, 0.74], [2.35, 0.55]],
+    cab: [1.18, 0.12, -0.5, -1.82], roof: 1.13, wb: 0.79, wr: 0.49, doors: [0.9, -0.42], hood: 1.14, flare: 0.06, wing: true,
+    lamp: 'sweep', tail: 'bar', grille: 'mouth', ew: 0.38,
+  },
 };
 
 // ------------------------------------------------------------------ small tools

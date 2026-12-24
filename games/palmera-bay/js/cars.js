@@ -1,4 +1,4 @@
-// Cars: seven body types (drawn up in carmodels.js), with less detail further away; traffic that keeps its lane, stops at red lights,
+// Cars: nine body types (drawn up in carmodels.js), with less detail further away; traffic that keeps its lane, stops at red lights,
 // queues and brakes for people, parked cars along the curbs, police cruisers with flashing light
 // bars, car alarms, the car the player drives – and damage: smoke, fire, explosions and burnt wrecks.
 import * as THREE from '../lib/three.min.js';
@@ -13,7 +13,7 @@ import { carModels, trimMaterial } from './carmodels.js';
 // ------------------------------------------------------------------ models
 const WRECK = new THREE.Color(0, 0, 2), COP = new THREE.Color(0, 0, 1.25); // see the paint material
 // how common they are (new kinds go last: the story asks for its cars by number)
-const WEIGHTS = { sedan: 4, hatch: 3, suv: 3, sport: 1, van: 1, estate: 2, crossover: 3 };
+const WEIGHTS = { sedan: 4, hatch: 3, suv: 3, sport: 1, van: 1, estate: 2, crossover: 3, muscle: 0, hyper: 0 }; // (0: only at the car dealers)
 const KINDS = carModels(Object.keys(WEIGHTS));
 const MODELS = Object.entries(WEIGHTS).map(([name, weight], i) => ({ name, weight, ...KINDS.cars[i] }));
 const PAINT = ['#d9dad6', '#d9dad6', '#111214', '#111214', '#a9adb2', '#a9adb2', '#5d6166', '#1d2f55', '#8e1b1b', '#c9b99a', '#1f4a3a', '#7fb7d9', '#e9c22e', '#e26a2c', '#4fb8a8', '#e98fb0', '#2a4f8f', '#7a7f85'];
@@ -237,6 +237,8 @@ export class Cars {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCar;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvCar = position;');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n\tfloat burnt = step( 1.5, vColor.b );\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.022, 0.019, 0.017 ), burnt );\n\t// a police car (blue between 1 and 1.5): black, with white doors\n\tfloat cop = step( 1.1, vColor.b ) * ( 1.0 - burnt );\n\tfloat white = step( abs( vCar.z + 0.07 ), 0.93 ) * step( 0.5, abs( vCar.x ) ) * step( 0.33, vCar.y ) * step( vCar.y, 0.96 );\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.006, 0.008, 0.014 ), vec3( 0.82 ), white ), cop );')
+        // racing stripes: 2 (white), 4 (black) or 6 (gold) on top of the red
+        .replace('float burnt = step( 1.5, vColor.b );', 'float burnt = step( 1.5, vColor.b );\n\tfloat stripe = floor( vColor.r * 0.5 + 0.02 );\n\tif ( stripe > 0.5 ) {\n\t\tdiffuseColor.r = max( vColor.r - stripe * 2.0, 0.0 );\n\t\tfloat sx = abs( vCar.x );\n\t\tif ( sx > 0.07 && sx < 0.3 ) diffuseColor.rgb = stripe < 1.5 ? vec3( 0.86 ) : stripe < 2.5 ? vec3( 0.006 ) : vec3( 0.7, 0.4, 0.04 );\n\t}')
         .replace('#include <common>', '#include <common>\nvarying vec3 vCar;')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, 0.9, burnt );')
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = mix( metalnessFactor, 0.1, burnt );')
@@ -246,6 +248,7 @@ export class Cars {
     this.trimMat = trimMaterial(true);
     this.wheelMat = trimMaterial(false);
     // instanced meshes that are filled anew for every picture, with the cars in view (see draw)
+    const room = (m) => (m.weight ? this.cap : 16);
     const mk = (geo, mat, cap, shadow) => {
       const im = new THREE.InstancedMesh(geo, mat, cap);
       im.castShadow = shadow;
@@ -260,10 +263,11 @@ export class Cars {
     // per body type: its levels of detail, nearest first
     this.meshes = MODELS.map((m) => ({
       used: 0,
+      cap: room(m),
       lods: m.lods.map((g) => {
-        const l = { n: 0, body: mk(g.body, this.paint, this.cap, true), glass: mk(g.glass, this.glassMat, this.cap, true), trim: mk(g.trim, this.trimMat, this.cap, false) };
+        const l = { n: 0, body: mk(g.body, this.paint, room(m), true), glass: mk(g.glass, this.glassMat, room(m), true), trim: mk(g.trim, this.trimMat, room(m), false) };
         l.body.setColorAt(0, new THREE.Color(1, 1, 1));
-        l.glow = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 2), 2).setUsage(THREE.DynamicDrawUsage);
+        l.glow = new THREE.InstancedBufferAttribute(new Float32Array(room(m) * 2), 2).setUsage(THREE.DynamicDrawUsage);
         g.trim.setAttribute('iGlow', l.glow);
         return l;
       }),
@@ -356,7 +360,7 @@ export class Cars {
   // (the last sedans are kept for the police, or the town's own cars would leave no room for them)
   alloc(modelIndex, police) {
     const set = this.meshes[modelIndex];
-    if (set.used >= this.cap - (modelIndex === 0 && !police ? this.kitCap : 0)) return -1;
+    if (set.used >= set.cap - (modelIndex === 0 && !police ? this.kitCap : 0)) return -1;
     return set.used++;
   }
 
@@ -415,10 +419,17 @@ export class Cars {
   }
 
   // a new colour for a car (the story's cars)
-  paintCar(car, hex) {
+  paintCar(car, hex, stripe = 0) {
     car.color = hex;
-    car.tint = new THREE.Color(hex);
+    car.stripe = stripe;
+    if (car.state !== 'wreck') car.tint = this.tintOf(car);
     car.dirty = true;
+  }
+
+  tintOf(car) {
+    const c = new THREE.Color(car.color);
+    if (car.stripe) c.r += car.stripe * 2; // (see the paint material)
+    return c;
   }
 
   // ------------------------------------------------------------------ damage, fire and wrecks
@@ -469,7 +480,7 @@ export class Cars {
     car.pitch = car.roll = 0;
     car.blastT = undefined;
     if (car.state === 'wreck') car.state = 'parked';
-    car.tint = car.police ? COP.clone() : new THREE.Color(car.color);
+    car.tint = car.police ? COP.clone() : this.tintOf(car);
     car.dirty = true;
   }
 
@@ -796,14 +807,20 @@ export class Cars {
   }
 
   // ------------------------------------------------------------------ player driving
+  // (a very fast car in small steps, or it could jump right through a wall between two pictures)
   playerDrive(car, dt, input, ctx) {
+    const n = clamp(Math.ceil((Math.abs(car.v) * dt) / 1.4), 1, 4);
+    for (let i = 0; i < n && (!i || car.state === 'player'); i++) this.driveStep(car, dt / n, input, ctx);
+  }
+  driveStep(car, dt, input, ctx) {
     const m = car.m;
     const thr = input.throttle, brk = input.brake, steerIn = input.steer;
     const fwd = car.v;
-    const maxV = input.maxV || (m.name === 'sport' ? 44 : m.name === 'van' ? 26 : m.name === 'suv' ? 33 : 36);
-    const accel = m.name === 'sport' ? 9 : m.name === 'van' ? 4.2 : 6;
+    // (a car from the dealer has a top speed and an engine of its own)
+    const maxV = input.maxV || car.top || (m.name === 'sport' ? 44 : m.name === 'van' ? 26 : m.name === 'suv' ? 33 : 36);
+    const accel = car.pull || (m.name === 'sport' ? 9 : m.name === 'van' ? 4.2 : 6), pullTo = car.top && !input.maxV ? maxV * 1.06 : maxV; // (so that it really gets there)
     let a = 0;
-    if (thr > 0) a += (fwd < -0.5 ? 12 : accel * (1 - Math.pow(Math.max(0, fwd) / maxV, 2))) * thr;
+    if (thr > 0) a += (fwd < -0.5 ? 12 : accel * (1 - Math.pow(Math.max(0, fwd) / pullTo, 2))) * thr;
     if (brk > 0) a -= fwd > 0.5 ? 14 * brk : 5 * brk;
     if (!thr && !brk) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 1.6 + Math.abs(fwd) * 0.03);
     if (input.handbrake) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 9);
@@ -812,7 +829,7 @@ export class Cars {
     if (car.air) a = 0; // (no grip up in the air)
     car.v = car.air ? car.v : clamp(car.v + a * dt, -9, Math.max(maxV, car.v));
     car.brake = brk > 0 || input.handbrake ? 1 : 0;
-    const steerMax = 0.6 / (1 + Math.abs(car.v) / 14);
+    const steerMax = 0.6 / (1 + Math.abs(car.v) / 14) / (1 + Math.max(0, Math.abs(car.v) - 36) / 24); // (calmer when it goes really fast)
     car.steer = damp(car.steer, -steerIn * steerMax, 8, dt);
     const wb = m.zA - m.zB;
     const yawRate = (car.v / wb) * Math.tan(car.steer) * (input.handbrake && Math.abs(car.v) > 6 ? 1.7 : 1) * (car.air ? 0.1 : 1);
@@ -959,7 +976,7 @@ export class Cars {
     car.pitch = damp(car.pitch, lean + clamp(Math.atan(-up), -1.1, 1.1), 6, dt);
     car.roll = damp(car.roll, tilt, 6, dt);
     // too steep to stand on: it rolls down, or slides if it stands across
-    if (Math.abs(up) > 0.4) car.v = clamp(car.v - 9.8 * Math.sin(Math.atan(up)) * dt, -20, 50);
+    if (Math.abs(up) > 0.4) car.v = clamp(car.v - 9.8 * Math.sin(Math.atan(up)) * dt, -20, 62);
     const lx = fz, lz = -fx, side = (groundHeight(car.x + lx * 1.2, car.z + lz * 1.2, car.y) - groundHeight(car.x - lx * 1.2, car.z - lz * 1.2, car.y)) / 2.4;
     if (Math.abs(side) > 0.7) {
       car.slide = Math.min(8, (car.slide || 0) + 8 * dt);
@@ -976,7 +993,7 @@ export class Cars {
   nearestCar(x, z, maxD) {
     let best = null, bd = maxD;
     for (const c of this.cars) {
-      if (c.state === 'player' || c.state === 'wreck' || c.hidden) continue;
+      if (c.state === 'player' || c.state === 'wreck' || c.hidden || c.show) continue;
       const d = Math.hypot(c.x - x, c.z - z) - c.m.W * 0.5;
       if (d < bd) {
         bd = d;

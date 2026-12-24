@@ -498,7 +498,11 @@ export class Arsenal {
     this.aimPoint.copy(o).addScaledVector(d, hit.t);
     this.aimTarget = hit.kind === 'person' ? hit.obj : null;
     // touch screens: lock on to somebody near the middle of the screen
-    if (touch && this.aiming) {
+    const sky = touch && this.aiming ? this.assistHeli(o, d, range) : null;
+    if (sky) {
+      this.aimTarget = null;
+      this.aimPoint.set(sky.x, sky.y, sky.z);
+    } else if (touch && this.aiming) {
       const c = ctx.car ? this.assistCar(d, range, ctx.car) : null;
       const t = c ? null : this.assist(o, d, range, player);
       if (c) this.aimPoint.set(c.x, c.y + 0.8, c.z);
@@ -511,6 +515,14 @@ export class Arsenal {
     const dx = this.aimPoint.x - player.x, dz = this.aimPoint.z - player.z;
     const dy = this.aimPoint.y - (player.y + 1.4);
     return { yaw: Math.atan2(dx, dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), blade: this.gun.two ? BLADE : 0 };
+  }
+  // on a touch screen, looking up: the police helicopter, if it is anywhere near the middle of the screen
+  assistHeli(o, d, range) {
+    const H = this.police.heli;
+    if ((H.state !== 'in' && H.state !== 'out') || d.y < 0.12) return null;
+    const dx = H.x - o.x, dy = H.y - o.y, dz = H.z - o.z, l = Math.hypot(dx, dy, dz) || 1;
+    if (l > range + 2 || (dx * d.x + dy * d.y + dz * d.z) / l < 0.93) return null;
+    return this.police.clear(o.x, o.y, o.z, H.x, H.y, H.z) ? H : null;
   }
   // from a car on a touch screen: the police cars after you and the car you chase, near where you look
   assistCar(d, range, car) {
@@ -605,7 +617,8 @@ export class Arsenal {
     if (H.state !== 'off' && H.hp < 50) {
       H.smokeT = (H.smokeT || 0) - dt;
       if (H.smokeT <= 0) {
-        H.smokeT = 0.1;
+        H.smokeT = H.state === 'fall' ? 0.035 : 0.1;
+        if (H.state === 'fall') this.fx.flame(H.x, H.y + 0.5, H.z, 0, 1.5, 0, 0.5, 0.8, 2.2, 0);
         this.fx.trail(H.x, H.y + 0.6, H.z, -H.vx * 0.3, -0.5, -H.vz * 0.3, H.hp < 20 ? 0.08 : 0.25);
       }
     }
