@@ -43,6 +43,8 @@ export class Homes {
     const saved = store(KEY);
     if (!Array.isArray(saved)) return;
     for (const s of saved) {
+      // (the town grew at both ends, and the houses on the hills moved out with them)
+      if (s && s.v !== 2 && Math.abs(s.z) > 840) s.z += s.z < 0 ? -420 : 252;
       const H = s && this.list.find((h) => !h.mine && Math.hypot(h.U.cx - s.x, h.U.cz - s.z) < 4);
       if (H) this.take(H, s.price);
       else if (s && s.price > 0) this.refund += s.price; // the town was rebuilt and the house is gone: you get your money back
@@ -50,11 +52,11 @@ export class Homes {
     if (this.refund) {
       this.arsenal.addCash(this.refund);
       this.arsenal.save();
-      this.save();
     }
+    if (saved.length) this.save();
   }
   save() {
-    store(KEY, this.mine().map((H) => ({ x: +H.U.cx.toFixed(1), z: +H.U.cz.toFixed(1), price: H.paid })));
+    store(KEY, this.mine().map((H) => ({ x: +H.U.cx.toFixed(1), z: +H.U.cz.toFixed(1), price: H.paid, v: 2 })));
   }
   take(H, paid) {
     H.mine = true;

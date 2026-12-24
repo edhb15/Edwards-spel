@@ -601,7 +601,7 @@ export class Planes {
       if (p.state === 'climb' && p.t > 7) p.gearUp = true;
       if (p.state === 'final' && p.y < 220) p.gearUp = false;
     } else {
-      p.y = groundHeight(p.x, p.z);
+      p.y = groundHeight(p.x, p.z, p.y);
       p.roll = damp(p.roll, 0, 4, dt);
       if (p.state !== 'roll') p.pitch = damp(p.pitch, 0, 2, dt);
     }
@@ -723,7 +723,7 @@ export class Planes {
       p.sink = damp(p.sink, (1 - lift * lift) * 16, 1.5, dt);
       if (lift < 0.9) p.pitch = Math.max(-0.5, p.pitch - (0.9 - lift) * 0.6 * dt);
       // close to the ground with the wheels down: ease the nose up (a gentle flare)
-      const agl = p.y - groundHeight(p.x, p.z);
+      const agl = p.y - groundHeight(p.x, p.z, p.y);
       if (agl < 7 && !p.gearUp && p.airT > 2 && Math.sin(p.pitch) * p.v - p.sink < -1.5 && Math.abs(p.roll) < 0.4) {
         p.pitch = damp(p.pitch, 0.05, 1.6, dt);
         p.sink = damp(p.sink, 0, 2, dt);
@@ -743,7 +743,7 @@ export class Planes {
     p.y = Math.min(p.y, 1400);
     // the ground, the sea, buildings, other planes
     const sea = p.x > WATERLINE && !onPier(p.x, p.z);
-    const gy = sea ? WATER_Y : groundHeight(p.x, p.z);
+    const gy = sea ? WATER_Y : groundHeight(p.x, p.z, p.y);
     if (p.air && p.y <= gy) {
       const vy = Math.sin(p.pitch) * p.v - p.sink;
       if (sea || vy < -8.5 || Math.abs(p.roll) > 0.45 || p.pitch < -0.18 || p.gearUp) return this.crash(p, ctx, sea ? 'sea' : 'ground');
@@ -996,8 +996,8 @@ export class Planes {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.z += b.vz * dt;
-    const sea = b.x > WATERLINE && !onPier(b.x, b.z) && groundHeight(b.x, b.z) < 0;
-    const gy = sea ? WATER_Y : groundHeight(b.x, b.z);
+    const sea = b.x > WATERLINE && !onPier(b.x, b.z) && groundHeight(b.x, b.z, b.y) < 0;
+    const gy = sea ? WATER_Y : groundHeight(b.x, b.z, b.y);
     if (b.y <= gy) {
       b.y = gy;
       return sea ? 'sea' : 'ground';

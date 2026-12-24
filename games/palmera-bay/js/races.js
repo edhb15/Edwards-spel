@@ -150,6 +150,8 @@ export class Races {
         pay: Math.round(len * 0.45 / 10) * 10,
       });
     }
+    // the Grand Prix on the race track: against five other cars
+    if (ctx.speedway) this.list.push(ctx.speedway.race());
     this.build(scene);
     this.el = document.getElementById('race');
     this.big = document.getElementById('raceBig');
@@ -210,15 +212,20 @@ export class Races {
     this.k = 0;
     this.lastBeep = COUNT + 1;
     this.hold = { x: car.x, z: car.z };
+    if (this.race.gp) {
+      this.hold = { x: this.race.x, z: this.race.z };
+      this.race.gp.line(this.hold);
+    }
     for (const o of this.starts) o.visible = false;
     this.showRoute();
     const b = this.best[this.race.name];
-    this.ctx.ui.toast(`🏁 ${this.race.name} · ${this.race.cps.length} checkpoints · 🥇 ${fmt(this.race.times[0])}${b ? ' · your best ' + fmt(b) : ''}`, 3.2);
+    this.ctx.ui.toast(`🏁 ${this.race.name} · ${this.race.laps ? this.race.laps + ' laps · 5 rivals · first past the line wins' : this.race.cps.length + ' checkpoints · 🥇 ' + fmt(this.race.times[0])}${b ? ' · your best ' + fmt(b) : ''}`, 3.2);
   }
 
   end(msg, t = 3) {
     if (msg) this.ctx.ui.toast(msg, t);
     if (this.race) this.away.add(this.ri);
+    if (this.race && this.race.gp) this.race.gp.home();
     this.state = 'idle';
     this.race = null;
     this.cur.visible = this.next.visible = this.fin.visible = false;
@@ -228,7 +235,7 @@ export class Races {
   // a race was won: medal, money and maybe a new record
   finish() {
     const r = this.race, t = this.t;
-    const m = r.times.findIndex((x) => t <= x);
+    const m = r.gp ? this.pos.place - 1 : r.times.findIndex((x) => t <= x); // (the Grand Prix: the place you came in)
     const medal = MEDALS[m];
     const pay = medal ? Math.round((r.pay * medal.pay) / 10) * 10 : 40;
     const best = this.best[r.name];
@@ -242,8 +249,8 @@ export class Races {
     arsenal.save();
     sound.cash();
     this.bigText(medal ? medal.icon : '🏁', 'fin');
-    const head = medal ? `${medal.icon} ${medal.name}! ` : 'Finished! ';
-    this.end(`${head}${fmt(t)}${record && best ? ' – new record!' : ''} · You won $${pay}${medal ? '' : ' (🥉 ' + fmt(r.times[2]) + ')'}`, 4.5);
+    const head = r.gp ? `${medal ? medal.icon : '🏁'} You came ${['1st', '2nd', '3rd'][m] || m + 1 + 'th'} of ${this.pos.of}! ` : medal ? `${medal.icon} ${medal.name}! ` : 'Finished! ';
+    this.end(`${head}${fmt(t)}${record && best ? ' – new record!' : ''} · You won $${pay}${medal || r.gp ? '' : ' (🥉 ' + fmt(r.times[2]) + ')'}`, 4.5);
   }
 
   bigText(text, cls = '') {
@@ -342,20 +349,25 @@ export class Races {
         sound.beep(true);
         this.bigText('GO!', 'go');
       }
-      this.hud({ name: r.name, cp: `0/${r.cps.length}`, time: fmt(0), goal: '🥇 ' + fmt(r.times[0]) });
+      this.hud({ name: r.name, cp: r.laps ? `Lap 1/${r.laps}` : `0/${r.cps.length}`, time: fmt(0), goal: r.gp ? 'P6/6' : '🥇 ' + fmt(r.times[0]) });
       return;
     }
 
     // racing
     this.t += dt;
+    if (r.gp) this.pos = r.gp.drive(dt, car);
     const cp = r.cps[this.k];
-    if (Math.hypot(car.x - cp.x, car.z - cp.z) < CP_R) {
+    if (Math.hypot(car.x - cp.x, car.z - cp.z) < (r.gp ? CP_R + 4 : CP_R)) {
       this.k++;
       if (this.k >= r.cps.length) {
         this.finish();
         return;
       }
-      sound.ding();
+      if (r.laps && this.k % r.per === 0) {
+        const lap = this.k / r.per + 1;
+        sound.beep(true);
+        this.bigText(lap === r.laps ? 'LAST LAP' : 'LAP ' + lap, 'go');
+      } else sound.ding();
       this.showRoute();
     }
     if (this.t > r.times[2] * 2.2) {
@@ -365,7 +377,7 @@ export class Races {
     }
     // the medal you are still on course for
     const m = r.times.findIndex((x) => this.t <= x);
-    this.hud({ name: r.name, cp: `${this.k}/${r.cps.length}`, time: fmt(this.t), goal: m >= 0 ? MEDALS[m].icon + ' ' + fmt(r.times[m]) : '🏁' });
+    this.hud({ name: r.name, cp: r.laps ? `Lap ${Math.floor(this.k / r.per) + 1}/${r.laps}` : `${this.k}/${r.cps.length}`, time: fmt(this.t), goal: r.gp ? `P${this.pos.place}/${this.pos.of}` : m >= 0 ? MEDALS[m].icon + ' ' + fmt(r.times[m]) : '🏁' });
     // the arrow points at the next checkpoint, seen from the camera
     if (this.arr && camera) {
       const e = camera.matrixWorld.elements;

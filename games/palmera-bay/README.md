@@ -103,6 +103,11 @@ Flygvapnet på Fort Palmera kommer efter dig i uppdraget *Sky Thief*, och i frit
 - **Bergen runt staden:** norr och söder om rutnätet ligger sju nya områden på höjderna, Vista Hills, Eagle Ridge, Seaview, Cypress Canyon, Laguna Heights, Mirador och Orange Grove. Där slingrar sig vägarna, husen står i alla vinklar längs dem och utsikten räcker till havet. Där finns också små affärer, en stor PALMERA-skylt på en bergssida och en radiomast. Vägarna dit går från stadens avenyer.
 - **Kvarter som inte är rutor:** i villaområdena ligger husen kring små gator, i ring runt en gård eller snett mot gatan, och bland de höga husen finns små torg och indragna fasader.
 - **Motorvägen Palmera Expressway** går runt hela staden: tre filer åt varje håll, mitträcke, vägräcken, gatlyktor, gröna vägskyltar och påfarter från stadens stora avenyer. På östra sidan går den ut över havet på en lång bro på pelare, **Palmera Causeway**. Bilarna kör mycket fortare på motorvägen än inne i stan, och du kan köra där själv.
+- **Palmera Crosstown** är en andra motorväg, som går högt på pelare tvärs över norr om staden och binder ihop de två sidorna av Palmera Expressway. Två av stadens avenyer (Cypress Avenue och Seaview Avenue) har av- och påfarter till den.
+- **Riktiga avfarter:** motorvägarna möter avenyerna och varandra i trafikplatser med långa avfartsfiler, ramper i kurvor och öglor, broar över vägen, räcken, randiga ytor där vägen delar sig, krockdämpare och gröna skyltar med avfartsnummer. Den andra trafiken kör också på ramperna.
+- **Racerbanan Palmera Speedway** norr om staden (🏎️ på kartan): en 2,8 km lång bana med röda och vita kanter, sandfällor, däckväggar, läktare, depå och startport.
+- **Större stad:** tre nya rader kvarter i varje ände, **Crystal Point** i norr och **Key Grove** i söder.
+- **Riktiga fönster:** på husen nära dig är fönstren inte en bild utan byggda på riktigt, med djupa nischer, karmar och spröjs, fönsterbleck som sticker ut, luckor med ribbor och stenbågar på tegelhusen. Bakom glaset finns ett rum som du ser in i från alla håll, med gardiner, persienner och möbler, och på kvällen lyser lamporna där.
 - **Flygbasen Fort Palmera** väster om motorvägen, med en egen väg dit: en lång landningsbana med ljus, taxibana, stridsflygplan, skyddsvärn av betong, två hangarer, flygledartorn, högkvarter med flagga, kaserner, verkstad, bränsletankar, radar, vakttorn och ett staket med grind och vaktkur runt alltihop.
 - Strand med parasoller, solstolar, livräddartorn, strandbaren Sandbar och en lång pir.
 - **Flygplatsen Palmera Bay International** väster om staden (✈️ på kartan): en lång landningsbana med ljus, taxibanor, en terminal du kan gå in i (incheckning, sittplatser, kafé, taxfree och en avgångstavla som visar riktiga avgångar), fem gater med jetbryggor, bagagevagnar och tankbilar, flygledartorn med en snurrande radar, två hangarer, småflygplan, en parkering och ett staket runt alltihop.
@@ -155,7 +160,7 @@ Den som blir träffad för många gånger ramlar ihop och blir liggande en stund
 - **Hotellrum:** i receptionen på ett hotell hyr du ett rum för $80. Du sover till nästa morgon och vaknar med full hälsa. Är du efterlyst får du inget rum.
 - **Köp företaget:** längst ner i varje affärs meny kan du köpa hela affären (från $2 000 för en glassbar till $12 000 för en vapenaffär och $25 000 för en bilhandlare), ett hotell ($40 000) eller ett kontorshus ($90 000). Varje minut du spelar får du betalt från dina företag (💼 Payday!), 4 % av priset per minut, alltså $120 i minuten för ett kafé och $3 600 för ett kontorshus. I en affär du äger är allt till halva priset, och personalen kallar dig "boss". Dina företag syns med 💼 på kartan och sparas i webbläsaren. Din egen affär kan du inte råna.
 - **Köp ett hus:** ungefär vart tredje hus har en skylt med FOR SALE i trädgården (🏠 på kartan när du är nära). Gå fram till skylten och tryck E för att köpa huset. Priset beror på hur stort huset är och var det ligger: dyrast är det uppe i kullarna. Hemma vid sängen sover du gratis till nästa morgon (full hälsa, men inte om polisen jagar dig) och byter kläder gratis. Fritt spel börjar utanför ditt hus. Dina hus syns med 🏡 på kartan och sparas i webbläsaren. Vid skylten kan du sälja huset igen för halva priset.
-- **Köp en sportbil:** det finns sex bilhandlare i staden (🏎️ på kartan, den närmaste även när den är långt bort). Prata med säljaren bakom disken och välj bil: Coral GT (170 km/h, $5 000), Marlin V8 (185 km/h, $9 000) eller Tormenta (200 km/h, $16 000). Välj sedan färg, ränder och om du vill ha racermotorn ($3 000), som gör att alla tre går i 200 km/h. Bilen i skyltfönstret ändras medan du väljer. Din bil står sedan vid trottoaren utanför (🚘 på kartan) och nära dig varje gång du börjar spela. Du kan äga fem bilar. Under *Your cars* hos vilken bilhandlare som helst kan du få en bil hämtad och lagad gratis, eller sälja den för halva priset.
+- **Köp en sportbil:** det finns sex bilhandlare i staden (🔑 på kartan, den närmaste även när den är långt bort). Prata med säljaren bakom disken och välj bil: Coral GT (170 km/h, $5 000), Marlin V8 (185 km/h, $9 000) eller Tormenta (200 km/h, $16 000). Välj sedan färg, ränder och om du vill ha racermotorn ($3 000), som gör att alla tre går i 200 km/h. Bilen i skyltfönstret ändras medan du väljer. Din bil står sedan vid trottoaren utanför (🚘 på kartan) och nära dig varje gång du börjar spela. Du kan äga fem bilar. Under *Your cars* hos vilken bilhandlare som helst kan du få en bil hämtad och lagad gratis, eller sälja den för halva priset.
 
 ## Radion i bilar och flygplan
 
@@ -181,6 +186,8 @@ När någon pratar med dig, eller hörs i radion i ett uppdrag, blir musiken tys
 
 Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon Mile. Starten är en rosa ljuspelare mitt på gatan (🏁 på kartan, den närmaste syns alltid). Kör in i den med en bil och stanna. Bilen ställer in sig mot första kontrollen, och efter 3-2-1-GO! kör du mot klockan genom gula ljuspelare i korsningarna. Den blå pelaren visar kontrollen efter, och målet är grönt. Uppe på skärmen ser du kontrollerna, tiden, vilken medalj du fortfarande kan få och en pil mot nästa kontroll. Guld ger mest pengar ($360–$510 beroende på loppet), silver och brons mindre, och den som bara tar sig i mål får $40. Dina bästa tider sparas. Går du ur bilen eller tar det för lång tid är loppet slut, men du kan köra igen direkt (kör ut ur ljuspelaren och in igen).
 
+**Palmera Grand Prix** körs på racerbanan Palmera Speedway: tre varv mot fem andra bilar, och din plats syns på skärmen. Kör in i ljuspelaren på startrakan med en bil och stanna, så börjar nedräkningen. Vinnaren får $6000.
+
 ## Grafik och väder
 
 - **Färger och ljus:** en egen färgsättning (lite mer mättade färger, mjukare kontrast, svala skuggor och varmt solljus), en mörk kant runt bilden, molnskuggor som driver över staden och mjuka skuggor där husväggar möter marken. Det mesta görs i de vanliga skuggningsprogrammen och kostar nästan ingenting, så det är på även på iPhone.
@@ -194,6 +201,7 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/terrain.js` – marken: kullarna i staden, bergen runt omkring och hur högt det är på varje plats
 - `js/hills.js` – områdena på höjderna: slingrande vägar, tomter, hus, affärer, lyktor och PALMERA-skylten
 - `js/houses.js` – husen: fasader, tak, dörrar, fönster och rummen man kan gå in i
+- `js/facades.js` – de riktiga fönstren på husen nära dig: vilka väggar som har fönster, hålen i väggarna, karmar, fönsterbleck och luckor, och rummen bakom glaset (en shader)
 - `js/interiors.js` – möbler och inredning (byggs när du kommer nära), dörrar som öppnas och folket inne i husen
 - `js/floors.js` – våningarna i flervåningshusen: korridoren, lägenheterna, deras dörrar och fönster (byggs när du kommer dit)
 - `js/body.js` – laddar kroppsmodellen, ger den ett skelett och formar om den till varje person
@@ -205,6 +213,8 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/airport.js` – flygplatsen: banor, ljus, terminalen, gater med jetbryggor, tornet, hangarerna och avgångstavlan
 - `js/planes.js` – flygplanen: modeller, flygtrafiken (avgångar och landningar), att flyga själv, stridsflygplanen och bomberna
 - `js/highway.js` – motorvägen runt staden och bron över havet: körbanor, linjer, räcken, pelare, lyktor och vägskyltar
+- `js/roads.js` – trafikplatserna: av- och påfarter, ramper, broar och Palmera Crosstown, hur hög vägen är överallt och filerna som trafiken följer
+- `js/speedway.js` – racerbanan Palmera Speedway: banan, läktarna, depån och de andra bilarna i Palmera Grand Prix
 - `js/base.js` – flygbasen Fort Palmera: bana, skyddsvärn, hangarer, torn, kaserner, staket och platserna för stridsflygplanen
 - `js/destroy.js` – hus som skadas, brinner och rasar (en shader som får varje hus att skaka, luta och sjunka ihop), dammet och bråtet, och husen som byggs upp igen
 - `js/topple.js` – gatlyktor, trafikljus, brandposter och papperskorgar som välter
@@ -237,7 +247,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=23`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=24`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

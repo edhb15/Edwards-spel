@@ -374,15 +374,15 @@ export class Arsenal {
     if (tw < best.t) best = { t: tw, kind: 'world', obj: null, nx: -d.x, ny: 0, nz: -d.z };
     // the ground or the sea
     if (d.y < -1e-3) {
-      let t = (o.y - groundHeight(o.x, o.z)) / -d.y;
+      let t = (o.y - groundHeight(o.x, o.z, o.y)) / -d.y;
       for (let k = 0; k < 3; k++) {
         const x = o.x + d.x * t, z = o.z + d.z * t;
-        const g = groundHeight(x, z), s = onPier(x, z) ? g : Math.max(g, WATER_Y);
+        const g = groundHeight(x, z, o.y), s = onPier(x, z) ? g : Math.max(g, WATER_Y);
         t = (o.y - s) / -d.y;
       }
       if (t > 0 && t < best.t) {
         const x = o.x + d.x * t, z = o.z + d.z * t;
-        const wet = !onPier(x, z) && groundHeight(x, z) < WATER_Y - 0.05;
+        const wet = !onPier(x, z) && groundHeight(x, z, o.y) < WATER_Y - 0.05;
         best = { t, kind: wet ? 'water' : 'ground', obj: null, nx: 0, ny: 1, nz: 0 };
       }
     }
@@ -878,7 +878,7 @@ export class Arsenal {
       }
       if (s.kind === 'grenade') {
         // never sinks into the ground between frames
-        const g = groundHeight(s.x, s.z) + 0.05;
+        const g = groundHeight(s.x, s.z, s.y) + 0.05;
         if (s.y < g) {
           s.y = g;
           s.vy = Math.abs(s.vy) * 0.3;
@@ -898,7 +898,7 @@ export class Arsenal {
   }
   // a grenade or a rocket goes off: the same fireball as a car, and everything close by gets it
   blast(x, y, z, power, ctx, hit = null) {
-    const gy = groundHeight(x, z);
+    const gy = groundHeight(x, z, y);
     this.fx.explosion(x, Math.max(gy, y - 1.0), z, power);
     const dl = Math.hypot(x - ctx.camera.position.x, z - ctx.camera.position.z, y - ctx.camera.position.y);
     if (this.sound) this.sound.boom(dl);

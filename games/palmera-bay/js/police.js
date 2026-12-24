@@ -1037,7 +1037,7 @@ export class Police {
     H.y += H.vy * dt;
     H.z += H.vz * dt;
     H.h += H.spin * Math.min(7, 2 + H.fallT * 4) * dt;
-    const gy = Math.max(groundHeight(H.x, H.z), WATER_Y);
+    const gy = Math.max(groundHeight(H.x, H.z, H.y), WATER_Y);
     if (H.y < gy + 1.3) {
       H.y = gy + 1.3;
       boom = true;

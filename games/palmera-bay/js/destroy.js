@@ -73,7 +73,7 @@ function patch(m, U, depth = false) {
     s.uniforms.uBldT = U.uBldT;
     s.vertexShader = (depth ? '#define BLD_DEPTH\n' : '') + VERT_PARS + s.vertexShader.replace('#include <begin_vertex>', VERT_MAIN);
     if (!depth) {
-      s.fragmentShader = FRAG_PARS + s.fragmentShader;
+      s.fragmentShader = FRAG_PARS + s.fragmentShader.replace('#define BLD_OK true', '#define BLD_OK (vSoot <= 0.0)');
       s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb *= 1.0 - vSoot * 0.78;');
       if (s.fragmentShader.includes('#include <emissivemap_fragment>'))
         s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= clamp(1.0 - vSoot * 2.5, 0.0, 1.0);');

@@ -3,20 +3,20 @@
 // smooth(x, z) is the gentle shape that roads follow; ground(x, z) is the same with roads and
 // house lots cut into it (hills.js does the cutting). Everything that is flat stays exactly 0: the
 // beach, the airport, the air force base and the expressway.
-import { X0, Z0, ZE, PITCH, AIRPORT, BASE, BOUNDS, HWY, hwDist } from './layout.js';
+import { X0, Z0, ZE, PITCH, AIRPORT, BASE, BOUNDS, HWY, hwDist, hillEdge } from './layout.js';
 import { smoothstep, lerp } from './util.js';
 
 export const CELL = 6;
-export const OX = X0 + 6 - CELL * 170, OZ = Z0 + 6 - CELL * 220, GX = 328, GZ = 692; // origin and size of the grid
+export const OX = X0 + 6 - CELL * 170, OZ = Z0 + 6 - CELL * 336, GX = 328, GZ = 892; // origin and size of the grid
 const FAR = 160; // the coarse grid for the mountains
 
 // [x, z, height, how wide]
 const TOWN = [[-315, -285, 11.5, 135], [-330, 335, 13, 150], [-240, 655, 9, 105], [-290, -640, 9, 110], [20, 455, 5.5, 115]];
 const HILLS = [
   // Vista Hills, north
-  [-170, -1400, 46, 210], [-420, -1180, 20, 150], [40, -1620, 20, 150], [-860, -1330, 52, 230], [-1120, -1560, 26, 170], [-640, -1640, 26, 160],
+  [-170, -1820, 46, 210], [-420, -1600, 20, 150], [40, -2040, 20, 150], [-860, -1750, 52, 230], [-1120, -1980, 26, 170], [-640, -2060, 26, 160],
   // Laguna Heights, south
-  [-190, 1330, 40, 200], [30, 1560, 24, 150], [-440, 1600, 28, 170], [-880, 1420, 56, 240], [-1130, 1180, 24, 170], [-660, 1120, 20, 150],
+  [-190, 1582, 40, 200], [30, 1812, 24, 150], [-440, 1852, 28, 170], [-880, 1672, 56, 240], [-1130, 1432, 24, 170], [-660, 1372, 20, 150],
 ];
 const outside = (x, z, R) => Math.hypot(Math.max(R.x0 - x, 0, x - R.x1), Math.max(R.z0 - z, 0, z - R.z1));
 
@@ -29,7 +29,7 @@ function shape(x, z) {
     h *= 1 - smoothstep(-90, 110, x);
     let g = 0;
     for (const [cx, cz, H, s] of HILLS) g += H * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (2 * s * s));
-    h += g * (1 - smoothstep(40, 236, x)) * smoothstep(ZE + 30, ZE + 330, Math.abs(z));
+    h += g * (1 - smoothstep(40, 236, x)) * smoothstep(hillEdge(z) + 30, hillEdge(z) + 330, Math.abs(z));
     return h * smoothstep(8, 230, inside) * smoothstep(6, 190, outside(x, z, AIRPORT));
   }
   // out past the expressway: flat round the base, then mountains

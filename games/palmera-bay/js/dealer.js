@@ -1,4 +1,4 @@
-// The car dealers: showrooms in town (🏎️ on the map) that sell sports cars made the way you want them.
+// The car dealers: showrooms in town (🔑 on the map) that sell sports cars made the way you want them.
 // Pick a car, a colour, stripes and an engine – the one in the window changes while you choose – and pay
 // in cash. The race engine takes any of them to 200 km/h. The car waits for you at the kerb outside, it is
 // yours for good, and it stands near you when you start to play. Lost it somewhere? Any dealer fetches it.
@@ -292,7 +292,7 @@ export class Dealer {
     if (!R.car) {
       const i = SPORTS[R.id].i;
       // (all of that kind taken: one that is put away, or a parked one far off)
-      const c = cars.makeCar(i, R.paint) || cars.cars.find((o) => o.model === i && !o.own && !o.show && !o.police && (o.hidden || (o.state === 'parked' && !o.mine && Math.hypot(o.x - at.x, o.z - at.z) > 200)));
+      const c = cars.makeCar(i, R.paint) || cars.cars.find((o) => o.model === i && !o.own && !o.show && !o.police && !o.noSteal && (o.hidden || (o.state === 'parked' && !o.mine && Math.hypot(o.x - at.x, o.z - at.z) > 200)));
       if (!c) return 0;
       if (c.spot) c.spot = c.spot.car = null;
       R.car = c;
@@ -322,7 +322,7 @@ export class Dealer {
       const d = Math.hypot(p.x - x, p.z - z);
       if (d < bd && !p.U.gone) (bd = d), (best = p);
     }
-    const out = this.places.filter((p) => !p.U.gone).map((p) => ({ x: p.x, z: p.z, icon: '🏎️', local: p !== best }));
+    const out = this.places.filter((p) => !p.U.gone).map((p) => ({ x: p.x, z: p.z, icon: '🔑', local: p !== best }));
     for (const R of this.owned) if (R.car && !R.car.hidden && R.car !== driving) out.push({ x: R.car.x, z: R.car.z, icon: '🚘' });
     return out;
   }

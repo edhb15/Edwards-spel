@@ -8,7 +8,8 @@ import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
 import { GB, col, lean, place, setGround } from './geo.js';
 import { rng, clamp, lerp, smoothstep } from './util.js';
-import { X0, ZE, PITCH, AIRPORT, HWY, hwDist } from './layout.js';
+import { X0, ZE, PITCH, AIRPORT, HWY, LINKS, hwDist, hillEdge } from './layout.js';
+import { nearRibbon } from './roads.js';
 import { CELL, OX, OZ, GX, GZ, FAR_CELL, smoothH, groundH, smooth, ground, farH } from './terrain.js';
 import * as Hs from './houses.js';
 
@@ -16,16 +17,16 @@ const HALF = 4, WALK = 6; // the road is 8 m wide, with a pavement of 2 m on eac
 export const ROADS = [], LOTS = [];
 // loop roads: middle, size, how wobbly, name
 const LOOPS = [
-  { x: -42, z: -1110, rx: 76, rz: 195, a: 0.05, p: 0.4, b: 0.04, q: 1.2, name: 'Vista Hills' },
-  { x: -294, z: -1500, rx: 78, rz: 235, a: 0.05, p: 2.1, b: 0.05, q: 0.3, name: 'Vista Hills' },
-  { x: -905, z: -1335, rx: 215, rz: 205, a: 0.13, p: 1.0, b: 0.07, q: 2.2, name: 'Eagle Ridge' },
-  { x: 160, z: -1290, rx: 37, rz: 330, a: 0.03, p: 0, b: 0.03, q: 1, name: 'Seaview' },
-  { x: -550, z: -1160, rx: 84, rz: 190, a: 0.07, p: 0.8, b: 0.06, q: 1.9, name: 'Cypress Canyon' },
-  { x: -42, z: 1480, rx: 76, rz: 240, a: 0.05, p: 1.7, b: 0.04, q: 0.5, name: 'Laguna Heights' },
-  { x: -294, z: 1130, rx: 80, rz: 190, a: 0.05, p: 0.2, b: 0.05, q: 2.6, name: 'Laguna Heights' },
-  { x: -900, z: 1390, rx: 225, rz: 225, a: 0.12, p: 2.6, b: 0.08, q: 0.9, name: 'Mirador' },
-  { x: 160, z: 1300, rx: 37, rz: 340, a: 0.03, p: 1, b: 0.03, q: 2, name: 'Seaview' },
-  { x: -552, z: 1500, rx: 86, rz: 200, a: 0.06, p: 1.9, b: 0.06, q: 0.4, name: 'Orange Grove' },
+  { x: -42, z: -1530, rx: 76, rz: 195, a: 0.05, p: 0.4, b: 0.04, q: 1.2, name: 'Vista Hills' },
+  { x: -294, z: -1920, rx: 78, rz: 235, a: 0.05, p: 2.1, b: 0.05, q: 0.3, name: 'Vista Hills' },
+  { x: -905, z: -1755, rx: 215, rz: 205, a: 0.13, p: 1.0, b: 0.07, q: 2.2, name: 'Eagle Ridge' },
+  { x: 160, z: -1710, rx: 37, rz: 330, a: 0.03, p: 0, b: 0.03, q: 1, name: 'Seaview' },
+  { x: -550, z: -1580, rx: 84, rz: 190, a: 0.07, p: 0.8, b: 0.06, q: 1.9, name: 'Cypress Canyon' },
+  { x: -42, z: 1732, rx: 76, rz: 240, a: 0.05, p: 1.7, b: 0.04, q: 0.5, name: 'Laguna Heights' },
+  { x: -294, z: 1382, rx: 80, rz: 190, a: 0.05, p: 0.2, b: 0.05, q: 2.6, name: 'Laguna Heights' },
+  { x: -900, z: 1642, rx: 225, rz: 225, a: 0.12, p: 2.6, b: 0.08, q: 0.9, name: 'Mirador' },
+  { x: 160, z: 1552, rx: 37, rz: 340, a: 0.03, p: 1, b: 0.03, q: 2, name: 'Seaview' },
+  { x: -552, z: 1752, rx: 86, rz: 200, a: 0.06, p: 1.9, b: 0.06, q: 0.4, name: 'Orange Grove' },
 ];
 // roads between a loop and an avenue ([loop, angle, avenue's x]) or another loop ([loop, angle, loop, angle])
 const SPURS = [
@@ -164,7 +165,7 @@ function lotOk(l) {
       if (i && i < 4 && j && j < 4) continue;
       if (nearRoad(x, z).d < WALK + 0.1) return false;
       for (const k of [1, 4, 7]) if (Math.abs(x - (X0 + k * PITCH)) < 9) return false;
-      if (hwDist(x, z) > -HWY.HW - 14 || x > 234 || Math.abs(z) < ZE + 112) return false;
+      if (hwDist(x, z) > -HWY.HW - 14 || x > 234 || Math.abs(z) < hillEdge(z) + 112) return false;
       if (x < AIRPORT.x1 + 20 && Math.abs(z) < AIRPORT.z1 + 30) return false;
     }
   return !LOTS.some((o) => Math.hypot(o.x - l.x, o.z - l.z) < 55 && overlap(o, l));
@@ -233,14 +234,26 @@ export function plan() {
     }
     void n;
   }
+  // (no houses where the ramps of the expressway are)
+  for (let i = LOTS.length - 1; i >= 0; i--) {
+    const l = LOTS[i];
+    const pts = [];
+    for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) pts.push([(a / 4 - 0.5) * l.W, (-b / 4) * l.D]);
+    if (pts.some(([a, b]) => nearRibbon(l.x + a * l.c + b * l.s, l.z - a * l.s + b * l.c, 5))) LOTS.splice(i, 1);
+  }
   // cut the roads and the lots into the hills
   for (let j = 1; j < GZ - 1; j++) {
     const z = OZ + j * CELL;
     if (Math.abs(z) < ZE + 98) continue;
     for (let i = 1; i < GX - 1; i++) {
       const x = OX + i * CELL, k = j * GX + i;
-      if ([1, 4, 7].some((a) => Math.abs(x - (X0 + a * PITCH)) < 7)) continue;
       let h = smoothH[k];
+      if ([1, 4, 7].some((a) => Math.abs(x - (X0 + a * PITCH)) < 7)) {
+        // (an avenue: only cut where it climbs to its bridge)
+        const rb = nearRibbon(x, z, 26);
+        if (rb && !LINKS.some((L) => x > L.x0 - 2 && x < L.x1 + 2 && z > L.z0 - 6 && z < L.z1 + 6)) groundH[k] = Math.min(h, rb.y - 0.6 + Math.max(0, rb.d - 7) * 0.45);
+        continue;
+      }
       const n = nearRoad(x, z);
       const rd = n.d, rh = n.h - 0.3;
       let ld = 1e9, lh = 0;
@@ -257,6 +270,9 @@ export function plan() {
         const w = 1 - smoothstep(13, 28, rd);
         h = ld < 9 && rd < 15 ? Math.min(rh, lh) : lerp(h, rh, ld < 9 ? 0 : w);
       }
+      // never up through a ramp
+      const rb = nearRibbon(x, z, 26);
+      if (rb) h = Math.min(h, rb.y - 0.6 + Math.max(0, rb.d - 7) * 0.45);
       groundH[k] = h;
     }
   }
@@ -449,10 +465,10 @@ export class Hills {
     g.textBaseline = 'middle';
     g.fillText('PALMERA', 512, 88, 1000);
     const mat = new THREE.MeshStandardMaterial({ map: T.tex(cv, { repeat: false }), alphaTest: 0.5, roughness: 0.8, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.12 });
-    const x = -800, z = 1190, w = 96, h = 15, y = ground(x, z);
+    const x = -800, z = 1442, w = 96, h = 15, y = ground(x, z);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     m.position.set(x, y + h / 2 + 3, z);
-    m.rotation.y = Math.atan2(420 - 0, -1190) ; // towards the town
+    m.rotation.y = Math.atan2(420, -1190); // towards the town
     C.scene.add(m);
     C.at(x, z);
     for (let k = -4; k <= 4; k++) {
@@ -461,7 +477,7 @@ export class Hills {
       C.metal.box(px - 0.15, py - 0.5, pz - 0.15, px + 0.15, y + h + 1, pz + 0.15, col('#8f969c'));
       setGround(was);
     }
-    const mx = -905, mz = -1335;
+    const mx = -905, mz = -1755;
     C.at(mx, mz);
     for (let k = 0; k < 12; k++) {
       const w0 = 2.4 * (1 - k / 13), c = col(k % 2 ? '#d8412f' : '#f2f2ee');

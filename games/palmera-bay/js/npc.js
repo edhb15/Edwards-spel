@@ -881,7 +881,7 @@ export class People {
     st.beat = undefined;
     let wantLook = null;
     // the floor under their feet (upstairs in a building that is the floor they are on)
-    const gy = () => (n.y = damp(n.y, n.level != null ? n.level : groundHeight(n.x, n.z), 14, dt));
+    const gy = () => (n.y = damp(n.y, n.level != null ? n.level : groundHeight(n.x, n.z, n.y), 14, dt));
     switch (n.state) {
       case 'walk': {
         const speed = n.jog ? 3.1 : n.walkSpeed * (n.walkArms === 'phone' ? 0.8 : 1);
@@ -1284,7 +1284,7 @@ export class People {
           n.pooled = true;
           if (this.onPool) this.onPool(n);
         }
-        if (!n.unit) n.y = damp(n.y, n.level != null ? n.level : Math.max(groundHeight(n.x, n.z), WATER_Y - 0.2), 8, dt);
+        if (!n.unit) n.y = damp(n.y, n.level != null ? n.level : Math.max(groundHeight(n.x, n.z, n.y), WATER_Y - 0.2), 8, dt);
         if (n.t <= 0) {
           const d = Math.hypot(n.x - ctx.camPos.x, n.z - ctx.camPos.z);
           if (d > 30 || !ctx.inView(n.x, n.z)) this.despawn(n);
