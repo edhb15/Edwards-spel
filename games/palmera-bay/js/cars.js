@@ -380,6 +380,9 @@ export class Cars {
     return car;
   }
 
+  modelNamed(name) {
+    return MODELS.findIndex((m) => m.name === name);
+  }
   // a police cruiser (a sedan in navy and white)
   makePolice() {
     if (this.kitUsed >= this.kitCap) return null;
