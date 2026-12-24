@@ -34,11 +34,12 @@ export const SHOP_TYPES = {
   electronics: [['ELECTRONICS', '#1565c0', '#ffffff']],
   salon: [['SALON', '#8a3d7a', '#ffffff'], ['BARBER', '#1d3557', '#f1faee']],
   guns: [['BAYSIDE ARMS', '#1c1c1c', '#ffcc33'], ['GUNS & AMMO', '#5a1414', '#ffffff'], ['PALM ARMORY', '#26331f', '#f4e3b0']],
+  cars: [['PALMERA MOTORS', '#14161c', '#ff5a3c'], ['BAYSIDE SPORTS CARS', '#7a0f1c', '#ffffff'], ['VELOCE AUTO', '#0d3b4f', '#ffe14d']],
   office: [['OCEAN ONE', '#20262e', '#e8eef2'], ['BAYVIEW CENTER', '#20262e', '#d8e6f0'], ['CORAL TOWER', '#2a2420', '#f0e0c8']],
 };
 const SIGNS = [];
 for (const k in SHOP_TYPES) for (const s of SHOP_TYPES[k]) SIGNS.push([...s, k]);
-const SHOP_KINDS = Object.keys(SHOP_TYPES).filter((k) => k !== 'office' && k !== 'guns'); // (the gun shops have fixed places)
+const SHOP_KINDS = Object.keys(SHOP_TYPES).filter((k) => k !== 'office' && k !== 'guns' && k !== 'cars'); // (the gun shops and the car dealers have fixed places)
 const titleCase = (s) => s.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
 
 // ------------------------------------------------------------------ materials
@@ -868,7 +869,8 @@ export function frontBand(city, F, r, { top, segs, bandCol, frameCol = '#2b2b2b'
     // the sign over the shop
     if (s.type === 'shop' || s.type === 'office') {
       const list = SIGNS.map((e, i) => [e, i]).filter(([e]) => e[3] === (s.type === 'office' ? 'office' : s.sub));
-      const [e, idx] = s.signIdx !== undefined ? [SIGNS[s.signIdx], s.signIdx] : r.pick(list);
+      let [e, idx] = s.signIdx !== undefined ? [SIGNS[s.signIdx], s.signIdx] : r.pick(list);
+      if (s.sub === 'cars') [e, idx] = list[Math.abs(Math.round(F.p(0, 0)[0])) % list.length]; // (a different name in every part of town)
       U.name = titleCase(e[0]);
       if (sign) {
         const sy0 = tall ? winTop + 0.35 : winTop + 0.12, sy1 = tall ? Math.min(top - 0.25, sy0 + 0.75) : top - 0.12;
@@ -981,7 +983,7 @@ function upstairs(units, bld) {
 }
 
 // pick shops for a front of width W: one or two shops, maybe with an apartment entrance
-function shopSegs(W, r, { lobby = false, depth = 10, D = 18, guns = false }) {
+function shopSegs(W, r, { lobby = false, depth = 10, D = 18, guns = false, cars = false }) {
   const segs = [];
   let a = 0, b = W;
   const dep = () => Math.min(D - 1, depth + r.range(-1.5, 1.5));
@@ -1000,10 +1002,10 @@ function shopSegs(W, r, { lobby = false, depth = 10, D = 18, guns = false }) {
     const sub = r.pick(SHOP_KINDS);
     segs.push({ a0: a + ((b - a) * k) / n, a1: a + ((b - a) * (k + 1)) / n, type: 'shop', sub, depth: dep(), ...shopLook(sub, r) });
   }
-  // the gun shop takes the widest of them (without using up any random numbers: the rest of the town stays the same)
-  if (guns) {
+  // the gun shop (or the car dealer) takes the widest of them (without using up any random numbers: the rest of the town stays the same)
+  if (guns || cars) {
     const s = segs.filter((x) => x.type === 'shop').sort((p, q) => q.a1 - q.a0 - (p.a1 - p.a0))[0];
-    if (s) Object.assign(s, { sub: 'guns', floor: 'stone', floorCol: '#bdb6aa', wall: '#e9e3d6' });
+    if (s) Object.assign(s, guns ? { sub: 'guns', floor: 'stone', floorCol: '#bdb6aa', wall: '#e9e3d6' } : { sub: 'cars', floor: 'stone', floorCol: '#e4e6ea', wall: '#f4f4f2' });
   }
   return segs.sort((p, q) => p.a0 - q.a0);
 }
@@ -1026,7 +1028,7 @@ const BANDS = ['#2b2b2b', '#1f3a2f', '#f4f1ea', '#7a2e2e', '#1d3557', '#e8dcc4',
 // a regular building (flats over shops) gets real shop fronts on its main street side
 export function shopsOnFront(city, L, r, { shopTop, bandCol, lobby = false, guns = false, sides = null }) {
   const F = frame(L, L.street[0]);
-  const segs = shopSegs(F.W, r, { lobby, D: F.D, depth: Math.min(F.D - 1, r.range(8.5, 11)), guns });
+  const segs = shopSegs(F.W, r, { lobby, D: F.D, depth: Math.min(F.D - 1, r.range(8.5, 11)), guns, cars: city.dealerHere(L) });
   const look = { top: shopTop, bandCol: bandCol || r.pick(BANDS), frameCol: r.pick(['#2b2b2b', '#f4f1ea', '#3a3a3a', '#1f3a2f']) };
   const units = frontBand(city, F, r, { ...look, segs });
   units.push(...sideShops(city, L, units, (sides || L.street).slice(1), r, look));

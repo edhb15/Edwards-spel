@@ -27,6 +27,7 @@ const LINES = {
   electronics: ['That TV is 100 inches!', 'Have you tried turning it off and on again?', 'New phones just arrived!'],
   salon: ['Haircut or just a trim?', 'You have great hair, by the way.', 'Take a seat, I\'ll be right with you.'],
   guns: ['Looking for something with a little more bang?', 'Cash only, friend.', 'That minigun? Go on, you can look.', 'Body armor is half the fun.', 'Everything in here is legal. Mostly.', 'No touching the rocket launcher!'],
+  cars: ['She does 200. Kilometres an hour, that is.', 'Any colour you like. Stripes are extra.', 'Go on, sit in it. No? Suit yourself.', 'Zero to a speeding ticket in four seconds!', 'You look like somebody who drives fast.'],
   hotel: ['Welcome to the hotel!', 'Checking in?', 'The pool is open until ten.', 'Enjoy your stay in Palmera Bay!', 'Room service? Of course!'],
   office: ['Do you have an appointment?', 'Please sign in at the desk.', 'The elevators are on the left.', 'Welcome! How can I help?'],
   lobby: ['Oh hi, are you new in the building?', 'The elevator is slow, take the stairs!', 'Did you get your mail?'],
@@ -1107,6 +1108,38 @@ LAYOUT.salon = (k, U, r) => {
     Pc.sofa(k, 1.6, '#2a2a2a', { seat: { patron: true } });
   }
 };
+// the car dealer: sports cars by the window (real ones, see dealer.js), the desk at the back
+LAYOUT.cars = (k, U, r) => {
+  const b = shopBase(k, U, r, { counterLen: 2.6, body: '#1c1f26', top: '#e8e8ea' });
+  k.cars = [];
+  const lit = C('#fff6dc'), dark = C('#23262d');
+  for (const u of slots(U.u0 + 0.3, U.u1 - 0.3, 3.75, 0.25, [doorZone(U)])) {
+    k.at(u, U.v0 + 3.05, 'f');
+    k.box(-1.85, 0, -2.55, 1.85, 0.03, 2.55, dark, k.s);
+    k.box(-1.85, 0, -2.55, -1.8, 0.04, 2.55, lit, k.e);
+    k.box(1.8, 0, -2.55, 1.85, 0.04, 2.55, lit, k.e);
+    const [x, z] = k.wp(0, 0);
+    k.cars.push({ x, z, y: U.y + 0.03, rot: k.yaw(0, -1) + 0.32 });
+    // a long lamp over each of them
+    k.box(-0.08, U.h - 0.12, -2, 0.08, U.h - 0.04, 2, lit, k.e);
+  }
+  // pictures and tyres along the back wall
+  k.at((U.u0 + U.u1) / 2, U.v1 - 0.02, 'f');
+  const W = b.W;
+  k.box(-W / 2 + 0.3, 1.0, -0.05, W / 2 - 0.3, 1.12, 0, C('#e0402a'));
+  for (let x = -W / 2 + 0.9; x < W / 2 - 1.6; x += 2.4) {
+    k.box(x, 1.45, -0.05, x + 1.7, 2.45, 0, C('#15171b'));
+    k.front(x + 0.08, 1.53, x + 1.62, 2.37, -0.055, C(r.pick(['#e0402a', '#1f6f8a', '#e9b22e', '#4b3a8a', '#2a9d6f'])), k.e);
+    k.box(x + 0.3, 1.75, -0.07, x + 1.4, 1.95, -0.055, C('#f4f4f2'));
+    k.box(x + 0.55, 1.95, -0.07, x + 1.1, 2.1, -0.055, C('#f4f4f2'));
+  }
+  for (const s of [-1, 1]) {
+    k.at(s < 0 ? U.u0 + 0.45 : U.u1 - 0.45, U.v1 - 0.5, 'f');
+    if (Math.abs(k.pu - b.cu) < b.L / 2 + 0.6) continue;
+    for (let i = 0; i < 4; i++) k.cyl(0, i * 0.23, 0, 0.33, 0.33, 0.21, C('#17181a'), 16);
+    k.solidR(-0.33, -0.33, 0.33, 0.33, 0.92);
+  }
+};
 // a gun on a wall, in a case or on a stand: at (x, y, z) of the kit, its muzzle along `along`,
 // lying on its side (lie) or standing on its butt (stand)
 const _gm = new THREE.Matrix4(), _gq = new THREE.Quaternion(), _ge = new THREE.Euler(), _gp = new THREE.Vector3(), _gs = new THREE.Vector3();
@@ -1591,10 +1624,15 @@ export class Interiors {
       const [x, z, , rot] = lifted(s.x, s.z);
       Object.assign(s, { x, z, rot: s.rot + rot });
     }
+    const cars = (k.cars || []).map((s) => {
+      const [x, z, , rot] = lifted(s.x, s.z);
+      return { x, z, y: s.y, rot: s.rot + rot };
+    });
     place(was);
-    U.built = { group, boxes, seats: k.seats, staff: k.staff };
+    U.built = { group, boxes, seats: k.seats, staff: k.staff, cars };
     this.built.add(U);
     if (this.people) this.people.fillUnit(U, U.built);
+    if (cars.length && this.onShowroom) this.onShowroom(U, cars);
   }
   clear(U) {
     const b = U.built;
@@ -1607,6 +1645,7 @@ export class Interiors {
     const set = new Set(b.seats);
     const list = this.city.benches;
     for (let i = list.length - 1; i >= 0; i--) if (set.has(list[i])) list.splice(i, 1);
+    if (b.cars.length && this.onShowroom) this.onShowroom(U, null);
     U.built = null;
     this.built.delete(U);
   }

@@ -355,8 +355,8 @@ export class People {
       return true;
     };
     const biz = U.kind === 'office' || U.kind === 'hotel';
-    // (a gun shop always has somebody behind the counter: you have to be able to buy – or rob)
-    for (const s of b.staff) put(s, 'vendor', biz ? 'business' : 'city', U.sub === 'guns');
+    // (a gun shop and a car dealer always have somebody behind the counter: you have to be able to buy – or rob)
+    for (const s of b.staff) put(s, 'vendor', biz ? 'business' : 'city', U.sub === 'guns' || U.sub === 'cars');
     const res = !U.vacant && b.seats.find((s) => s.resident); // (nobody lives in a house that is for sale, or yours)
     if (res) put(res, 'sit', 'city');
     const guests = b.seats.filter((s) => s.patron && !s.lie);

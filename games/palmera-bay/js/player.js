@@ -4,7 +4,7 @@
 import * as THREE from '../lib/three.min.js';
 import { createHuman, randomLook } from './human.js';
 import { Animator } from './anim.js';
-import { clamp, lerp, damp, dampAngle, wrapAngle, rng } from './util.js';
+import { clamp, lerp, damp, dampAngle, wrapAngle, rng, smoothstep } from './util.js';
 import { groundHeight, WATER_Y, clampWorld, onPier } from './city.js';
 
 export class Player {
@@ -330,7 +330,7 @@ export class Player {
 }
 
 // ------------------------------------------------------------------ camera
-const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _t = new THREE.Vector3();
+const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _t = new THREE.Vector3(), _look = new THREE.Vector3();
 
 export class CameraRig {
   constructor(camera, city) {
@@ -367,7 +367,7 @@ export class CameraRig {
     const manual = input.lookX !== 0 || input.lookY !== 0;
     const zoom = clamp(this.fov / 55, 0.2, 1); // slower to turn while looking through a scope
     this.yaw -= input.lookX * 0.0024 * sens * zoom;
-    this.pitch = clamp(this.pitch + input.lookY * 0.0024 * sens * invert * zoom, -0.55, 1.15);
+    this.pitch = clamp(this.pitch + input.lookY * 0.0024 * sens * invert * zoom, target.plane ? -0.55 : -1.5, 1.15); // (-1.5: straight up at the sky)
     if (manual) this.lastManual = time;
     if (input.wheel) {
       if (target.plane) this.planeZoom = clamp((this.planeZoom || 1) + input.wheel * 0.06, 0.5, 2);
@@ -470,6 +470,18 @@ export class CameraRig {
     const pitch = this.pitch - 0.13 * (this.driveW || 0);
     const cp = Math.cos(pitch), sp2 = Math.sin(pitch);
     _d.set(-Math.sin(this.yaw) * cp, sp2, -Math.cos(this.yaw) * cp); // from pivot towards the camera
+    // Looking up at the sky: there is no room for the camera under the ground, so it stays low behind you
+    // (or your car), comes closer, and only turns its nose up.
+    const up = Math.max(0, -pitch), foot = !target.car && !target.plane && !target.showcase && !!target.player && !target.player.dead;
+    _look.copy(_d).negate();
+    if (up > 0 && (foot || target.car)) {
+      const who = foot ? target.player : target.car, w = smoothstep(0.1, 0.9, up), sw = this.scopeW || 0;
+      const back = Math.max(cp * dist, foot ? 0.95 * (1 - sw) : who.m.L / 2 + 1.3);
+      const y = Math.max(sp2 * dist, Math.min(0, who.y + lerp(0.4, foot ? 1.15 : 0.8, w) - this.pivot.y) * (1 - sw));
+      _d.set(-Math.sin(this.yaw) * back, y, -Math.cos(this.yaw) * back);
+      dist = _d.length();
+      _d.divideScalar(dist || 1);
+    }
     // keep the camera out of buildings
     _o.copy(this.pivot);
     const hit = this.city.raycast(_o, _d, dist + 0.3);
@@ -487,7 +499,12 @@ export class CameraRig {
       cam.position.y += (Math.random() - 0.5) * s;
       cam.position.z += (Math.random() - 0.5) * s;
     }
-    cam.lookAt(this.pivot);
+    if (up > 0) {
+      // (level: at you; the more you look up, the more exactly where you point)
+      const k = Math.min(1, up / 0.15);
+      _t.copy(cam.position).addScaledVector(_look, Math.max(0.5, this.cur)).lerp(this.pivot, 1 - k);
+      cam.lookAt(_t);
+    } else cam.lookAt(this.pivot);
     if (Math.abs(cam.fov - this.fov) > 0.05) {
       cam.fov = this.fov;
       cam.updateProjectionMatrix();

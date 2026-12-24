@@ -769,7 +769,7 @@ export class Sound {
     // engine
     if (s.inCar) {
       const v = Math.abs(s.carV);
-      const gear = Math.min(4, Math.floor(v / 9));
+      const gear = Math.min(5, Math.floor(v / 9));
       const rpm = 0.25 + ((v - gear * 9) / 9) * 0.55 + gear * 0.05 + s.throttle * 0.15;
       const f = 34 + rpm * 70;
       this.engO[0].frequency.setTargetAtTime(f, t, 0.05);

@@ -156,6 +156,7 @@ const DECO_WALLS = ['#f7b9c8', '#a9e5d0', '#a9d5f3', '#fff0a8', '#dac8f3', '#ffd
 const STUCCO = ['#eadcc2', '#e3b892', '#f0eee6', '#bfdac9', '#f3d8b6', '#d8c3a5', '#f1e1c9'];
 
 const REG = 252; // metres per drawing square (three blocks)
+const DEALERS = [[66, -68], [100, 212], [152, -380], [-268, 44], [65, 741], [-19, -741]]; // the houses with a car dealer downstairs
 const GUN_BLOCKS = ['7,9', '5,6', '2,9', '6,11', '1,8', '6,1', '4,15', '3,13']; // where the gun shops are (block column, row)
 const INSTANCED = ['lamp', 'bench', 'bin', 'hydrant', 'signal', 'cafe', 'lounger', 'tree', 'palm0', 'palm1', 'palm2', 'palm3'];
 
@@ -850,6 +851,9 @@ export class City {
     return top;
   }
 
+  dealerHere(L) {
+    return DEALERS.some(([x, z]) => x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1);
+  }
   // a few gun shops around town: one in each of these blocks, in the first row of shops built there
   gunShopHere(L) {
     const k = Math.floor(gridX((L.x0 + L.x1) / 2)) + ',' + Math.floor(gridZ((L.z0 + L.z1) / 2));

@@ -141,6 +141,7 @@ Den som blir träffad för många gånger ramlar ihop och blir liggande en stund
 - **Pengar:** du börjar med $250. Pengarna syns nere till höger (uppe till höger på mobilen). Du får mer genom att plocka upp sedelbuntar på marken, köra gatulopp, äga företag eller råna affärer. Läs mer under *Vad kan man göra med pengarna?* nedan.
 - **Vapenaffärer:** det finns fem vapenaffärer i staden (Bayside Arms, Guns & Ammo och Palm Armory). De syns med 🔫 på kartan (den närmaste även när den är långt bort). Inne finns en glasdisk med pistoler, en vägg full av vapen, ett ställ med gevär och en minigun på ett bord. Prata med expediten (E) för att öppna menyn och köpa vapen, skyddsväst eller ett förbandskit. Tryck på en vara (eller välj med W A S D och tryck E) för att köpa den. Vapnet du köper hamnar direkt i handen, och i menyn står det vad som hände (köpt, har redan, för lite pengar). Är du efterlyst blir expediten nervös men säljer ändå. Har du nyss rånat affären säljer expediten ingenting till dig på en stund.
 - **Sikta och skjuta:** håll höger musknapp för att sikta över axeln och klicka för att skjuta. Klickar du utan att sikta skjuter du från höften, mindre träffsäkert. På iPhone och iPad trycker du på 💥: spelet hjälper dig att sikta på den som är närmast mitt i bilden. Med de långa vapnen står du lite på snedden, med kolven mot axeln.
+- **Skjut ner helikoptern:** du kan titta rakt upp i himlen, både till fots och i bilen. Skjuter du tillräckligt många skott på polishelikoptern (kommer vid fyra stjärnor), eller träffar den med en raket, snurrar den ner och exploderar. På mobilen hjälper spelet dig att sikta på den när du tittar uppåt. Det dröjer en och en halv minut innan polisen skickar en ny, men du får fler stjärnor.
 - **Folk reagerar:** när det smäller springer folk därifrån, och de som är inne i ett hus hukar sig. Den som träffas vacklar till, och efter några träffar blir hen knockad.
 - **Bilar:** en bil som blir beskjuten eller krockar hårt börjar ryka, sedan brinner den och till slut exploderar den. Explosionen är stor: ett eldklot, en tryckvåg som river upp damm, glödande gnistor, delar av bilen som flyger iväg (en del brinner), en hög pelare av svart rök som driver iväg med vinden, eld som brinner kvar på marken och ett svart brännmärke. Bilen kastas upp i luften och landar som ett utbränt vrak, som bärgas bort efter en stund. På natten lyser elden upp gatan. Den som står nära blir knuffad bakåt. Den som kör en bil som börjar brinna hoppar ur och springer.
 - **Skott:** mynningsflammor som lyser upp omgivningen på natten, krutrök, lysspår, damm och stenflisor där kulorna slår ner, gnistor från metall och stänk i vattnet.
@@ -152,8 +153,9 @@ Den som blir träffad för många gånger ramlar ihop och blir liggande en stund
 - **Mat och dryck:** prata med den som står bakom disken på kaféer, bagerier, pizzerior, diners, glassbarer, juicebarer, livsmedelsbutiker och apotek, eller vid foodtruckarna på Sunset Plaza. Maten kostar några dollar och ger hälsa (❤️): en kaffe lite, en hel tårta eller pizza fyller på allt.
 - **Kläder och frisör:** i klädbutiken köper du en ny sommaroutfit, strandkläder, solglasögon eller en keps. Hos frisören får du en ny frisyr eller en ny hårfärg, eller blir av med kepsen. Din nya stil sparas, så du ser likadan ut nästa gång du spelar.
 - **Hotellrum:** i receptionen på ett hotell hyr du ett rum för $80. Du sover till nästa morgon och vaknar med full hälsa. Är du efterlyst får du inget rum.
-- **Köp företaget:** längst ner i varje affärs meny kan du köpa hela affären (från $2 000 för en glassbar till $12 000 för en vapenaffär), ett hotell ($40 000) eller ett kontorshus ($90 000). Varje minut du spelar får du betalt från dina företag (💼 Payday!), 4 % av priset per minut, alltså $120 i minuten för ett kafé och $3 600 för ett kontorshus. I en affär du äger är allt till halva priset, och personalen kallar dig "boss". Dina företag syns med 💼 på kartan och sparas i webbläsaren. Din egen affär kan du inte råna.
+- **Köp företaget:** längst ner i varje affärs meny kan du köpa hela affären (från $2 000 för en glassbar till $12 000 för en vapenaffär och $25 000 för en bilhandlare), ett hotell ($40 000) eller ett kontorshus ($90 000). Varje minut du spelar får du betalt från dina företag (💼 Payday!), 4 % av priset per minut, alltså $120 i minuten för ett kafé och $3 600 för ett kontorshus. I en affär du äger är allt till halva priset, och personalen kallar dig "boss". Dina företag syns med 💼 på kartan och sparas i webbläsaren. Din egen affär kan du inte råna.
 - **Köp ett hus:** ungefär vart tredje hus har en skylt med FOR SALE i trädgården (🏠 på kartan när du är nära). Gå fram till skylten och tryck E för att köpa huset. Priset beror på hur stort huset är och var det ligger: dyrast är det uppe i kullarna. Hemma vid sängen sover du gratis till nästa morgon (full hälsa, men inte om polisen jagar dig) och byter kläder gratis. Fritt spel börjar utanför ditt hus. Dina hus syns med 🏡 på kartan och sparas i webbläsaren. Vid skylten kan du sälja huset igen för halva priset.
+- **Köp en sportbil:** det finns sex bilhandlare i staden (🏎️ på kartan, den närmaste även när den är långt bort). Prata med säljaren bakom disken och välj bil: Coral GT (170 km/h, $5 000), Marlin V8 (185 km/h, $9 000) eller Tormenta (200 km/h, $16 000). Välj sedan färg, ränder och om du vill ha racermotorn ($3 000), som gör att alla tre går i 200 km/h. Bilen i skyltfönstret ändras medan du väljer. Din bil står sedan vid trottoaren utanför (🚘 på kartan) och nära dig varje gång du börjar spela. Du kan äga fem bilar. Under *Your cars* hos vilken bilhandlare som helst kan du få en bil hämtad och lagad gratis, eller sälja den för halva priset.
 
 ## Radion i bilar och flygplan
 
@@ -199,7 +201,7 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `models/body/` – kroppsmodellen (se `models/body/CREDITS.md`)
 - `js/npc.js` – vad människorna gör och hur de reagerar
 - `js/cars.js` – bilarna: polisbilar, taxi, nummerskyltar, billarm, trafik, körning och vilka bilar som ritas med hur många detaljer
-- `js/carmodels.js` – ritar bilarna med kod: måtten för sju karosstyper, de mjuka plåtytorna, rutor, lampor, grillar och fogar som läggs på dem, fem sorters hjul, tre detaljnivåer och materialet som får krom att blänka och lampor att lysa
+- `js/carmodels.js` – ritar bilarna med kod: måtten för nio karosstyper, de mjuka plåtytorna, rutor, lampor, grillar och fogar som läggs på dem, fem sorters hjul, tre detaljnivåer och materialet som får krom att blänka och lampor att lysa
 - `js/airport.js` – flygplatsen: banor, ljus, terminalen, gater med jetbryggor, tornet, hangarerna och avgångstavlan
 - `js/planes.js` – flygplanen: modeller, flygtrafiken (avgångar och landningar), att flyga själv, stridsflygplanen och bomberna
 - `js/highway.js` – motorvägen runt staden och bron över havet: körbanor, linjer, räcken, pelare, lyktor och vägskyltar
@@ -212,6 +214,7 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/shop.js` – allt man kan köpa (vapen, mat, kläder, frisör, hotellrum och företag), lönen från företagen och rånen
 - `js/bag.js` – väskan: maten, medicinen och sakerna du bär på
 - `js/homes.js` – husen du kan köpa: skyltarna, priserna, att sova och byta kläder hemma och att sälja huset
+- `js/dealer.js` – bilhandlarna: bilarna i skyltfönstren, menyn där du väljer färg, ränder och motor, och bilarna du äger
 - `js/radio.js` – bilradion: stationerna, att byta station, strömmarna från Radio Paradise och Sveriges Radio och stationens namn på skärmen
 - `js/races.js` – gatuloppen: start, kontroller, tid, medaljer och pengar (och ljuspelarna som berättelsen också använder)
 - `js/characters.js` – personerna du kan spela (kropp, ansikte, frisyr och tre uppsättningar kläder var) och personerna i berättelsen
@@ -234,7 +237,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=22`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=23`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 
