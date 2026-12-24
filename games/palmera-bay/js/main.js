@@ -32,6 +32,7 @@ import { tickPlayTime } from './playtime.js';
 import { setupLook } from './look.js';
 import { Weather } from './weather.js';
 import { Races } from './races.js';
+import { Speedway } from './speedway.js';
 import { Story, MISSION_COUNT } from './story.js';
 import { CarRadio } from './radio.js';
 import { AirForce } from './dogfight.js';
@@ -192,6 +193,7 @@ const city = new City(scene, q);
 const airport = new Airport(city);
 const highway = new Highway(city);
 const base = new Base(city);
+const speedway = new Speedway(city);
 new Hills(city); // the districts up on the hills
 const people = new People(scene, city, q);
 let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce;
@@ -244,6 +246,7 @@ async function boot() {
     env.reflective.add(m);
   }
   for (const m of city.hm.reflective) env.reflective.add(m);
+  env.reflective.add(city.facades.glass);
   cars.paint.envMapIntensity = 0.5;
   cars.glassMat.envMapIntensity = 1.0;
   env.reflective.add(cars.paint);
@@ -307,11 +310,13 @@ async function boot() {
     if (why === 'blast' || player.dead || Math.hypot(p.x - player.x, p.z - player.z) > 90) return;
     police.crime('vandal', p.x, p.z);
   };
+  MARKS.push({ x: -168, z: -2500, icon: '🏎️' });
   MARKS.push({ x: arsenal.hospital.x, z: arsenal.hospital.z, icon: '🏥' });
   // the gun shops (buy guns there – or rob them)
   shops = new Shops({ arsenal, people, police, sound, ui, city });
   hookShops();
-  races = new Races(scene, { ui, sound, arsenal });
+  speedway.makeRivals(cars);
+  races = new Races(scene, { ui, sound, arsenal, speedway });
   for (const U of Shops.gunShops(city)) {
     const p = U.F.p(U.door.dc, -2);
     GUN_MARKS.push({ x: p[0], z: p[1], icon: '🔫', local: true });
@@ -1702,6 +1707,8 @@ function frame(now) {
     player.y = ride.y;
   }
   rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, plane ? { plane } : car ? { car, aim: arsenal.aiming } : state === 'title' && charOpen ? { player, showcase: true } : { player, aim: arsenal.aiming && !player.dead, scope: scoped, deathT: deadT }, settings, time);
+  // the windows near the camera are real ones
+  if (demolition) city.facades.update(camera, city.blds, demolition.active, 1 - env.night, env.night * 1.15);
   // high up you see further, through less haze
   const camY = camera.position.y;
   if (camY > 30) scene.fog.density *= lerp(1, 0.4, clamp((camY - 30) / 500, 0, 1));
@@ -1877,4 +1884,4 @@ function sim(n, dt = 0.05) {
     demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
+window.palmera = { radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };

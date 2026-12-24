@@ -4,7 +4,8 @@
 import * as THREE from '../lib/three.min.js';
 import { GB } from './geo.js';
 import { rng, clamp, lerp, damp, wrapAngle, R as RAND } from './util.js';
-import { roadX, roadZ, NX, NZ, groundHeight, WATERLINE, clampWorld, hwFrame, HW_LANES, hwDeckY, hwHeight } from './city.js';
+import { roadX, roadZ, NX, NZ, groundHeight, WATERLINE, clampWorld, onDeck } from './city.js';
+import { laneNet } from './roads.js';
 import { hillLanes } from './hills.js';
 import * as T from './textures.js';
 import { carModels, trimMaterial } from './carmodels.js';
@@ -75,6 +76,9 @@ class Path {
     out.x = lerp(a[0], b[0], t);
     out.z = lerp(a[1], b[1], t);
     out.h = Math.atan2(b[0] - a[0], b[1] - a[1]);
+    // (up on the highways the height and the slope come with it)
+    out.y = a.length > 2 ? lerp(a[2], b[2], t) : undefined;
+    out.up = a.length > 2 ? (b[2] - a[2]) / (this.len[i] - this.len[i - 1] || 1) : 0;
     return out;
   }
 }
@@ -96,19 +100,100 @@ function buildNetwork() {
         Object.assign(lane, { from: [ix, iz], to: nb, d: [dx, dz], axis: dz ? 'ns' : 'ew', turns: [], kind: 'lane' });
         lanes.set(key([ix, iz], nb), lane);
       }
+  // the highways, their ramps and the avenues out to them (roads.js). Every lane is cut where a ramp leaves or
+  // joins it; at the end of each piece `nexts` says where a car can go on.
+  const hw = [];
+  const piece = (pts, o) => {
+    const p = Object.assign(new Path(pts), { kind: 'hw', turns: [], nexts: [] }, o);
+    hw.push(p);
+    return p;
+  };
+  const { lanes: long, joins } = laneNet(groundHeight);
+  const cuts = new Map([...long.keys()].map((id) => [id, []]));
+  // the nearest point of a lane to (x, z)
+  const nearest = (id, x, z) => {
+    let best = 0, bd = 1e9;
+    long.get(id).pts.forEach((p, i) => {
+      const d = (p[0] - x) ** 2 + (p[1] - z) ** 2;
+      if (d < bd) [bd, best] = [d, i];
+    });
+    return best;
+  };
+  for (const j of joins) {
+    const a = j.pts[0], b = j.pts[j.pts.length - 1];
+    cuts.get(j.from).push({ i: nearest(j.from, a[0], a[1]), j, leave: true });
+    cuts.get(j.to).push({ i: nearest(j.to, b[0], b[1]), j });
+  }
+  for (const [id, L] of long) {
+    const closed = L.closed, N = L.pts.length, end = closed ? N : N - 1;
+    const at = new Set([0, end, ...cuts.get(id).map((c) => c.i)]);
+    // (no piece longer than 200 m: a car only looks one piece ahead)
+    let len = 0;
+    for (let i = 1; i <= end; i++) {
+      const p = L.pts[i % N], q = L.pts[i - 1];
+      len += Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (at.has(i)) len = 0;
+      else if (len > 190 && ![...at].some((c) => c > i && c < i + 5)) {
+        at.add(i);
+        len = 0;
+      }
+    }
+    const marks = [...at].sort((a, b) => a - b), segs = [];
+    for (let k = 0; k + 1 < marks.length; k++) {
+      const pts = [];
+      for (let i = marks[k]; i <= marks[k + 1]; i++) pts.push(L.pts[i % N]);
+      segs.push(piece(pts, { speed: L.speed, id }));
+    }
+    segs.forEach((p, k) => (segs[k + 1] || closed) && p.nexts.push(segs[(k + 1) % segs.length]));
+    const k0 = (i) => marks.indexOf(i % (closed ? N : 1e9));
+    for (const c of cuts.get(id)) {
+      if (c.leave) c.j.at = segs[(k0(c.i) - 1 + segs.length) % segs.length];
+      else c.j.into = segs[k0(c.i) % segs.length];
+    }
+    if (L.town) {
+      // where the avenue meets the town: cars out to it turn here, and cars in from it wait for the light
+      const [k, e] = L.town, iz = e === 'N' ? 0 : NZ, dz = e === 'N' ? 1 : -1, off = [k, iz - dz], here = [k, iz];
+      if (L.out) lanes.set(key(here, off), Object.assign(segs[0], { from: here, to: off, d: [0, -dz], axis: 'ns' }));
+      else {
+        const last = segs[segs.length - 1];
+        lanes.set(key(off, here), Object.assign(last, { from: off, to: here, d: [0, dz], axis: 'ns', kind: 'lane', nexts: null }));
+      }
+    }
+  }
+  for (const j of joins) {
+    const p = piece(j.pts, { speed: j.speed, ramp: true });
+    j.at.nexts.push(p);
+    p.nexts.push(j.into);
+  }
+  // up in the hills the cars go round and round their loop
+  for (const pts of hillLanes()) {
+    const segs = [];
+    for (let k = 0; k < pts.length; k += 12) {
+      const sp = [];
+      for (let m = k; m <= Math.min(k + 12, pts.length); m++) sp.push(pts[m % pts.length]);
+      const path = new Path(sp);
+      Object.assign(path, { kind: 'hw', hill: true, turns: [], lane: 0 });
+      segs.push(path);
+    }
+    segs.forEach((p, i) => (p.nexts = [segs[(i + 1) % segs.length]]));
+    hw.push(...segs);
+  }
   // turning paths through each intersection
   for (const lane of lanes.values()) {
+    if (lane.kind !== 'lane') continue;
     const [bx, bz] = lane.to;
     const Bp = inter(bx, bz);
     const [dx, dz] = lane.d;
-    for (const nb of nbrs(bx, bz)) {
-      if (nb[0] === lane.from[0] && nb[1] === lane.from[1] && nbrs(bx, bz).length > 1) continue;
+    const ways = nbrs(bx, bz);
+    for (const nb of [[bx, -1], [bx, NZ + 1]]) if (Math.abs(nb[1] - bz) === 1 && lanes.has(key([bx, bz], nb))) ways.push(nb);
+    for (const nb of ways) {
+      if (nb[0] === lane.from[0] && nb[1] === lane.from[1] && ways.length > 1) continue;
       const out = lanes.get(key([bx, bz], nb));
       const [ex, ez] = out.d;
       const cross = dx * ez - dz * ex; // >0 left turn... (x right-handed: see below)
-      const p0 = lane.pts[1];
+      const p0 = lane.pts[lane.pts.length - 1];
       const p1 = [Bp[0] - dx * 6 + -dz * 1.75, Bp[1] - dz * 6 + dx * 1.75];
-      const p3 = out.pts[0];
+      const p3 = out.pts[0].slice(0, 2);
       const pts = [p0, p1];
       if (ex === dx && ez === dz) pts.push(p3);
       else {
@@ -127,37 +212,7 @@ function buildNetwork() {
       lane.turns.push(path);
     }
   }
-  // the highway: each lane is a loop of long pieces, one after the other (no lights, no turns)
-  const hw = [];
-  const F = hwFrame(8, 28), n = F.length, SEG = 25;
-  for (const o of HW_LANES) {
-    let pts = F.map((f) => [f.x + f.nx * o, f.z + f.nz * o]);
-    if (o > 0) pts = pts.reverse(); // the outer lanes go round the other way
-    const segs = [];
-    for (let k = 0; k < n; k += SEG) {
-      const sp = [];
-      for (let m = k; m <= Math.min(k + SEG, n); m++) sp.push(pts[m % n]);
-      const path = new Path(sp);
-      Object.assign(path, { kind: 'hw', turns: [], lane: o });
-      segs.push(path);
-    }
-    segs.forEach((p, i) => (p.nextSeg = segs[(i + 1) % segs.length]));
-    hw.push(...segs);
-  }
-  // up in the hills the cars go round and round their loop
-  for (const pts of hillLanes()) {
-    const segs = [];
-    for (let k = 0; k < pts.length; k += 12) {
-      const sp = [];
-      for (let m = k; m <= Math.min(k + 12, pts.length); m++) sp.push(pts[m % pts.length]);
-      const path = new Path(sp);
-      Object.assign(path, { kind: 'hw', hill: true, turns: [], lane: 0 });
-      segs.push(path);
-    }
-    segs.forEach((p, i) => (p.nextSeg = segs[(i + 1) % segs.length]));
-    hw.push(...segs);
-  }
-  return { lanes: [...lanes.values(), ...hw], byKey: lanes, key };
+  return { lanes: [...new Set([...lanes.values(), ...hw])], byKey: lanes, key };
 }
 
 // ------------------------------------------------------------------ the car system
@@ -325,6 +380,9 @@ export class Cars {
     return car;
   }
 
+  modelNamed(name) {
+    return MODELS.findIndex((m) => m.name === name);
+  }
   // a police cruiser (a sedan in navy and white)
   makePolice() {
     if (this.kitUsed >= this.kitCap) return null;
@@ -509,7 +567,8 @@ export class Cars {
       if (avoidView && avoidView(_o.x, _o.z)) continue;
       if (lane.cars.some((c) => Math.abs(c.s - s) < 12)) continue;
       this.setPath(car, lane, s);
-      car.v = car.vmax * (lane.kind === 'hw' && !lane.hill ? 1.8 : 0.7);
+      car.y = _o.y !== undefined ? _o.y : groundHeight(_o.x, _o.z);
+      car.v = car.vmax * (lane.speed ? lane.speed * 0.8 : 0.7);
       return true;
     }
     return false;
@@ -528,14 +587,14 @@ export class Cars {
         const opts = path.turns;
         const straight = opts.find((t) => t.type === 'straight');
         car.next = straight && Math.random() < 0.55 ? straight : opts[Math.floor(Math.random() * opts.length)];
-      } else if (path.kind === 'hw') car.next = path.nextSeg;
+      } else if (path.nexts) car.next = path.nexts[path.nexts.length > 1 && Math.random() < 0.35 ? 1 : 0]; // (1: the ramp)
       else car.next = path.out;
     }
   }
 
   // distance to the nearest thing ahead of a traffic car on its route
   gapAhead(car, ctx) {
-    const far = car.path.kind === 'hw' && !car.path.hill ? 140 : 60;
+    const far = car.path.speed > 1.5 ? 140 : 60;
     let best = far;
     const half = car.len / 2;
     const scan = (path, offset) => {
@@ -685,8 +744,9 @@ export class Cars {
 
   drive(car, dt, ctx) {
     const gap = this.gapAhead(car, ctx);
-    const hw = car.path.kind === 'hw' && !car.path.hill;
-    let target = hw ? car.vmax * 2.25 : car.vmax; // 85-115 km/h on the highway
+    let target = car.vmax * (car.path.speed || 1); // 85-115 km/h on the highway
+    // slower ahead (a ramp, the town): brake in time
+    if (car.path.speed && car.next && (car.next.speed || 1) < car.path.speed) target = Math.min(target, Math.sqrt((car.vmax * (car.next.speed || 1)) ** 2 + 5 * Math.max(0, car.path.length - car.s)));
     if (car.path.hill) target *= 0.75;
     if (car.path.kind === 'turn' && car.path.type !== 'straight') target = Math.min(target, 6.5);
     else if (car.path.kind === 'lane' && car.next && car.next.type !== 'straight' && car.path.length - car.s < 18) target = Math.min(target, 7.5);
@@ -719,11 +779,13 @@ export class Cars {
     const turn = wrapAngle(car.h - ph) / Math.max(dt, 1e-3);
     car.roll = damp(car.roll, clamp(turn * car.v * 0.012, -0.05, 0.05), 5, dt);
     let slope = 0;
-    if (hw) car.y = hwDeckY(car.x);
-    else {
+    if (_o.y !== undefined) {
+      car.y = _o.y;
+      slope = -Math.atan(_o.up);
+    } else {
       // the slope under the wheels
       const fx = Math.sin(car.h) * 1.5, fz = Math.cos(car.h) * 1.5;
-      const a = groundHeight(car.x + fx, car.z + fz), b = groundHeight(car.x - fx, car.z - fz);
+      const a = groundHeight(car.x + fx, car.z + fz, car.y), b = groundHeight(car.x - fx, car.z - fz, car.y);
       car.y = (a + b) / 2;
       slope = Math.atan2(b - a, 3);
     }
@@ -745,7 +807,7 @@ export class Cars {
     if (brk > 0) a -= fwd > 0.5 ? 14 * brk : 5 * brk;
     if (!thr && !brk) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 1.6 + Math.abs(fwd) * 0.03);
     if (input.handbrake) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 9);
-    const onSand = car.x > 266 && hwHeight(car.x, car.z) === null;
+    const onSand = car.x > 266 && !onDeck(car.x, car.z, car.y);
     if (onSand) a -= fwd * 0.6;
     if (car.air) a = 0; // (no grip up in the air)
     car.v = car.air ? car.v : clamp(car.v + a * dt, -9, Math.max(maxV, car.v));
@@ -809,7 +871,7 @@ export class Cars {
       if (touched && ctx.onCarHit) ctx.onCarHit(o, Math.abs(car.v - o.v * Math.cos(o.h - car.h)));
     }
     // keep out of the deep sea, and inside the world
-    if (car.x > WATERLINE + 4 && hwHeight(car.x, car.z) === null) {
+    if (car.x > WATERLINE + 4 && !onDeck(car.x, car.z, car.y + 1)) {
       if (car.x > WATERLINE + 12) {
         // (off the causeway: the railing stops it)
         car.x = x0;
@@ -841,7 +903,7 @@ export class Cars {
 
   // on the ground, standing still up and down
   settle(car) {
-    car.y = groundHeight(car.x, car.z);
+    car.y = groundHeight(car.x, car.z, car.y);
     car.vy = car.bump = car.slide = 0;
     car.air = false;
   }
@@ -851,21 +913,21 @@ export class Cars {
   ride(car, dt, ctx, x0, z0, lean = 0, tilt = 0) {
     const fx = Math.sin(car.h), fz = Math.cos(car.h), s = car.v < 0 ? -1 : 1, v = Math.abs(car.v), mx = fx * s, mz = fz * s;
     // the foot of a cliff is a wall, not a road
-    if (v > 0.5 && groundHeight(car.x + mx * 1.2, car.z + mz * 1.2) - car.y > 0.3 + 1.2 * (1.2 + v * dt)) {
+    if (v > 0.5 && groundHeight(car.x + mx * 1.2, car.z + mz * 1.2, car.y) - car.y > 0.3 + 1.2 * (1.2 + v * dt)) {
       car.x = x0;
       car.z = z0;
       if (v > 4 && ctx.onCrash) ctx.onCrash(v);
       if (v > 15) this.damage(car, (v - 15) * 3.5);
       car.v *= -0.2;
     }
-    const g0 = groundHeight(x0, z0), gy = groundHeight(car.x, car.z);
+    const g0 = groundHeight(x0, z0, car.y), gy = groundHeight(car.x, car.z, car.y);
     car.vy = (car.vy || 0) - (car.air ? GRAVITY : GRAVITY * 2) * dt; // (the springs hold it down over small bumps)
     car.y += car.vy * dt;
     if (car.y <= gy) {
       let vg;
       if (car.air) {
         // landing: hard on the flat, softer on a slope that goes the same way
-        vg = clamp((groundHeight(car.x + mx, car.z + mz) - groundHeight(car.x - mx, car.z - mz)) / 2, -2, 0.35) * v;
+        vg = clamp((groundHeight(car.x + mx, car.z + mz, car.y) - groundHeight(car.x - mx, car.z - mz, car.y)) / 2, -2, 0.35) * v;
         const hard = vg - car.vy;
         if (hard > 6) vg += hard * 0.18; // it bounces
         if (hard > 10) {
@@ -876,7 +938,7 @@ export class Cars {
         car.air = false;
       } else {
         // the slope it has just driven over (not the one in front: that is how it can leave the edge)
-        vg = clamp((gy - groundHeight(car.x - mx * 2.5, car.z - mz * 2.5)) / 2.5, -2, 0.35) * v;
+        vg = clamp((gy - groundHeight(car.x - mx * 2.5, car.z - mz * 2.5, car.y)) / 2.5, -2, 0.35) * v;
         if (dt > 0) vg = Math.max(vg, (gy - g0) / dt - 1);
         vg = Math.min(vg, 0.35 * v);
         // up a kerb: the springs take it
@@ -893,12 +955,12 @@ export class Cars {
       car.roll = damp(car.roll, 0, 1, dt);
       return;
     }
-    const up = (groundHeight(car.x + fx * 1.6, car.z + fz * 1.6) - groundHeight(car.x - fx * 1.6, car.z - fz * 1.6)) / 3.2;
+    const up = (groundHeight(car.x + fx * 1.6, car.z + fz * 1.6, car.y) - groundHeight(car.x - fx * 1.6, car.z - fz * 1.6, car.y)) / 3.2;
     car.pitch = damp(car.pitch, lean + clamp(Math.atan(-up), -1.1, 1.1), 6, dt);
     car.roll = damp(car.roll, tilt, 6, dt);
     // too steep to stand on: it rolls down, or slides if it stands across
     if (Math.abs(up) > 0.4) car.v = clamp(car.v - 9.8 * Math.sin(Math.atan(up)) * dt, -20, 50);
-    const lx = fz, lz = -fx, side = (groundHeight(car.x + lx * 1.2, car.z + lz * 1.2) - groundHeight(car.x - lx * 1.2, car.z - lz * 1.2)) / 2.4;
+    const lx = fz, lz = -fx, side = (groundHeight(car.x + lx * 1.2, car.z + lz * 1.2, car.y) - groundHeight(car.x - lx * 1.2, car.z - lz * 1.2, car.y)) / 2.4;
     if (Math.abs(side) > 0.7) {
       car.slide = Math.min(8, (car.slide || 0) + 8 * dt);
       car.x -= lx * Math.sign(side) * car.slide * dt;
@@ -982,7 +1044,7 @@ export class Cars {
       }
       if (moving && night > 0.05 && pool < 80) {
         const fx = Math.sin(car.h), fz = Math.cos(car.h);
-        const px = car.x + fx * (car.m.L / 2 + 5), pz = car.z + fz * (car.m.L / 2 + 5), py = groundHeight(px, pz);
+        const px = car.x + fx * (car.m.L / 2 + 5), pz = car.z + fz * (car.m.L / 2 + 5), py = groundHeight(px, pz, car.y);
         _p.set(px, py + 0.04, pz);
         _q.setFromEuler(_e.set(clamp(Math.atan2(car.y - py, car.m.L / 2 + 5), -0.3, 0.3), car.h, 0));
         this.pools.setMatrixAt(pool++, _m.compose(_p, _q, _s));

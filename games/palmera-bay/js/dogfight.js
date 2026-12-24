@@ -200,7 +200,7 @@ export class AirForce {
     p.z += _d.z * p.v * dt;
     // into a building, a hill or the sea
     const sea = p.x > WATERLINE && !onPier(p.x, p.z);
-    if (p.y <= (sea ? WATER_Y : groundHeight(p.x, p.z)) + 0.5 || this.planes.solid(p, px, py, pz)) return this.boom(e);
+    if (p.y <= (sea ? WATER_Y : groundHeight(p.x, p.z, p.y)) + 0.5 || this.planes.solid(p, px, py, pz)) return this.boom(e);
     p.sync();
   }
   // a hit jet: on fire, rolling over and falling, until it hits something
@@ -223,7 +223,7 @@ export class AirForce {
       this.fx.trail(_a.x, _a.y, _a.z, -_d.x * 8, 1, -_d.z * 8, 0.08);
     }
     const sea = p.x > WATERLINE && !onPier(p.x, p.z);
-    if (p.y <= (sea ? WATER_Y : groundHeight(p.x, p.z)) + 0.5 || this.planes.solid(p, px, py, pz) || e.fallT > 14) return this.boom(e);
+    if (p.y <= (sea ? WATER_Y : groundHeight(p.x, p.z, p.y)) + 0.5 || this.planes.solid(p, px, py, pz) || e.fallT > 14) return this.boom(e);
     p.sync();
   }
   // shot down: a burst of fire in the air, then it falls
@@ -248,7 +248,7 @@ export class AirForce {
     }
     e.state = 'gone';
     const sea = p.x > WATERLINE && !onPier(p.x, p.z);
-    const gy = sea ? WATER_Y : groundHeight(p.x, p.z);
+    const gy = sea ? WATER_Y : groundHeight(p.x, p.z, p.y);
     if (p.y - gy < 12 || this.planes.solid(p, p.x, p.y, p.z)) {
       if (this.onBoom) this.onBoom(p, p.x, Math.max(p.y, gy), p.z, sea);
     } else this.airBurst(p.x, p.mid, p.z, 1.2);
