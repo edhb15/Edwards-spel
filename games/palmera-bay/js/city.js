@@ -7,8 +7,9 @@ import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
 import * as P from './props.js';
 import { GB, col, lean, tag, tagNow, place, placeNow, setGround, toWorld, lifted } from './geo.js';
-import { PITCH, NX, NZ, X0, Z0, XE, ZE, roadX, roadZ, gridX, gridZ, WATER_Y, WATERLINE, BEACH_X, PROM_X, PIER, AIRPORT, HWY, BASE, LINKS, BOUNDS, hwDist, hwHeight, inBase } from './layout.js';
+import { PITCH, NX, NZ, X0, Z0, XE, ZE, roadX, roadZ, gridX, gridZ, WATER_Y, WATERLINE, BEACH_X, PROM_X, PIER, AIRPORT, HWY, BASE, LINKS, BOUNDS, CROSS, SPEEDWAY, OLD_ROW, OLD_ROWS, hillEdge, sandH, hwDist, hwHeight, inBase } from './layout.js';
 import { initTerrain, ground, range } from './terrain.js';
+import { planRoads, deckAt, nearRibbon } from './roads.js';
 import { hillAt, hillPlace, hillFree, plan } from './hills.js';
 import { rng, clamp, lerp, smoothstep, nextFrame } from './util.js';
 import * as Hs from './houses.js';
@@ -16,11 +17,6 @@ import * as Hs from './houses.js';
 export * from './layout.js';
 const mod = (a, n) => ((a % n) + n) % n;
 
-export function sandH(x) {
-  if (x < BEACH_X) return 0.15;
-  if (x < WATERLINE) return 0.15 - (x - BEACH_X) * 0.0075;
-  return WATER_Y - (x - WATERLINE) * 0.035;
-}
 export function onPier(x, z) {
   if (x < PIER.x0 || x > PIER.x1) return false;
   if (Math.abs(z) <= PIER.hw) return true;
@@ -98,7 +94,13 @@ function raisedAt(x, z, base = 0.15) {
   }
   return y;
 }
-export function groundHeight(x, z) {
+// (y: how high up whoever asks is. Roads can pass over each other: you stand on the one that is under you,
+// and without a y you are down on the ground)
+export function groundHeight(x, z, y) {
+  const g = baseHeight(x, z), h = deckAt(x, z, y === undefined ? g : Math.max(y, g));
+  return h !== null && h > g - 0.3 ? h : g;
+}
+function baseHeight(x, z) {
   if (onPier(x, z)) return pierH(x);
   // the highway (only worth asking near it)
   if (z < HWY.zN + HWY.RC + 30 || z > HWY.zS - HWY.RC - 30 || x > HWY.xE - HWY.RC - 30 || x < HWY.xW + HWY.RC + 30) {
@@ -116,15 +118,20 @@ export function groundHeight(x, z) {
   if (x < X0 - 6 && Math.abs(z) < 6) return g; // the airport road
   return raisedAt(x, z, inBlock(x, z) ? g + 0.15 : g);
 }
+// on a highway, a ramp or a bridge (y: how high up)
+export const onDeck = (x, z, y) => hwHeight(x, z) !== null || deckAt(x, z, y) !== null;
 export const isRoad = (x, z) => x < PROM_X && x >= X0 - 6 && z >= Z0 - 6 && z <= ZE + 6 && !inBlock(x, z);
 
 // R homes, M shops and flats, D downtown (and Midtown), F the supertall towers of Bayfront,
 // A the arena, P park, G the small park, Q plaza, H hotels (Neon Mile), I warehouses by the
-// airport; O the ring of buildings around the town. Rows 5-12 are the old town.
+// airport; O the ring of buildings around the town. Rows 8-15 are the old town; the first three rows
+// (Crystal Point) and the last three (Key Grove) are the newest.
 const DMAP = [
+  'IMRRMMMRH', 'IMDDFFDMH', 'IRMDFFMMH',
   'IRRRRMMRH', 'IRRRMMMMH', 'IRMFFFMMH', 'IRMFFFAMH', 'IMMMFFMMH',
   'IRRRRMMMH', 'IRRRRMMMH', 'IRMRMDDMH', 'IMGRMDDDH', 'IRMMPDDMH', 'IMRRMMMQH', 'IRRRRMMMH', 'IIRRMMMMH',
   'IIRMMDDMH', 'IRRMDDDMH', 'IRRRMMDMH', 'IRRRRMMMH', 'IIRRRRMMH',
+  'IRRMMDMRH', 'IRMDDDDMH', 'IRRRMMRMH',
 ];
 export function district(i, j) {
   if (i < 0 || j < 0 || j >= NZ || i >= NX) return 'O';
@@ -133,6 +140,8 @@ export function district(i, j) {
 const DNAMES = { R: 'Mango Heights', M: 'Coral Quarter', D: 'Downtown', F: 'Bayfront', A: 'Palmera Arena', P: 'Palm Grove Park', G: 'Flamingo Park', Q: 'Sunset Plaza', H: 'Neon Mile', I: 'Harbor Yards', O: 'Palmera Bay' };
 export function placeName(x, z) {
   if (onPier(x, z)) return 'Palmera Pier';
+  if (x > SPEEDWAY.x0 && x < SPEEDWAY.x1 && z > SPEEDWAY.z0 && z < SPEEDWAY.z1) return 'Palmera Speedway';
+  if (Math.abs(z - CROSS.z) < CROSS.HW + 4 && x > HWY.xW + 20 && x < HWY.xE - 20) return 'Palmera Crosstown';
   const hd = Math.abs(hwDist(x, z));
   if (hd < HWY.HW + 2) return x > WATERLINE ? 'Palmera Causeway' : 'Palmera Expressway';
   if (inBase(x, z)) return 'Fort Palmera Air Force Base';
@@ -144,8 +153,10 @@ export function placeName(x, z) {
   if (i < 0 && Math.abs(z) < 12) return 'Airport Road';
   const d = district(clamp(i, -1, NX - 1), clamp(j, -1, NZ));
   // the new parts of town have names of their own
-  if ((d === 'R' || d === 'M' || d === 'I') && j <= 4) return d === 'R' ? 'North Shore' : d === 'I' ? 'Harbor Yards' : 'Bayfront';
-  if (j >= 13 && d !== 'H') return d === 'D' ? 'Midtown' : d === 'I' ? 'Harbor Yards' : 'South Point';
+  if (d !== 'H' && d !== 'O' && d !== 'I' && j < OLD_ROW) return 'Crystal Point';
+  if (d !== 'H' && d !== 'O' && d !== 'I' && j >= OLD_ROW + OLD_ROWS) return 'Key Grove';
+  if ((d === 'R' || d === 'M' || d === 'I') && j <= 7) return d === 'R' ? 'North Shore' : d === 'I' ? 'Harbor Yards' : 'Bayfront';
+  if (j >= 16 && d !== 'H') return d === 'D' ? 'Midtown' : d === 'I' ? 'Harbor Yards' : 'South Point';
   return DNAMES[d];
 }
 
@@ -156,7 +167,7 @@ const DECO_WALLS = ['#f7b9c8', '#a9e5d0', '#a9d5f3', '#fff0a8', '#dac8f3', '#ffd
 const STUCCO = ['#eadcc2', '#e3b892', '#f0eee6', '#bfdac9', '#f3d8b6', '#d8c3a5', '#f1e1c9'];
 
 const REG = 252; // metres per drawing square (three blocks)
-const GUN_BLOCKS = ['7,9', '5,6', '2,9', '6,11', '1,8', '6,1', '4,15', '3,13']; // where the gun shops are (block column, row)
+const GUN_BLOCKS = ['7,12', '5,9', '2,12', '6,14', '1,11', '6,4', '4,18', '3,16', '5,0', '4,23']; // where the gun shops are (block column, row)
 const INSTANCED = ['lamp', 'bench', 'bin', 'hydrant', 'signal', 'cafe', 'lounger', 'tree', 'palm0', 'palm1', 'palm2', 'palm3'];
 
 // things that stand on something: everything put in while a place is set (geo.js) goes there, and
@@ -1382,7 +1393,7 @@ export class City {
       return;
     }
     if (d === 'F') {
-      if ((i + j) % 2 === 0) {
+      if ((i + j + OLD_ROW) % 2 === 0) {
         this.supertall({ x0: ix0 + 11, z0: iz0 + 11, x1: ix1 - 11, z1: iz1 - 11 }, r);
         this.plazaRing(ix0, iz0, ix1, iz1, 9, r);
       } else {
@@ -1760,7 +1771,7 @@ export class City {
         const c = roadX(k), C = roadZ(s);
         for (const dir of [-1, 1]) {
           // across the avenue (walkers go along x)
-          if ((dir < 0 && s > 0) || (dir > 0 && s < NZ)) {
+          if ((dir < 0 && s > 0) || (dir > 0 && s < NZ) || k % 3 === 1) {
             for (let t = -5.5; t < 5.5; t += 1.1) strip(c + t, C + dir * 6.3, c + t + 0.55, C + dir * 9.7, white);
             const sl = C + dir * 10.3;
             if (dir < 0) strip(c - 5.9, sl - 0.2, c, sl + 0.2, white);
@@ -1783,8 +1794,9 @@ export class City {
       for (let iz = 0; iz <= NZ; iz++) {
         const C = [roadX(ix), roadZ(iz)];
         const approaches = [];
-        if (iz > 0) approaches.push([0, 1]); // coming from the north, driving +z
-        if (iz < NZ) approaches.push([0, -1]);
+        const link = [1, 4, 7].includes(ix);
+        if (iz > 0 || link) approaches.push([0, 1]); // coming from the north, driving +z
+        if (iz < NZ || link) approaches.push([0, -1]);
         if (ix > 0) approaches.push([1, 0]);
         if (ix < NX) approaches.push([-1, 0]);
         if (approaches.length < 3) continue;
@@ -1822,6 +1834,7 @@ export class City {
       if (x > BASE.x0 - pad && x < BASE.x1 + pad && z > BASE.z0 - pad && z < BASE.z1 + pad) return false;
       if (Math.abs(hwDist(x, z)) < HWY.HW + 8 + pad) return false;
       if (!hillFree(x, z, pad + 2)) return false;
+      if (nearRibbon(x, z, 5 + pad) || (x > SPEEDWAY.x0 - 10 && x < SPEEDWAY.x1 + 10 && z < SPEEDWAY.z1 + 10)) return false;
       if (LINKS.some((L) => x > L.x0 - 6 - pad && x < L.x1 + 6 + pad && z > L.z0 - 6 - pad && z < L.z1 + 6 + pad)) return false;
       return true;
     };
@@ -1847,8 +1860,8 @@ export class City {
   beach(r) {
     // sand that slopes into the sea
     this.at(PROM_X, 0);
-    const x0 = BEACH_X, x1 = 520, z0 = -2500, z1 = 2500;
-    const nx = 60, nz = 210;
+    const x0 = BEACH_X, x1 = 520, z0 = -3300, z1 = 3300;
+    const nx = 60, nz = 276;
     const pos = [], uv = [], colr = [], idx = [];
     const c = new THREE.Color();
     for (let zi = 0; zi <= nz; zi++)
@@ -1916,7 +1929,7 @@ export class City {
     }
     // lifeguard towers
     const lg = ['#ff9ec7', '#8fe3cf', '#ffe066', '#9ec9ff', '#c5a3ff', '#ffb38a', '#a3f7b5'];
-    [-700, -610, -520, -430, -290, -200, -110, 60, 150, 225, 310, 440, 530, 620, 710].forEach((z, k) => {
+    [-950, -870, -790, -700, -610, -520, -430, -290, -200, -110, 60, 150, 225, 310, 440, 530, 620, 710, 790, 870, 950].forEach((z, k) => {
       const x = 300;
       const m2 = new THREE.Mesh(P.lifeguardGeometry(lg[k % lg.length]), this.mats.trim);
       m2.position.set(x, sandH(x), z);
@@ -2114,7 +2127,7 @@ export class City {
 
   // ------------------------------------------------------------------ build everything
   async build(progress) {
-    const r = rng(2026);
+    const r = rng(2026 + 1447 * 0x6d2b79f5);
     this.makeMaterials();
     this.registerBuildings();
     this.hotelCount = 0;
@@ -2123,6 +2136,7 @@ export class City {
     await nextFrame();
     // the lie of the land first: hills, with the roads and the lots of the hill districts cut into them
     initTerrain();
+    planRoads();
     plan();
     setGround(ground);
     // tarmac on the streets, draped over the slopes
@@ -2144,8 +2158,16 @@ export class City {
 
     progress('Raising the buildings', 0.25);
     await nextFrame();
-    for (let j = -1; j <= NZ; j++) {
+    // (the streets that were there before the town grew come first, with the same random numbers as then:
+    // every house still stands where it stood)
+    for (let j = OLD_ROW; j < OLD_ROW + OLD_ROWS; j++) {
       for (let i = -1; i < NX; i++) this.block(i, j, r);
+      if (j % 2) await nextFrame();
+    }
+    const rNew = rng(7117);
+    for (let j = -1; j <= NZ; j++) {
+      if (j >= OLD_ROW && j < OLD_ROW + OLD_ROWS) continue;
+      for (let i = -1; i < NX; i++) this.block(i, j, rNew);
       if (j % 2) await nextFrame();
     }
     // the ends of the streets that lead out of town are paved over (but for the airport road and the
@@ -2338,8 +2360,8 @@ export class City {
 
     // pools of light under street lights (visible at night)
     const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(14, 14).rotateX(-Math.PI / 2), this.mats.pool, this.lights.length);
-    this.lights.forEach(([x, z], k) => {
-      m4.makeTranslation(x, groundHeight(x, z) + 0.03, z);
+    this.lights.forEach(([x, z, y], k) => {
+      m4.makeTranslation(x, groundHeight(x, z, y) + 0.03, z);
       pool.setMatrixAt(k, m4);
     });
     pool.renderOrder = 2;
@@ -2393,15 +2415,15 @@ export class City {
   }
   // top-down map picture for the minimap
   minimap() {
-    const S = this.q.low ? 2048 : 3072;
-    this.mapBox = { x0: BASE.x0 - 700, z0: -2050, size: 4100 };
-    const c = T.canvas(S);
+    const S = this.q.low ? 1650 : 2475;
+    this.mapBox = { x0: BASE.x0 - 220, z0: BOUNDS.z0 - 20, size: 3300, depth: BOUNDS.z1 - BOUNDS.z0 + 40 };
+    const c = T.canvas(S, Math.round((S * this.mapBox.depth) / this.mapBox.size));
     const g = c.getContext('2d');
     const k = S / this.mapBox.size;
     const X = (x) => (x - this.mapBox.x0) * k, Z = (z) => (z - this.mapBox.z0) * k;
     const rect = (x0, z0, x1, z1) => g.fillRect(X(x0), Z(z0), (x1 - x0) * k, (z1 - z0) * k);
     g.fillStyle = '#9aa476'; // the land
-    g.fillRect(0, 0, S, S);
+    g.fillRect(0, 0, c.width, c.height);
     g.fillStyle = '#2a8fb5';
     rect(WATERLINE, -4000, 4000, 4000);
     g.fillStyle = '#e8d6a6';

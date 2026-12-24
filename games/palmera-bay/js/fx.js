@@ -406,13 +406,13 @@ export class FX {
 
   // ------------------------------------------------------------------ simple makers
   spark(x, y, z, vx, vy, vz, life, size, r, g, b, grav = -9) {
-    this.glow.add(P({ x, y, z, vx, vy, vz, life, size, r, g, b, grav, drag: 1.2, stretch: 0.03, fout: 0.4, fy: groundHeight(x, z), bounce: 0.3 }));
+    this.glow.add(P({ x, y, z, vx, vy, vz, life, size, r, g, b, grav, drag: 1.2, stretch: 0.03, fout: 0.4, fy: groundHeight(x, z, y), bounce: 0.3 }));
   }
   puff(x, y, z, vx, vy, vz, life, size, grey, grow = 3, grav = 0, drag = 1.2, a = 0.7) {
-    this.smoke.add(P({ x, y, z, vx, vy, vz, life, size, grow, r: grey, g: grey, b: grey, grav, drag, a, cell: puffCell(), spin: R(-0.4, 0.4), wind: 1, fout: 0.45, fy: groundHeight(x, z) }));
+    this.smoke.add(P({ x, y, z, vx, vy, vz, life, size, grow, r: grey, g: grey, b: grey, grav, drag, a, cell: puffCell(), spin: R(-0.4, 0.4), wind: 1, fout: 0.45, fy: groundHeight(x, z, y) }));
   }
   ember(x, y, z, vx, vy, vz, life, size) {
-    this.glow.add(P({ x, y, z, vx, vy, vz, life, size, ramp: EMBER, grav: -9.8, drag: 0.5, stretch: 0.035, fout: 0.7, fy: groundHeight(x, z), bounce: 0.35 }));
+    this.glow.add(P({ x, y, z, vx, vy, vz, life, size, ramp: EMBER, grav: -9.8, drag: 0.5, stretch: 0.035, fout: 0.7, fy: groundHeight(x, z, y), bounce: 0.35 }));
   }
   flame(x, y, z, vx, vy, vz, life, size, grow = 1.6, buoy = 4) {
     this.glow.add(P({ x, y, z, vx, vy, vz, life, size, grow, ramp: FIRE, buoy, drag: 2, cell: puffCell(), spin: R(-1.2, 1.2), wind: 0.6, a: 0.9, fin: 0.08, fout: 0.5 }));
@@ -506,7 +506,7 @@ export class FX {
   bit(x, y, z, vx, vy, vz, size, color, life, trail = 0, sx = 1, sy = 1, sz = 1) {
     const D = this.debris;
     if (D.list.length >= D.cap) D.list.shift();
-    D.list.push({ x, y, z, vx, vy, vz, t: 0, life, size, sx, sy, sz, color, trail, trailT: 0, rx: R(0, 6), ry: R(0, 6), rz: R(0, 6), wx: R(-9, 9), wy: R(-9, 9), wz: R(-9, 9), fy: groundHeight(x, z), rest: false });
+    D.list.push({ x, y, z, vx, vy, vz, t: 0, life, size, sx, sy, sz, color, trail, trailT: 0, rx: R(0, 6), ry: R(0, 6), rz: R(0, 6), wx: R(-9, 9), wy: R(-9, 9), wz: R(-9, 9), fy: groundHeight(x, z, y), rest: false });
   }
 
   // ------------------------------------------------------------------ blood
@@ -518,7 +518,7 @@ export class FX {
     dx /= L;
     dy /= L;
     dz /= L;
-    const gy = groundHeight(x, z);
+    const gy = groundHeight(x, z, y);
     const n = Math.round((this.q.low ? 10 : 18) * amount);
     for (let i = 0; i < n; i++) {
       const back = i < n * 0.2 ? -0.5 : 1; // a little comes back out of the entry wound
@@ -529,7 +529,7 @@ export class FX {
       // where it lands (no drag on drops: a plain throw)
       if (i % 3 === 0) {
         const h = y - gy, t = (vy + Math.sqrt(vy * vy + 2 * 9.8 * Math.max(h, 0))) / 9.8;
-        if (t > 0 && t < life + 0.4) this.splat(x + vx * t, z + vz * t, R(0.12, 0.3) * Math.sqrt(amount), t, SPLAT);
+        if (t > 0 && t < life + 0.4) this.splat(x + vx * t, z + vz * t, R(0.12, 0.3) * Math.sqrt(amount), t, SPLAT, 70, y);
       }
     }
     // a puff of fine red mist
@@ -538,9 +538,9 @@ export class FX {
         grow: R(3, 4.5), drag: 3.5, cell: puffCell(), spin: R(-1, 1), r: 0.45, g: 0.04, b: 0.05, a: 0.55, fin: 0.02, fout: 0.3, fy: gy }));
   }
   // a mark on the ground (in `delay` seconds)
-  splat(x, z, size, delay = 0, cell = SPLAT, life = 70) {
+  splat(x, z, size, delay = 0, cell = SPLAT, life = 70, from) {
     if (!this.bloodOn) return;
-    const y = groundHeight(x, z);
+    const y = groundHeight(x, z, from);
     if (y < WATER_Y - 0.05) return;
     this.marks.add(P({ x, y: y + 0.035, z, t: -delay, life, size, grow: 1.15, gT: 0.25, rot: R(0, 6.283), cell, flat: 1, keep: true, r: 0.3, g: 0.012, b: 0.02, a: 0.92, fin: 0.004, fout: 0.85 }));
   }
@@ -573,7 +573,7 @@ export class FX {
 
   // ------------------------------------------------------------------ a car blows up
   explosion(x, y, z, power = 1) {
-    const k = this.k, gy = groundHeight(x, z), cy = y + 1.1;
+    const k = this.k, gy = groundHeight(x, z, y), cy = y + 1.1;
     // the flash
     this.glow.add(P({ x, y: cy, z, life: 0.22, size: 12 * power, grow: 1.25, cell: DOT, r: 2.2, g: 1.5, b: 0.75, a: 0.6, fin: 0, fout: 0.15 }));
     this.glow.add(P({ x, y: cy, z, life: 0.12, size: 9 * power, grow: 1.3, cell: STAR, r: 2.2, g: 1.6, b: 0.9, a: 0.8, fin: 0, fout: 0.2 }));

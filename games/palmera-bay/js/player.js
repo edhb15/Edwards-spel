@@ -103,7 +103,7 @@ export class Player {
 
   // the floor under your feet (on an upper floor of a building it is that floor)
   ground(x, z) {
-    return this.level != null ? this.level : groundHeight(x, z);
+    return this.level != null ? this.level : groundHeight(x, z, this.y);
   }
 
   // on foot
@@ -478,7 +478,7 @@ export class CameraRig {
     const cam = this.camera;
     cam.position.copy(this.pivot).addScaledVector(_d, this.cur);
     const lv = target.player && !target.car && !target.plane ? target.player.level : null;
-    const g = lv != null ? lv : groundHeight(cam.position.x, cam.position.z);
+    const g = lv != null ? lv : groundHeight(cam.position.x, cam.position.z, cam.position.y);
     cam.position.y = Math.max(cam.position.y, Math.max(g, onPier(cam.position.x, cam.position.z) ? g : WATER_Y) + 0.28);
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt * 2.5);

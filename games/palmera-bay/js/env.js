@@ -108,9 +108,9 @@ export class Env {
 
   makeSea() {
     const xs = [WATERLINE - 7, WATERLINE - 3, WATERLINE, WATERLINE + 3, WATERLINE + 8, WATERLINE + 16, WATERLINE + 30, WATERLINE + 55, WATERLINE + 90, 520, 700, 1000, 1600, 2600, 4200];
-    const zs = [-4200, -2000, -1000, -600];
+    const zs = [-4200, -3000, -2000, -1400, -1000, -600];
     for (let z = -400; z <= 400; z += 40) zs.push(z);
-    zs.push(600, 1000, 2000, 4200);
+    zs.push(600, 1000, 1400, 2000, 3000, 4200);
     const pos = [], uv = [], col = [], idx = [];
     const shallow = new THREE.Color('#3fcfc4'), mid = new THREE.Color('#1a8fae'), deep = new THREE.Color('#0b3f66');
     const c = new THREE.Color();
@@ -161,12 +161,12 @@ export class Env {
     // foam where the waves wash onto the sand
     const ft = T.foam();
     ft.wrapS = THREE.RepeatWrapping;
-    ft.repeat.set(30, 1);
+    ft.repeat.set(49, 1);
     this.foams = [];
     for (let k = 0; k < 2; k++) {
       const fm = new THREE.MeshStandardMaterial({ map: ft, transparent: true, depthWrite: false, roughness: 0.9, opacity: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
-      // 2800 m along the shore (z), 9 m across it (x)
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(2800, 9), fm);
+      // 4600 m along the shore (z), 9 m across it (x)
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(4600, 9), fm);
       f.rotation.x = -Math.PI / 2;
       f.rotation.z = -Math.PI / 2;
       f.position.set(WATERLINE - 1, WATER_Y + 0.03, 0);
