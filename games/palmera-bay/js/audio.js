@@ -768,7 +768,7 @@ export class Sound {
 
     // engine
     if (s.inCar) {
-      const v = Math.abs(s.carV);
+      const v = Math.min(Math.abs(s.carV), 56 + Math.abs(s.carV) * 0.08); // (or it would scream at 500 km/h)
       const gear = Math.min(5, Math.floor(v / 9));
       const rpm = 0.25 + ((v - gear * 9) / 9) * 0.55 + gear * 0.05 + s.throttle * 0.15;
       const f = 34 + rpm * 70;

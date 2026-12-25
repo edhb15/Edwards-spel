@@ -86,6 +86,10 @@ body.touch .touchhelp { display: flex; }
 .credits { font-size: 12px; line-height: 1.4; opacity: .7; margin: 4px 0 0; max-width: 34em; }
 .credits a { color: inherit; }
 #pause label { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; font-weight: 600; font-size: 15px; }
+#pause #cheat { display: flex; gap: 8px; width: 100%; }
+#cheatCode { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 10px; border: 0; font: inherit; font-size: 16px; -webkit-user-select: text; user-select: text; }
+#cheat button { padding: 8px 18px; border-radius: 10px; border: 0; background: #ff4fa3; color: #fff; font: inherit; font-weight: 700; }
+#cheatCode.wrong { outline: 3px solid #ff5a5a; }
 #pause label.check { justify-content: flex-start; }
 #pause input[type=range] { width: 55%; accent-color: #ff4fa3; }
 #pause select { width: 55%; padding: 6px 8px; border-radius: 10px; border: 0; font: inherit; font-size: 14px; }

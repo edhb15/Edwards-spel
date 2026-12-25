@@ -277,18 +277,24 @@ export class Dealer {
   }
 
   // ------------------------------------------------------------------ your cars
-  // put one at the nearest free place along the kerb; returns how far away that is (0: no room)
-  deliver(R, at) {
+  // the nearest free place along the kerb (car: the one that is going there)
+  kerb(at, car) {
     const { cars } = this;
     let best = null, bd = 160;
     for (const s of cars.spots) {
       const d = Math.hypot(s.x - at.x, s.z - at.z);
       if (d >= bd || d < 3 || s.car) continue;
-      if (cars.cars.some((c) => c !== R.car && !c.hidden && Math.abs(c.x - s.x) + Math.abs(c.z - s.z) < 5.5)) continue;
+      if (cars.cars.some((c) => c !== car && !c.hidden && Math.abs(c.x - s.x) + Math.abs(c.z - s.z) < 5.5)) continue;
       bd = d;
       best = s;
     }
+    return best;
+  }
+  // put one at the nearest free place along the kerb; returns how far away that is (0: no room)
+  deliver(R, at) {
+    const { cars } = this, best = this.kerb(at, R.car);
     if (!best) return 0;
+    const bd = Math.hypot(best.x - at.x, best.z - at.z);
     if (!R.car) {
       const i = SPORTS[R.id].i;
       // (all of that kind taken: one that is put away, or a parked one far off)

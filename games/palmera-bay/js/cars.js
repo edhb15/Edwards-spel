@@ -435,7 +435,7 @@ export class Cars {
   // ------------------------------------------------------------------ damage, fire and wrecks
   // bullets and crashes: a car smokes below half, burns below a quarter and then blows up
   damage(car, dmg) {
-    if (car.hidden || car.state === 'wreck' || dmg <= 0) return;
+    if (car.hidden || car.state === 'wreck' || dmg <= 0 || car.tough) return; // (tough: the cheat car, nothing bites on it)
     if (car.armor) dmg *= car.armor; // (an armoured car in the story takes less)
     const before = car.hp;
     car.hp = Math.max(0, car.hp - dmg);
@@ -809,7 +809,7 @@ export class Cars {
   // ------------------------------------------------------------------ player driving
   // (a very fast car in small steps, or it could jump right through a wall between two pictures)
   playerDrive(car, dt, input, ctx) {
-    const n = clamp(Math.ceil((Math.abs(car.v) * dt) / 1.4), 1, 4);
+    const n = clamp(Math.ceil((Math.abs(car.v) * dt) / (Math.abs(car.v) > 60 ? 0.85 : 1.4)), 1, 9);
     for (let i = 0; i < n && (!i || car.state === 'player'); i++) this.driveStep(car, dt / n, input, ctx);
   }
   driveStep(car, dt, input, ctx) {
@@ -821,7 +821,7 @@ export class Cars {
     const accel = car.pull || (m.name === 'sport' ? 9 : m.name === 'van' ? 4.2 : 6), pullTo = car.top && !input.maxV ? maxV * 1.06 : maxV; // (so that it really gets there)
     let a = 0;
     if (thr > 0) a += (fwd < -0.5 ? 12 : accel * (1 - Math.pow(Math.max(0, fwd) / pullTo, 2))) * thr;
-    if (brk > 0) a -= fwd > 0.5 ? 14 * brk : 5 * brk;
+    if (brk > 0) a -= fwd > 0.5 ? (car.tough ? 40 : 14) * brk : 5 * brk;
     if (!thr && !brk) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 1.6 + Math.abs(fwd) * 0.03);
     if (input.handbrake) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 9);
     const onSand = car.x > 266 && !onDeck(car.x, car.z, car.y);
@@ -938,7 +938,8 @@ export class Cars {
       car.v *= -0.2;
     }
     const g0 = groundHeight(x0, z0, car.y), gy = groundHeight(car.x, car.z, car.y);
-    car.vy = (car.vy || 0) - (car.air ? GRAVITY : GRAVITY * 2) * dt; // (the springs hold it down over small bumps)
+    const down = Math.max(1, (v / 56) ** 2); // (wings: faster than 200 km/h it is pressed down, or every hill would be a take-off)
+    car.vy = (car.vy || 0) - (car.air ? GRAVITY : GRAVITY * 2) * down * dt; // (the springs hold it down over small bumps)
     car.y += car.vy * dt;
     if (car.y <= gy) {
       let vg;
@@ -976,7 +977,7 @@ export class Cars {
     car.pitch = damp(car.pitch, lean + clamp(Math.atan(-up), -1.1, 1.1), 6, dt);
     car.roll = damp(car.roll, tilt, 6, dt);
     // too steep to stand on: it rolls down, or slides if it stands across
-    if (Math.abs(up) > 0.4) car.v = clamp(car.v - 9.8 * Math.sin(Math.atan(up)) * dt, -20, 62);
+    if (Math.abs(up) > 0.4) car.v = clamp(car.v - 9.8 * Math.sin(Math.atan(up)) * dt, -20, Math.max(62, car.top || 0));
     const lx = fz, lz = -fx, side = (groundHeight(car.x + lx * 1.2, car.z + lz * 1.2, car.y) - groundHeight(car.x - lx * 1.2, car.z - lz * 1.2, car.y)) / 2.4;
     if (Math.abs(side) > 0.7) {
       car.slide = Math.min(8, (car.slide || 0) + 8 * dt);
