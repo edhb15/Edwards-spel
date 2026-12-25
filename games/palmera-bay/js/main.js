@@ -648,6 +648,21 @@ function hookEvents() {
     ui.toast('Mission cancelled. Talk to them again when you are ready.', 3);
     play();
   };
+  const code = document.getElementById('cheatCode');
+  code.oninput = () => code.classList.remove('wrong');
+  document.getElementById('cheat').onsubmit = (e) => {
+    e.preventDefault();
+    const run = CHEATS[code.value.toUpperCase().replace(/[^A-Z0-9]/g, '')];
+    if (!run) {
+      code.classList.add('wrong');
+      sound.nope();
+      return;
+    }
+    code.value = '';
+    code.blur();
+    play();
+    run();
+  };
   document.getElementById('pauseBtn').onclick = (e) => {
     e.preventDefault();
     pause();
@@ -1231,6 +1246,52 @@ function exitCar(force = false) {
   sound.bump();
 }
 
+// ------------------------------------------------------------------ cheat codes (typed in the pause menu)
+const CHEATS = { ROCKET500: rocketCar };
+let rocket = null;
+// a car that does 500 km/h and can't be broken: right beside you if there is room, or else at the nearest kerb
+function rocketCar() {
+  if (car && car === rocket) return ui.toast('You\'re already sitting in it! 🚀', 2.5);
+  const at = car || plane || player;
+  if (!rocket) {
+    rocket = cars.makeCar(cars.modelNamed('hyper'), '#0c0d10');
+    if (!rocket) return ui.toast('No room for another car right now.', 2.5);
+    cars.paintCar(rocket, '#0c0d10', 3);
+  }
+  const c = rocket;
+  cars.show(c);
+  Object.assign(c, { state: 'parked', own: true, mine: true, tough: true, top: 500 / 3.6, pull: 26, v: 0, vy: 0, air: false, bump: 0, brake: 0, steer: 0, pitch: 0, roll: 0, x: 1e5, z: 1e5, dirty: true });
+  let spot = null;
+  if (!plane && !player.unit && player.level == null && !player.swimming)
+    for (let k = 0; k < 36 && !spot; k++) {
+      const h = at === car ? car.h : player.dir, a = h + ((k % 12) * Math.PI) / 6, r = k < 12 ? 3.2 : k < 24 ? 4.5 : 6.5; // (close enough to get straight in, if it fits)
+      const x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r;
+      if (roomFor(c, x, z, h, at.y)) spot = { x, z, h };
+    }
+  if (!spot) {
+    const s = dealer.kerb(at, c);
+    if (!s) return cars.hide(c), ui.toast('No room for it here. Try again in the street!', 3);
+    spot = { x: s.x, z: s.z, h: s.rot };
+  }
+  Object.assign(c, spot);
+  c.y = groundHeight(c.x, c.z, at === plane ? undefined : at.y);
+  sound.cash();
+  const d = Math.hypot(c.x - at.x, c.z - at.z);
+  ui.toast(`🚀 500 km/h, and nothing can break it. ${d < 8 ? 'It\'s right beside you!' : `It's ${Math.round(d)} m away.`}`, 4.5);
+}
+// is there room for a car here, on flat dry ground with no walls or other cars in the way?
+function roomFor(c, x, z, h, y) {
+  const fx = Math.sin(h), fz = Math.cos(h);
+  if (cars.cars.some((o) => !o.hidden && o !== c && Math.hypot(o.x - x, o.z - z) < 3.6)) return false;
+  for (const o of [-2, 0, 2]) {
+    const p = { x: x + fx * o, z: z + fz * o }, g = groundHeight(p.x, p.z, y), px = p.x, pz = p.z;
+    if (Math.abs(g - y) > 0.8 || g < WATER_Y + 0.2) return false;
+    city.collide(p, 1.05, g + 0.3);
+    if (Math.hypot(p.x - px, p.z - pz) > 0.02) return false;
+  }
+  return true;
+}
+
 // ------------------------------------------------------------------ planes
 const planeInput = { throttle: 0, roll: 0, pitch: 0, brake: false };
 function enterPlane(p) {
@@ -1636,7 +1697,7 @@ function frame(now) {
       onLand: (v) => {
         sound.crash(v * 0.6);
         rig.shake = Math.max(rig.shake, Math.min(1, v / 16));
-        if (v > 12) hurtPlayer((v - 12) * 2);
+        if (v > 12 && !car.tough) hurtPlayer((v - 12) * 2);
       },
       onCarHit: (o, v) => {
         if (o.police && v > 4) police.crime('ram', car.x, car.z);
