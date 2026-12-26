@@ -341,13 +341,19 @@ body.dying #bustbar, body.dying #busted, body.dying #crosshair, body.dying #hpbo
   font-weight: 800; font-size: 26px; color: #7dff9a; letter-spacing: .02em; font-variant-numeric: tabular-nums;
   text-shadow: 0 0 8px rgba(40, 200, 90, .55), 0 2px 5px rgba(0,0,0,.8);
 }
+#cash b { font-weight: inherit; }
+#fines { margin-right: 10px; font-size: .72em; color: #ff7a6b; text-shadow: 0 0 8px rgba(230, 50, 40, .5), 0 2px 5px rgba(0,0,0,.8); display: inline-block; }
+#fines[hidden] { display: none; }
+#fines.pop { animation: cashPop .5s ease; }
 #cash.pop { animation: cashPop .5s ease; }
 #cash.down { color: #ffd166; }
 @keyframes cashPop { 30% { transform: scale(1.22); } }
 body.driving #cash, body.flying #cash { bottom: max(108px, calc(env(safe-area-inset-bottom) + 94px)); }
 body.touch #cash { bottom: auto; top: max(76px, calc(env(safe-area-inset-top) + 70px)); right: max(98px, calc(env(safe-area-inset-right) + 86px)); font-size: 22px; }
-body.touch.driving #cash, body.touch.flying #cash { top: max(110px, calc(env(safe-area-inset-top) + 104px)); right: max(22px, env(safe-area-inset-right)); }
-body.touch.flying #cash { top: max(150px, calc(env(safe-area-inset-top) + 144px)); }
+/* (left of the speed: further down the buttons would cover it) */
+body.touch.driving #cash, body.touch.flying #cash { top: max(76px, calc(env(safe-area-inset-top) + 70px)); right: max(156px, calc(env(safe-area-inset-right) + 144px)); }
+body.touch.flying #cash { right: max(196px, calc(env(safe-area-inset-right) + 184px)); }
+body.touch.driving #fines, body.touch.flying #fines { position: absolute; top: 100%; right: 0; margin: 0; white-space: nowrap; }
 /* the buy menu covers the middle of a phone: the action buttons step aside until it closes */
 body.touch.shopping #btns { display: none; }
 body.dying #cash, body.dying #robbar, body.dying #shop, body.dying #scope { display: none !important; }

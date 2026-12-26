@@ -716,9 +716,24 @@ const HOME_WARN = ['Um... who are you?', 'Excuse me, this is MY house!', 'Hello?
 let grabT = 0, sirenT = 0;
 const visit = { U: null, t: 0, warned: false, called: false };
 
+// time to pay your fines (you died or got busted): a line about what it cost, or '' if you owed nothing
+function chargeFines() {
+  const { paid, left } = arsenal.payFines(), $ = (n) => '$' + n.toLocaleString('en-US');
+  if (!paid && !left) return '';
+  return (paid ? `You paid ${$(paid)} in fines.` : 'You can\'t pay your fines.') + (left ? ` You still owe ${$(left)}!` : '');
+}
+
 function hookPolice() {
-  police.onCrime = (kind, text, up) => {
-    ui.crime(text);
+  police.onCrime = (kind, text, up, fine) => {
+    if (player.dead) fine = 0; // (you have just paid)
+    ui.crime(fine ? `${text} +$${fine} fine` : text);
+    if (fine) {
+      arsenal.addFine(fine);
+      if (!store('palmera:seenFines')) {
+        store('palmera:seenFines', 1);
+        ui.toast('🧾 You got a fine! Fines add up, and you pay them when you die or get busted.', 5);
+      }
+    }
     if (up) sound.star();
   };
   // past five stars
@@ -740,7 +755,7 @@ function hookPolice() {
     if (phase === 'start') {
       shops.closeMenu();
       if (shops.rob) shops.endRobbery(false);
-      ui.busted(true);
+      ui.busted(true, ['The police caught you.', chargeFines()].filter(Boolean).join(' '));
       sound.busted();
       if (car) car.siren = false;
       story.onBusted();
@@ -806,7 +821,7 @@ function hookWeapons() {
     arsenal.explode(c, { camera, rig });
     demolition.blast(c.x, c.y + 0.8, c.z, 0.9);
     const d = Math.hypot(c.x - player.x, c.z - player.z);
-    if (d < 120) police.crime('explosion', c.x, c.z);
+    if (d < 120 && car !== c) police.crime('explosion', c.x, c.z); // (blown up in your own car: no crime of yours)
     if (car === c) {
       exitCar(true);
       hurtPlayer(500);
@@ -868,7 +883,7 @@ function die() {
   ui.busted(false);
   document.body.classList.add('dying');
   story.onWasted();
-  document.querySelector('#dead p').textContent = story.restartAt >= 0 ? 'Back to the start of the mission…' : 'You\'ll wake up at the hospital…';
+  document.querySelector('#dead p').textContent = [chargeFines(), story.restartAt >= 0 ? 'Back to the start of the mission…' : 'You\'ll wake up at the hospital…'].filter(Boolean).join(' ');
   sound.die();
   sound.muffle(true);
   grade.enabled = true;
@@ -908,7 +923,7 @@ function respawn() {
   deadT = -1;
   rig.endDeath();
   ui.clearCrime();
-  if (!story.restart()) ui.toast('You woke up at the hospital. You kept all your stuff! 🎒', 4.5);
+  if (!story.restart()) ui.toast('You woke up at the hospital. You kept your guns and your bag! 🎒', 4.5);
   sound.respawn();
 }
 
@@ -1814,6 +1829,7 @@ function frame(now) {
     ui.prompt(live ? prompt : null);
     ui.health(player.hp, player.armor);
     ui.cash(arsenal.cash);
+    ui.fines(arsenal.inv.fines);
     ui.scope(rig.scopeW > 0.85 && !car && !plane);
     if (!shops.rob) ui.robbery(0);
     const G = arsenal.gun;
