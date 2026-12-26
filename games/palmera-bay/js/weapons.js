@@ -139,7 +139,8 @@ export class Arsenal {
     } else guns.pistol = {};
     const best = ['pistol', 'smg', 'shotgun', 'rifle'].find((k) => guns[k]) || ORDER.slice(1).find((k) => guns[k]) || 'fists';
     const cash = saved && Number.isFinite(saved.cash) ? Math.max(0, Math.floor(saved.cash)) : START_CASH;
-    this.inv = { cur: saved && guns[saved.cur] ? saved.cur : best, guns, cash };
+    const fines = saved && Number.isFinite(saved.fines) ? Math.max(0, Math.floor(saved.fines)) : 0; // what you owe for your crimes
+    this.inv = { cur: saved && guns[saved.cur] ? saved.cur : best, guns, cash, fines };
     this.cool = 0;
     this.aimW = 0;
     this.aimT = 0;
@@ -222,6 +223,19 @@ export class Arsenal {
     this.inv.cash = Math.max(0, Math.floor(this.inv.cash + n));
     this.dirty = true;
     if (this.onCash) this.onCash(n);
+  }
+  // fines pile up until you die or get busted: then they are taken from your cash
+  addFine(n) {
+    this.inv.fines += n;
+    this.dirty = true;
+  }
+  // what you paid, and what you still owe (you can't pay more than you have: the rest waits for next time)
+  payFines() {
+    const paid = Math.min(this.inv.cash, this.inv.fines);
+    this.inv.fines -= paid;
+    if (paid) this.addCash(-paid);
+    this.save();
+    return { paid, left: this.inv.fines };
   }
   spend(n) {
     if (this.inv.cash < n) return false;

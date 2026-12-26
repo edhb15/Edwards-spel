@@ -38,7 +38,7 @@ export class UI {
       radar: $('radar'), prompt: $('prompt'), toast: $('toast'), bubbles: $('bubbles'), speed: $('speed'), pause: $('pause'), touch: $('touch'),
       joy: $('joy'), knob: $('knob'), fps: $('fpsMeter'), wanted: $('wanted'), crime: $('crime'), bustbar: $('bustbar'), busted: $('busted'),
       cross: $('crosshair'), lift: $('lift'), hp: $('hpbox'), weapon: $('weapon'), hurt: $('hurt'), dead: $('dead'), fade: $('fade'), weapBtn: $('weapBtn'), fireBtn: $('fireBtn'),
-      cash: $('cash'), robbar: $('robbar'), shop: $('shop'), scope: $('scope'), grabBtn: document.querySelector('[data-btn="grab"]'),
+      cash: $('cash'), fines: $('fines'), robbar: $('robbar'), shop: $('shop'), scope: $('scope'), grabBtn: document.querySelector('[data-btn="grab"]'),
     };
     // the title when you go down: one letter at a time
     const w = this.el.dead.querySelector('.wasted');
@@ -187,7 +187,8 @@ export class UI {
     if (this.el.bustbar.hidden === show) this.el.bustbar.hidden = !show;
     if (show) this.el.bustbar.querySelector('i').style.width = Math.round(clamp(f, 0, 1) * 100) + '%';
   }
-  busted(on) {
+  busted(on, text) {
+    if (text) this.el.busted.querySelector('p').textContent = text;
     this.el.busted.hidden = !on;
   }
 
@@ -225,10 +226,21 @@ export class UI {
     const before = this._hud.cash;
     this._hud.cash = n;
     const el = this.el.cash;
-    el.textContent = '$' + n.toLocaleString('en-US');
+    el.querySelector('b').textContent = '$' + n.toLocaleString('en-US');
     if (before === undefined) return;
     el.classList.remove('pop');
     el.classList.toggle('down', n < before);
+    void el.offsetWidth;
+    el.classList.add('pop');
+  }
+  // the fines you owe, next to your money
+  fines(n) {
+    if (this._hud.fines === n) return;
+    this._hud.fines = n;
+    const el = this.el.fines;
+    el.hidden = n <= 0;
+    el.textContent = '🧾 −$' + n.toLocaleString('en-US');
+    el.classList.remove('pop');
     void el.offsetWidth;
     el.classList.add('pop');
   }

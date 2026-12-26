@@ -18,29 +18,30 @@ import * as T from './textures.js';
 const STAR_AT = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55]; // heat needed for each star
 export const MAX_STARS = STAR_AT.length;
 const HEAT_MAX = 66;
+// (fine: what it costs you in dollars when you die or get busted)
 export const CRIMES = {
-  carjack: { heat: 1, cool: 1, text: 'Car theft!' },
-  alarm: { heat: 1, cool: 1, text: 'Car alarm!' },
-  hit: { heat: 1, cool: 2.5, text: 'You knocked somebody over!' },
-  hitcop: { heat: 2.5, cool: 2, text: 'You knocked over a police officer!' },
-  ram: { heat: 1.2, cool: 3, text: 'You rammed a police car!' },
-  copcar: { heat: 3, cool: 1, text: 'You stole a police car!' },
-  plane: { heat: 2.2, cool: 1, text: 'You stole a plane!' },
-  shoplift: { heat: 1, cool: 1, text: 'Shoplifting!' },
-  trespass: { heat: 1, cool: 5, text: 'Breaking into a house!' },
-  shove: { heat: 0.35, cool: 1.2, text: 'Pushing people around!' },
-  speeding: { heat: 1, cool: 8, text: 'Speeding past the police!' },
-  gunfire: { heat: 1, cool: 6, text: 'Shots fired!' },
-  shoot: { heat: 1.2, cool: 1.5, text: 'Attacking people!' },
-  punch: { heat: 0.7, cool: 1.5, text: 'Fighting!' },
-  ko: { heat: 1.5, cool: 0.6, text: 'Person down!' },
-  shootcop: { heat: 3, cool: 1.5, text: 'Attacking the police!' },
-  copko: { heat: 4, cool: 0.6, text: 'Officer down!' },
-  heli: { heat: 5, cool: 3, text: 'You shot down the police helicopter!' },
-  explosion: { heat: 2.5, cool: 2, text: 'Explosion!' },
-  vandal: { heat: 0.4, cool: 1.5, text: 'Vandalism!' },
-  robbery: { heat: 4, cool: 20, text: 'Armed robbery!' },
-  gunrobbery: { heat: 6.5, cool: 20, text: 'You robbed a gun shop!' },
+  carjack: { heat: 1, cool: 1, fine: 100, text: 'Car theft!' },
+  alarm: { heat: 1, cool: 1, fine: 50, text: 'Car alarm!' },
+  hit: { heat: 1, cool: 2.5, fine: 75, text: 'You knocked somebody over!' },
+  hitcop: { heat: 2.5, cool: 2, fine: 200, text: 'You knocked over a police officer!' },
+  ram: { heat: 1.2, cool: 3, fine: 100, text: 'You rammed a police car!' },
+  copcar: { heat: 3, cool: 1, fine: 300, text: 'You stole a police car!' },
+  plane: { heat: 2.2, cool: 1, fine: 500, text: 'You stole a plane!' },
+  shoplift: { heat: 1, cool: 1, fine: 40, text: 'Shoplifting!' },
+  trespass: { heat: 1, cool: 5, fine: 60, text: 'Breaking into a house!' },
+  shove: { heat: 0.35, cool: 1.2, fine: 10, text: 'Pushing people around!' },
+  speeding: { heat: 1, cool: 8, fine: 50, text: 'Speeding past the police!' },
+  gunfire: { heat: 1, cool: 6, fine: 50, text: 'Shots fired!' },
+  shoot: { heat: 1.2, cool: 1.5, fine: 100, text: 'Attacking people!' },
+  punch: { heat: 0.7, cool: 1.5, fine: 30, text: 'Fighting!' },
+  ko: { heat: 1.5, cool: 0.6, fine: 150, text: 'Person down!' },
+  shootcop: { heat: 3, cool: 1.5, fine: 250, text: 'Attacking the police!' },
+  copko: { heat: 4, cool: 0.6, fine: 400, text: 'Officer down!' },
+  heli: { heat: 5, cool: 3, fine: 1000, text: 'You shot down the police helicopter!' },
+  explosion: { heat: 2.5, cool: 2, fine: 200, text: 'Explosion!' },
+  vandal: { heat: 0.4, cool: 1.5, fine: 25, text: 'Vandalism!' },
+  robbery: { heat: 4, cool: 20, fine: 250, text: 'Armed robbery!' },
+  gunrobbery: { heat: 6.5, cool: 20, fine: 500, text: 'You robbed a gun shop!' },
 };
 const ANGRY = new Set(['heli', 'shootcop', 'copko', 'hitcop']), ARMED = new Set(['gunfire', 'shoot', 'ko', 'explosion', 'robbery', 'gunrobbery']);
 const PATROLS = 2;
@@ -219,7 +220,7 @@ export class Police {
       this.unseenT = 0;
       this.trackT = 4 + this.stars * 2;
     }
-    if (this.onCrime) this.onCrime(kind, c.text, this.stars > before);
+    if (this.onCrime) this.onCrime(kind, c.text, this.stars > before, c.fine);
     return true;
   }
   addHeat(h) {
