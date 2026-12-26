@@ -5,6 +5,7 @@ import * as THREE from '../lib/three.min.js';
 import { GB } from './geo.js';
 import { rng, clamp, lerp, damp, wrapAngle, R as RAND } from './util.js';
 import { roadX, roadZ, NX, NZ, groundHeight, WATERLINE, clampWorld, onDeck } from './city.js';
+import { mapEnd } from './layout.js';
 import { laneNet } from './roads.js';
 import { hillLanes } from './hills.js';
 import * as T from './textures.js';
@@ -447,8 +448,25 @@ export class Cars {
       this.setPath(car, null);
       car.wasTraffic = true;
     }
-    Object.assign(car, { state: 'wreck', v: 0, brake: 0, siren: false, alarmT: 0, fuse: 0, hp: 0, wreckT: 0, dirty: true });
+    Object.assign(car, { state: 'wreck', v: 0, brake: 0, siren: false, alarmT: 0, fuse: 0, hp: 0, wreckT: 0, doomed: false, dirty: true });
     car.tint = WRECK;
+  }
+  // The end of the map: the engine dies, the car brakes by itself until it stands still, and then it blows up
+  // with you in it. Returns how hard it brakes (m/s²), or 0 when the car is not at the end of the map.
+  // (it goes for every car, the cheat car too)
+  worldEnd(car) {
+    const E = mapEnd(car.x, car.z, Math.sin(car.h) * car.v, Math.cos(car.h) * car.v);
+    if (!car.doomed) {
+      if (E.left > E.near || E.v < 1) return 0; // (you can drive along the edge, or away from it)
+      car.doomed = true;
+      car.hp = Math.min(car.hp, 50); // it starts to smoke
+      if (this.onDoomed) this.onDoomed(car);
+    }
+    if (Math.abs(car.v) < 0.6 && !car.fuse) {
+      car.hp = Math.min(car.hp, 20); // fire
+      car.fuse = 0.9;
+    }
+    return Math.max(4, E.v > 0 ? (E.v * E.v) / (2 * Math.max(1, E.left - 4)) : 0);
   }
   // the blast throws the car up in the air; it comes down tilted, sagging on burnt tyres
   blast(car) {
@@ -476,6 +494,7 @@ export class Cars {
   repair(car) {
     car.hp = 100;
     car.fuse = 0;
+    car.doomed = false;
     car.lift = 0;
     car.pitch = car.roll = 0;
     car.blastT = undefined;
@@ -814,7 +833,8 @@ export class Cars {
   }
   driveStep(car, dt, input, ctx) {
     const m = car.m;
-    const thr = input.throttle, brk = input.brake, steerIn = input.steer;
+    const doom = this.worldEnd(car);
+    const thr = doom ? 0 : input.throttle, brk = doom ? 0 : input.brake, steerIn = input.steer;
     const fwd = car.v;
     // (a car from the dealer has a top speed and an engine of its own)
     const maxV = input.maxV || car.top || (m.name === 'sport' ? 44 : m.name === 'van' ? 26 : m.name === 'suv' ? 33 : 36);
@@ -826,9 +846,10 @@ export class Cars {
     if (input.handbrake) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 9);
     const onSand = car.x > 266 && !onDeck(car.x, car.z, car.y);
     if (onSand) a -= fwd * 0.6;
+    if (doom) a = -Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, doom);
     if (car.air) a = 0; // (no grip up in the air)
     car.v = car.air ? car.v : clamp(car.v + a * dt, -9, Math.max(maxV, car.v));
-    car.brake = brk > 0 || input.handbrake ? 1 : 0;
+    car.brake = brk > 0 || input.handbrake || doom ? 1 : 0;
     const steerMax = 0.6 / (1 + Math.abs(car.v) / 14) / (1 + Math.max(0, Math.abs(car.v) - 36) / 24); // (calmer when it goes really fast)
     car.steer = damp(car.steer, -steerIn * steerMax, 8, dt);
     const wb = m.zA - m.zB;

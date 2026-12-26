@@ -812,6 +812,9 @@ function hookWeapons() {
       hurtPlayer(500);
     } else blastHits(c.x, c.z, 1);
   };
+  cars.onDoomed = (c) => {
+    if (c === car) ui.toast('⚠️ The end of the map! The brakes have locked and you can\'t get out! 💥', 4);
+  };
   cars.onDamage = (c, before) => {
     // whoever drives a burning car jumps out and runs
     if (c.hp < 30 && before >= 30) {
@@ -1209,6 +1212,7 @@ function enterCar(c) {
   }
 }
 function exitCar(force = false) {
+  if (!force && car.doomed) return;
   if (!force && (Math.abs(car.v) > 2.5 || car.air)) {
     ui.toast(car.air ? 'Wait until you land!' : 'Slow down first!', 1.5);
     return;
@@ -1240,6 +1244,7 @@ function exitCar(force = false) {
   c.v = 0;
   c.brake = 0;
   c.siren = false;
+  c.doomed = false;
   c.dirty = true;
   car = null;
   rig.pivotJump = true;
@@ -1705,7 +1710,7 @@ function frame(now) {
       },
     });
     // (a very hard landing can knock you out: then there is no car any more)
-    prompt = car && Math.abs(car.v) < 2.5 && !races.racing ? (touch ? 'Get out' : '<b>F</b> Get out') : null;
+    prompt = car && Math.abs(car.v) < 2.5 && !car.doomed && !races.racing ? (touch ? 'Get out' : '<b>F</b> Get out') : null;
     if (car && input.hit('KeyF', 'btn:car')) exitCar();
     // weapons: switch (fists and the bat stay on the seat)
     if (car && free) {
