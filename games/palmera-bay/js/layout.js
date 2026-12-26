@@ -42,6 +42,16 @@ export function clampWorld(p) {
   p.z = clamp(p.z, BOUNDS.z0 + 1, BOUNDS.z1 - 1);
   return p;
 }
+// Driving towards the end of the map (by land: the sea has railings): how many metres are left, and how fast
+// the car is getting there. (vx, vz): its speed. near: this close there is no turning back (a fast car needs
+// more room to stop; the race track and the air force base lie right by the edge, so there it is very close)
+export function mapEnd(x, z, vx, vz) {
+  let left = 1e9, v = 0;
+  for (const [d, out] of [[x - BOUNDS.x0, -vx], [z - BOUNDS.z0, -vz], [BOUNDS.z1 - z, vz]])
+    if (d < left) (left = d), (v = out);
+  const tight = inBase(x, z) || (z < SPEEDWAY.z1 && x > SPEEDWAY.x0 - 40 && x < SPEEDWAY.x1 + 40);
+  return { left, v, near: tight ? 20 : clamp((v * v) / 16, 30, 75) };
+}
 // how far (x, z) is from the middle of the highway (minus: inside the loop)
 export function hwDist(x, z) {
   const ix0 = HWY.xW + HWY.RC, ix1 = HWY.xE - HWY.RC, iz0 = HWY.zN + HWY.RC, iz1 = HWY.zS - HWY.RC;
