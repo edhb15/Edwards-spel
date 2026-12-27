@@ -44,8 +44,9 @@ export const CRIMES = {
   vandal: { heat: 0.4, cool: 1.5, fine: 25, text: 'Vandalism!' },
   robbery: { heat: 4, cool: 20, fine: 250, text: 'Armed robbery!' },
   gunrobbery: { heat: 6.5, cool: 20, fine: 500, text: 'You robbed a gun shop!' },
+  jewelrobbery: { heat: 6.5, cool: 20, fine: 500, text: 'You robbed a jeweller!' },
 };
-const ANGRY = new Set(['heli', 'shootcop', 'copko', 'hitcop']), ARMED = new Set(['gunfire', 'shoot', 'ko', 'explosion', 'robbery', 'gunrobbery']);
+const ANGRY = new Set(['heli', 'shootcop', 'copko', 'hitcop']), ARMED = new Set(['gunfire', 'shoot', 'ko', 'explosion', 'robbery', 'gunrobbery', 'jewelrobbery']);
 const PATROLS = 2;
 const cix = (i) => clamp(i, 0, NX), ciz = (i) => clamp(i, 0, NZ);
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0);

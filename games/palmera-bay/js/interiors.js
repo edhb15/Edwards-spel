@@ -28,6 +28,7 @@ const LINES = {
   salon: ['Haircut or just a trim?', 'You have great hair, by the way.', 'Take a seat, I\'ll be right with you.'],
   guns: ['Looking for something with a little more bang?', 'Cash only, friend.', 'That minigun? Go on, you can look.', 'Body armor is half the fun.', 'Everything in here is legal. Mostly.', 'No touching the rocket launcher!'],
   cars: ['She does 200. Kilometres an hour, that is.', 'Any colour you like. Stripes are extra.', 'Go on, sit in it. No? Suit yourself.', 'Zero to a speeding ticket in four seconds!', 'You look like somebody who drives fast.'],
+  jewels: ['Every ruby is cut by hand.', 'A ruby is forever. So is the price.', 'Please don\'t breathe on the glass.', 'Shopping for somebody special?', 'Only the richest shop here.'],
   hotel: ['Welcome to the hotel!', 'Checking in?', 'The pool is open until ten.', 'Enjoy your stay in Palmera Bay!', 'Room service? Of course!'],
   office: ['Do you have an appointment?', 'Please sign in at the desk.', 'The elevators are on the left.', 'Welcome! How can I help?'],
   lobby: ['Oh hi, are you new in the building?', 'The elevator is slow, take the stairs!', 'Did you get your mail?'],
@@ -1212,6 +1213,52 @@ LAYOUT.guns = (k, U, r) => {
   if (mu + 0.3 < dz[0] || mu - 0.3 > dz[1]) {
     k.at(mu, U.v0 + 0.7, 'f');
     Pc.mannequin(k, '#2c5aa8');
+  }
+};
+// one cut stone (the rubies are the big red ones)
+const GEMS = ['#e0143c', '#e0143c', '#3df2ff', '#ffffff', '#2fbf71', '#6d5bff'];
+function gem(k, x, y, z, s, c) {
+  k.cyl(x, y, z, s * 0.2, s, s * 0.8, C(c), 8, k.s);
+  k.cyl(x, y + s * 0.8, z, s, s * 0.6, s * 0.35, C(c), 8, k.s);
+}
+LAYOUT.jewels = (k, U, r) => {
+  // the clerk stands behind a glass case of rubies, more cases along the walls, and one big ruby in the middle
+  const b = shopBase(k, U, r, { counterLen: 3.2, reg: false }), wood = '#3a1420', gold = C('#d9a441');
+  const cushions = (kk, x0, x1, h) => {
+    for (let x = x0 + 0.2, i = 0; x < x1 - 0.1; x += 0.36, i++) {
+      kk.box(x - 0.12, h, -0.14, x + 0.12, h + 0.05, 0.12, C('#f7f1e6'));
+      gem(kk, x, h + 0.05, -0.01, 0.055, GEMS[i % GEMS.length]);
+    }
+  };
+  k.at(b.cu, b.cv, b.face);
+  Pc.displayCase(k, b.L, 1.0, cushions);
+  Pc.register(k, b.L / 2 - 0.35, 0.05, 1.42);
+  // behind the counter: lit shelves in a dark, gilded frame
+  k.at((U.u0 + U.u1) / 2, U.v1 - 0.02, 'f');
+  const w = Math.min(b.W - 0.6, 7) / 2, top = Math.min(U.h - 0.3, 2.9);
+  k.box(-w, 0.9, -0.1, w, top, 0, C(wood));
+  k.box(-w, top, -0.14, w, top + 0.07, 0, gold, k.s);
+  for (let y = 1.3; y < top - 0.35; y += 0.5) {
+    k.box(-w + 0.1, y, -0.32, w - 0.1, y + 0.03, -0.1, gold, k.s);
+    k.box(-w + 0.1, y + 0.4, -0.13, w - 0.1, y + 0.43, -0.1, C('#fff0d0'), k.e);
+    for (let x = -w + 0.35, i = 0; x < w - 0.2; x += 0.5, i++) gem(k, x, y + 0.03, -0.21, 0.07, GEMS[(i + Math.round(y * 2)) % GEMS.length]);
+  }
+  // glass cases along both side walls
+  const v0 = U.v0 + 1.6, v1 = b.cv - 1.5, dz = doorZone(U);
+  if (v1 - v0 > 1.4)
+    for (const [u, face, at] of [[U.u0 + 0.45, 'r', U.u0 + 0.9], [U.u1 - 0.45, 'l', U.u1 - 0.9]]) {
+      if (at > dz[0] && at < dz[1] && v0 < U.v0 + 1.2) continue;
+      k.at(u, (v0 + v1) / 2, face);
+      Pc.displayCase(k, Math.min(3.4, v1 - v0), 1.0, cushions);
+    }
+  // the pride of the house, on a pillar under glass
+  if (b.W > 6 && b.cv - U.v0 > 5) {
+    k.at((U.u0 + U.u1) / 2, (U.v0 + b.cv) / 2, 'f');
+    k.box(-0.3, 0, -0.3, 0.3, 1.0, 0.3, C(wood));
+    k.box(-0.33, 1.0, -0.33, 0.33, 1.05, 0.33, gold, k.s);
+    gem(k, 0, 1.1, 0, 0.16, '#e0143c');
+    k.box(-0.28, 1.05, -0.28, 0.28, 1.6, 0.28, null, k.g);
+    k.solidR(-0.33, -0.33, 0.33, 0.33, 1.6);
   }
 };
 // the other shop names fall back to these
