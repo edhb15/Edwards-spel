@@ -6,6 +6,7 @@ import * as T from './textures.js';
 import { GB, col } from './geo.js';
 import { AIRPORT, gridZ } from './city.js';
 import { rng } from './util.js';
+import { local } from './places.js';
 
 // the layout (x grows to the east, towards town; z to the south)
 export const AP = {
@@ -413,7 +414,7 @@ export class Airport {
     g.font = `700 ${Math.round(c.height * 0.62)}px 'Helvetica Neue', Arial, sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(text, c.width / 2, c.height / 2 + c.height * 0.03, c.width * 0.94);
+    g.fillText(local(text), c.width / 2, c.height / 2 + c.height * 0.03, c.width * 0.94);
     const tex = T.tex(c, { repeat: false });
     const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: bg === 'rgba(0,0,0,0)', alphaTest: 0.05, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: glow ? 0.35 : 0.15 });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);

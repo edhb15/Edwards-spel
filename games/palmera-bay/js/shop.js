@@ -10,6 +10,9 @@ import { GUNS, PRICES, ORDER, SLOT } from './guns.js';
 import { store } from './util.js';
 import { money } from './homes.js';
 import { Bag } from './bag.js';
+import { cityKey } from './places.js';
+
+const BIZ_KEY = cityKey('palmera:biz');
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const EXTRAS = {
@@ -71,7 +74,7 @@ export class Shops {
     this.payT = PAYDAY;
     // the businesses you own (by their place in the city's list, checked by name; kept in the browser)
     this.owned = new Set();
-    const saved = store('palmera:biz');
+    const saved = store(BIZ_KEY);
     if (Array.isArray(saved)) for (const b of saved) {
       let U = this.city && this.city.units[b && b.i];
       // (the town has grown since some were bought, so look for it by its name if it has moved)
@@ -387,7 +390,7 @@ export class Shops {
   // ------------------------------------------------------------------ the businesses you own
   saveBiz() {
     const units = this.city.units;
-    store('palmera:biz', [...this.owned].map((U) => ({ i: units.indexOf(U), name: U.name })));
+    store(BIZ_KEY, [...this.owned].map((U) => ({ i: units.indexOf(U), name: U.name })));
   }
   income() {
     let n = 0;

@@ -8,10 +8,11 @@ import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
 import { GB, col, lean, place, setGround } from './geo.js';
 import { rng, clamp, lerp, smoothstep } from './util.js';
-import { X0, ZE, PITCH, AIRPORT, HWY, LINKS, hwDist, hillEdge } from './layout.js';
+import { X0, ZE, PITCH, AIRPORT, HWY, LINKS, hwDist, hillEdge, movedOut, inPortal } from './layout.js';
 import { nearRibbon } from './roads.js';
 import { CELL, OX, OZ, GX, GZ, FAR_CELL, smoothH, groundH, smooth, ground, farH } from './terrain.js';
 import * as Hs from './houses.js';
+import { local } from './places.js';
 
 const HALF = 4, WALK = 6; // the road is 8 m wide, with a pavement of 2 m on each side
 export const ROADS = [], LOTS = [];
@@ -27,7 +28,7 @@ const LOOPS = [
   { x: -900, z: 1642, rx: 225, rz: 225, a: 0.12, p: 2.6, b: 0.08, q: 0.9, name: 'Mirador' },
   { x: 160, z: 1552, rx: 37, rz: 340, a: 0.03, p: 1, b: 0.03, q: 2, name: 'Seaview' },
   { x: -552, z: 1752, rx: 86, rz: 200, a: 0.06, p: 1.9, b: 0.06, q: 0.4, name: 'Orange Grove' },
-];
+].map((L) => ({ ...L, z: movedOut(L.z) }));
 // roads between a loop and an avenue ([loop, angle, avenue's x]) or another loop ([loop, angle, loop, angle])
 const SPURS = [
   [0, 0.1, 84], [0, 3.0, -168], [1, 0.4, -168], [1, 2.8, -420], [3, 2.7, 84], [3, 3.6, 84], [4, 0.2, -420], [2, 0.35, 4, 3.0],
@@ -111,7 +112,7 @@ function nearRoad(x, z, only = null, skip = null) {
 }
 const isGap = (R, i, side) => R.gaps.some((g) => g.side === side && Math.min(Math.abs(i - g.i), R.pts.length - Math.abs(i - g.i)) <= 1);
 export function hillAt(x, z) {
-  if (Math.abs(z) < 700) return null;
+  if (Math.abs(z) < 950) return null;
   const n = nearRoad(x, z);
   if (n.d > WALK) return null;
   if (n.d <= HALF) return n.h;
@@ -132,7 +133,7 @@ export function hillPlace(x, z) {
 }
 // free land for a tree?
 export function hillFree(x, z, pad = 3) {
-  if (Math.abs(z) < 700) return true;
+  if (Math.abs(z) < 950) return true;
   if (nearRoad(x, z).d < WALK + pad) return false;
   return !LOTS.some((l) => Math.abs(l.x - x) < 24 && Math.abs(l.z - z) < 24 && inLot(l, x, z, pad) );
 }
@@ -392,6 +393,7 @@ export class Hills {
     };
     const S = 28; // 168 m
     const skip = (x0, z0, x1, z1) => {
+      if (inPortal((x0 + x1) / 2, (z0 + z1) / 2)) return true; // the mouth of a railway tunnel
       if (x0 >= 264) return true;
       if (x0 >= AIRPORT.x1 - 1 && Math.abs((z0 + z1) / 2) < ZE + 78) return true; // the town has a ground of its own
       return x0 >= AIRPORT.x0 - 1 && x1 <= AIRPORT.x1 + 7 && Math.abs((z0 + z1) / 2) < AIRPORT.z1;
@@ -463,12 +465,12 @@ export class Hills {
     g.font = '900 170px Arial, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('PALMERA', 512, 88, 1000);
+    g.fillText(local('PALMERA'), 512, 88, 1000);
     const mat = new THREE.MeshStandardMaterial({ map: T.tex(cv, { repeat: false }), alphaTest: 0.5, roughness: 0.8, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.12 });
-    const x = -800, z = 1442, w = 96, h = 15, y = ground(x, z);
+    const x = -800, z = movedOut(1442), w = 96, h = 15, y = ground(x, z);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     m.position.set(x, y + h / 2 + 3, z);
-    m.rotation.y = Math.atan2(420, -1190); // towards the town
+    m.rotation.y = Math.atan2(420, -1442); // towards the town
     C.scene.add(m);
     C.at(x, z);
     for (let k = -4; k <= 4; k++) {
@@ -477,7 +479,7 @@ export class Hills {
       C.metal.box(px - 0.15, py - 0.5, pz - 0.15, px + 0.15, y + h + 1, pz + 0.15, col('#8f969c'));
       setGround(was);
     }
-    const mx = -905, mz = -1755;
+    const mx = -905, mz = movedOut(-1755);
     C.at(mx, mz);
     for (let k = 0; k < 12; k++) {
       const w0 = 2.4 * (1 - k / 13), c = col(k % 2 ? '#d8412f' : '#f2f2ee');

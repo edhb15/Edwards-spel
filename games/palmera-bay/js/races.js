@@ -3,6 +3,7 @@
 // your best times are kept.
 import * as THREE from '../lib/three.min.js';
 import { roadX, roadZ, gridZ, NX, NZ, groundHeight } from './city.js';
+import { cityKey } from './places.js';
 import { clamp } from './util.js';
 
 // a: the crossing you start from, b: the first checkpoint (the start beam is half way between them).
@@ -21,7 +22,7 @@ const MEDALS = [
   { icon: '🥉', name: 'Bronze', pay: 0.3 },
 ];
 const START_R = 7, CP_R = 10.5, COUNT = 3;
-const KEY = 'palmera:races';
+const KEY = cityKey('palmera:races');
 
 function rng(seed) {
   let s = seed >>> 0 || 1;

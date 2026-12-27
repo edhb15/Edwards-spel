@@ -8,8 +8,8 @@ import * as THREE from '../lib/three.min.js';
 import { createHuman, randomLook } from './human.js';
 import { Animator } from './anim.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle, rng, SpatialHash, nextFrame } from './util.js';
-import { groundHeight, isRoad, WATER_Y, WATERLINE, PIER, BEACH_X, NX, NZ, ZE } from './city.js';
-const BZ = ZE - 12; // the beach is as long as the town
+import { groundHeight, isRoad, WATER_Y, WATERLINE, PIER, BEACH_X, NX, NZ, BEACH_Z } from './city.js';
+const BZ0 = BEACH_Z.z0, BZ1 = BEACH_Z.z1; // the beach
 
 const L = {
   hello: ['Hey there!', 'Nice day, huh?', 'Hi! Love your shoes.', 'Morning! ...or is it afternoon?', 'Welcome to Palmera Bay!', 'Oh, hi!', 'Do I know you?', 'Hey! You look like someone famous.'],
@@ -247,7 +247,7 @@ export class People {
   }
   spawn_swimmer(n, ctx, initial) {
     for (let i = 0; i < 8; i++) {
-      const x = WATERLINE + 5 + Math.random() * 35, z = clamp(ctx.focus.z + (Math.random() - 0.5) * 200, -BZ, BZ);
+      const x = WATERLINE + 5 + Math.random() * 35, z = clamp(ctx.focus.z + (Math.random() - 0.5) * 200, BZ0, BZ1);
       if (Math.abs(z) < 14 && x < PIER.x1 + 4) continue;
       if (!this.okSpot(x, z, ctx, initial, 30)) continue;
       Object.assign(n, { x, z, dir: Math.random() * 6.28, state: 'swim', t: 3 + Math.random() * 10, tx: x, tz: z });
@@ -256,7 +256,7 @@ export class People {
     return false;
   }
   beachPoint(cz, spread = 60) {
-    return [BEACH_X + 6 + Math.random() * (WATERLINE - BEACH_X - 5), clamp(cz + (Math.random() - 0.5) * spread * 2, -BZ - 5, BZ + 5)];
+    return [BEACH_X + 6 + Math.random() * (WATERLINE - BEACH_X - 5), clamp(cz + (Math.random() - 0.5) * spread * 2, BZ0 - 5, BZ1 + 5)];
   }
   spawn_beachwalk(n, ctx, initial) {
     for (let i = 0; i < 8; i++) {
@@ -1014,7 +1014,7 @@ export class People {
         if (Math.hypot(n.tx - n.x, n.tz - n.z) < 1 || n.t <= 0) {
           n.t = 6 + Math.random() * 12;
           n.tx = clamp(n.x + (Math.random() - 0.5) * 30, WATERLINE + 4, WATERLINE + 45);
-          n.tz = clamp(n.z + (Math.random() - 0.5) * 30, -BZ, BZ);
+          n.tz = clamp(n.z + (Math.random() - 0.5) * 30, BZ0, BZ1);
           if (Math.abs(n.tz) < 12 && n.tx < PIER.x1 + 4) n.tz = n.tz < 0 ? -12 : 12;
           n.treading = Math.random() < 0.35;
         }

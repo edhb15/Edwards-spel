@@ -2,6 +2,7 @@
 // sand, grass, water, stone, building facades, neon signs and palm leaves.
 import * as THREE from '../lib/three.min.js';
 import { rng, clamp } from './util.js';
+import { local } from './places.js';
 
 export let maxAniso = 4;
 export function setAniso(n) {
@@ -829,7 +830,7 @@ export function signAtlas(list) {
     g.font = 'bold 40px Arial, Helvetica, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(name, x + cw / 2, y + ch / 2 + 2, cw - 40);
+    g.fillText(local(name), x + cw / 2, y + ch / 2 + 2, cw - 40);
     cells.push([x / W, 1 - (y + ch) / H, (x + cw) / W, 1 - y / H]);
   });
   return { map: tex(c, { repeat: false }), cells };

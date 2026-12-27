@@ -27,6 +27,8 @@ export const CRIMES = {
   ram: { heat: 1.2, cool: 3, fine: 100, text: 'You rammed a police car!' },
   copcar: { heat: 3, cool: 1, fine: 300, text: 'You stole a police car!' },
   plane: { heat: 2.2, cool: 1, fine: 500, text: 'You stole a plane!' },
+  train: { heat: 2.2, cool: 1, fine: 400, text: 'You stole a train!' },
+  boat: { heat: 1, cool: 1, fine: 150, text: 'You stole a boat!' },
   shoplift: { heat: 1, cool: 1, fine: 40, text: 'Shoplifting!' },
   trespass: { heat: 1, cool: 5, fine: 60, text: 'Breaking into a house!' },
   shove: { heat: 0.35, cool: 1.2, fine: 10, text: 'Pushing people around!' },

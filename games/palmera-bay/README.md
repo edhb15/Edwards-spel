@@ -55,7 +55,10 @@ Klarar du ett uppdrag blir det **MISSION PASSED!** och pengar ($300 för det fö
 | E | 💬 | prata med någon / öppna en dörr / sätta dig (bänk, stol, soffa, säng) / ta hissen eller trappan / handla av den som står bakom disken (vapen, mat, kläder, frisör, hotellrum) |
 | W A S D och E | tryck på en vara | välja och köpa i en affär (Q eller ✕ stänger) |
 | W / S och E (eller 0–9) | tryck på en knapp | välja våning i hissen (Q stänger) |
-| F | 🚗 | köra en parkerad bil, sno en bil från någon som kör, sno ett flygplan / gå ur |
+| F | 🚗 | köra en parkerad bil, sno en bil från någon som kör, sno ett flygplan, en båt eller ett tåg / gå ur (tåget måste stå still) |
+| E vid ett tåg som står stilla | 💬 | åka med som passagerare / gå av vid en station |
+| Mellanslag på tåget | ⤒ | byta mellan att titta ut genom fönstret och att se tåget utifrån |
+| W / S (och A / D i båten) | ▲ / ▼ (och ◀ ▶) | köra tåget eller båten |
 | G | ✋ / 🔫 | sno något i en affär, eller råna affären om du håller ett vapen (sikta på expediten går också) |
 | I (eller Tab) | 🎒 | öppna väskan |
 | R i bilen eller flygplanet (T i stridsflygplanen, med Shift bakåt) | 📻 | byta radiostation |
@@ -106,7 +109,7 @@ Flygvapnet på Fort Palmera kommer efter dig i uppdraget *Sky Thief*, och i frit
 - **Palmera Crosstown** är en andra motorväg, som går högt på pelare tvärs över norr om staden och binder ihop de två sidorna av Palmera Expressway. Två av stadens avenyer (Cypress Avenue och Seaview Avenue) har av- och påfarter till den.
 - **Riktiga avfarter:** motorvägarna möter avenyerna och varandra i trafikplatser med långa avfartsfiler, ramper i kurvor och öglor, broar över vägen, räcken, randiga ytor där vägen delar sig, krockdämpare och gröna skyltar med avfartsnummer. Den andra trafiken kör också på ramperna.
 - **Racerbanan Palmera Speedway** norr om staden (🏎️ på kartan): en 2,8 km lång bana med röda och vita kanter, sandfällor, däckväggar, läktare, depå och startport.
-- **Större stad:** tre nya rader kvarter i varje ände, **Crystal Point** i norr och **Key Grove** i söder.
+- **Större stad:** staden har växt två gånger och har nu 30 rader kvarter i stället för 18, med **Crystal Point** i norr och **Key Grove** i söder. Det finns parkeringshus, byggarbetsplatser med kranar, bensinstationer, busshållplatser, reklamskyltar på taken, brunnslock och lagad asfalt.
 - **Riktiga fönster:** på husen nära dig är fönstren inte en bild utan byggda på riktigt, med djupa nischer, karmar och spröjs, fönsterbleck som sticker ut, luckor med ribbor och stenbågar på tegelhusen. Bakom glaset finns ett rum som du ser in i från alla håll, med gardiner, persienner och möbler, och på kvällen lyser lamporna där.
 - **Flygbasen Fort Palmera** väster om motorvägen, med en egen väg dit: en lång landningsbana med ljus, taxibana, stridsflygplan, skyddsvärn av betong, två hangarer, flygledartorn, högkvarter med flagga, kaserner, verkstad, bränsletankar, radar, vakttorn och ett staket med grind och vaktkur runt alltihop.
 - Strand med parasoller, solstolar, livräddartorn, strandbaren Sandbar och en lång pir.
@@ -123,6 +126,15 @@ Flygvapnet på Fort Palmera kommer efter dig i uppdraget *Sky Thief*, och i frit
 - Du kan gå in i husen. Villornas ytterdörrar öppnar du med E, affärernas glasdörrar glider upp av sig själva. Inne finns vardagsrum, kök, sovrum, barnrum och badrum, och ett 15-tal sorters affärer: kafé, bageri, pizzeria, diner, glassbar, juicebar, livsmedelsbutik, apotek, klädbutik, bokhandel, blomsteraffär, spelhall, surfbutik, leksaksaffär, elektronikbutik och frisör. Hotell och kontor har reception, trappor och hissar.
 - I affärerna står det personal bakom disken som pratar med dig, gäster sitter vid borden och ibland är någon hemma i villorna.
 - **Flervåningshus:** i trapphusen i tegelhusen och betonghusen kan du ta hissen (en panel med en knapp för varje våning) eller gå uppför trappan, en våning i taget. Uppe finns en korridor med lampor, hissen i ena änden och trapporna i den andra, och dörrar till lägenheterna längs väggarna. Lägenheterna kan du gå in i: vardagsrum med kök, sovrum, barnrum och badrum, och fönster med utsikt över staden. Ibland är någon hemma. Bara våningen du är på finns på riktigt: den byggs när du kommer dit och försvinner när du går därifrån.
+
+## Hamnen, tågen och den andra staden
+
+- **Hamnen** (⚓ på kartan) i sydöst: en kaj med containrar, lyftkranar och ett stort lastfartyg, en fyr som lyser på natten och en marina med bryggor. Motorvägens bro är hög där, så att båtar kan åka under.
+- **Båtar:** motorbåtar, fiskebåtar och yachter ligger vid bryggorna och längs stranden, och några är ute och kör. Gå (eller simma) fram till en och tryck F. De gungar på vågorna, lutar i svängarna och har svall efter sig. Motorbåten är snabbast.
+- **Järnvägen** (🚆 på kartan) längs stadens västra sida: två spår, tre stationer (Crystal Point, Palmera Central med klocktorn och avgångstavla, och Harborside), bommar vid vägen till flygplatsen och en tunnel i varje ände.
+- **Tågen** stannar vid varje station. Du kan åka med (E) eller sno tåget (F) och köra själv, upp till ungefär 165 km/h. Ett tåg stannar inte för någon: gå inte på spåret.
+- **Santa Marea** är den andra staden. Den är byggd av samma kod som Palmera Bay, men med en annan plan över kvarteren, andra färger på husen och andra namn. Du kommer dit genom att åka eller köra tåget genom någon av tunnlarna, genom att köra en båt under bron och rakt österut förbi de sista bojarna, eller med knappen 🧳 på startskärmen. Sedan åker du hem på samma sätt.
+- Pengar, vapen och bilar har du med dig i båda städerna, men hus och företag äger du i den stad där du köpte dem. Stjärnorna försvinner när du reser. Berättelsen utspelar sig i Palmera Bay: reser du mitt i ett uppdrag avbryts det, och väljer du Story i Santa Marea reser du hem först.
 
 ## Brott, stjärnor och polisen
 
@@ -217,6 +229,13 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/planes.js` – flygplanen: modeller, flygtrafiken (avgångar och landningar), att flyga själv, stridsflygplanen och bomberna
 - `js/highway.js` – motorvägen runt staden och bron över havet: körbanor, linjer, räcken, pelare, lyktor och vägskyltar
 - `js/roads.js` – trafikplatserna: av- och påfarter, ramper, broar och Palmera Crosstown, hur hög vägen är överallt och filerna som trafiken följer
+- `js/places.js` – de två städerna: vilken du är i, och vad allt heter i Santa Marea (`local()`)
+- `js/travel.js` – resan mellan städerna: sidan laddas om, och det du reste med sparas i webbläsaren så länge
+- `js/port.js` – hamnen: kajen, kranarna, fartyget, marinan, fyren, bron och bojarna
+- `js/railway.js` – järnvägen: spåren, tunnlarna, stationerna, bommarna och avgångstavlan
+- `js/trains.js` – tågen: vagnarna, tidtabellen, att åka med och att köra själv
+- `js/boats.js` – båtarna: modellerna, hur de kör och gungar, och svallet
+- `js/blocks.js` – parkeringshus, byggarbetsplatser, bensinstationer, busshållplatser och reklamskyltar
 - `js/speedway.js` – racerbanan Palmera Speedway: banan, läktarna, depån och de andra bilarna i Palmera Grand Prix
 - `js/base.js` – flygbasen Fort Palmera: bana, skyddsvärn, hangarer, torn, kaserner, staket och platserna för stridsflygplanen
 - `js/destroy.js` – hus som skadas, brinner och rasar (en shader som får varje hus att skaka, luta och sjunka ihop), dammet och bråtet, och husen som byggs upp igen
@@ -246,11 +265,11 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 
 **Minnet på mobilen:** en iPhone får slut på minne långt innan den blir för långsam, och då stänger Safari av grafiken ("The graphics took a little break") eller hela fliken ("Ett problem uppstod flera gånger"). Därför målas texturerna i halv storlek på mobiler och surfplattor, varje canvas töms så fort bilden ligger på grafikkortet (`tex()` i `js/textures.js`, alla texturer laddas upp medan spelet startar), och stadens stora former släpper sin kopia i JavaScript när de ligger på grafikkortet (`lean()` i `js/geo.js`). En canvas som ritas om medan man spelar (som avgångstavlan) skapas med `tex(c, { dynamic: true })`.
 
-Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/index.html`. Lägg till `?fps` i adressen för att se bilder per sekund, eller `?simple` för de enkla människorna utan kroppsmodellen.
+Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/index.html`. Lägg till `?city=marea` i adressen för att börja i Santa Marea, `?fps` i adressen för att se bilder per sekund, eller `?simple` för de enkla människorna utan kroppsmodellen.
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=27`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=28`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 
