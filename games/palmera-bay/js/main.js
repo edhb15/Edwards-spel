@@ -29,7 +29,8 @@ import { Dealer } from './dealer.js';
 import { LOOT } from './bag.js';
 import { setAniso, setTexScale } from './textures.js';
 import { clamp, lerp, smoothstep, store, nextFrame, dampAngle } from './util.js';
-import { tickPlayTime } from './playtime.js';
+import { tickPlayTime, savedName, cleanName } from './playtime.js';
+import { Online } from './online.js';
 import { setupLook } from './look.js';
 import { Weather } from './weather.js';
 import { Races } from './races.js';
@@ -58,7 +59,7 @@ const QUALITY = {
   low: { name: 'low', low: true, shadows: true, shadowSize: 1024, shadowRange: 45, bloom: false, maxDpr: 1.25, aa: false },
 };
 const settings = Object.assign(
-  { quality: touch ? 'low' : 'high', weather: 'auto', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, station: 'rp-main', look: 7, hour: 17.6, blood: true, fps: touch ? 30 : 0, char: 'rico', outfit: 0, mode: 'story' },
+  { quality: touch ? 'low' : 'high', weather: 'auto', sens: 1, invert: false, volume: 0.8, music: 0.7, timeSpeed: 1, radio: true, station: 'rp-main', look: 7, hour: 17.6, blood: true, fps: touch ? 30 : 0, char: 'rico', outfit: 0, mode: 'story', online: true, name: '' },
   store('palmera:settings') || {},
 );
 if (params.get('q')) settings.quality = params.get('q');
@@ -210,6 +211,7 @@ const railway = new Railway(city);
 new Hills(city); // the districts up on the hills
 const people = new People(scene, city, q);
 let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce, trains, boats;
+let online = null; // the other players, and the chat
 let dealer = null; // the car dealers and your sports cars
 let homes = null; // the houses you can buy
 let START = null; // where you begin (and come back to from the main menu)
@@ -374,6 +376,7 @@ async function boot() {
   // every building can come down (it has to know them all: after everything is built)
   demolition = new Demolition(scene, city, fx, q);
   demolition.sound = sound;
+  hookOnline();
   hookEvents();
   hookPolice();
   hookWeapons();
@@ -491,6 +494,7 @@ function play() {
 }
 function pause() {
   if (state !== 'play') return;
+  online.chat.close();
   state = 'pause';
   input.enabled = false;
   input.unlock();
@@ -610,6 +614,8 @@ function startGame(mode) {
   rig.yaw = player.dir;
   rig.pivotJump = true;
   play();
+  online.shield(5);
+  online.start();
   if (mode === 'story' && story.progress().next) {
     const P = story.progress();
     setTimeout(() => {
@@ -672,6 +678,10 @@ function hookEvents() {
   player.onNudge = (c) => {
     sound.bump();
     rig.shake = 0.2;
+    if (c.net && c.peer) {
+      if (!online.open) return;
+      online.hurtBy(c.peer.id);
+    }
     // a fast car really hurts
     if (Math.abs(c.v) > 5) hurtPlayer((Math.abs(c.v) - 4) * 5);
   };
@@ -725,6 +735,7 @@ function hookEvents() {
   bind('vol', 'volume', (e) => parseFloat(e.value), () => sound.setVolume(settings.volume));
   bind('music', 'music', (e) => parseFloat(e.value), () => (sound.musicVol = settings.music));
   bind('radio', 'radio', (e) => e.checked, () => (radio.auto = settings.radio));
+  bind('netOn', 'online', (e) => e.checked, () => (settings.online && state !== 'title' ? online.start() : online.stop()));
   bind('blood', 'blood', (e) => e.checked, () => fx && (fx.bloodOn = settings.blood));
   bind('tspeed', 'timeSpeed', (e) => parseFloat(e.value), () => (env.speed = settings.timeSpeed));
   bind('weather', 'weather', (e) => e.value, () => weather.setMode(settings.weather));
@@ -735,7 +746,8 @@ function hookEvents() {
   syncSettingsUI();
   document.getElementById('reload').onclick = () => location.reload();
   addEventListener('keydown', (e) => {
-    if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'play') pause();
+    if (e.code === 'Escape' && online.chat.isOpen) online.chat.close(true);
+    else if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'play') pause();
     else if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'pause' && e.code === 'KeyP') play();
     else if (e.code === 'Enter' && state === 'title') {
       if (charOpen) startGame(titleMode);
@@ -854,10 +866,12 @@ function hookWeapons() {
   arsenal.onBlast = (x, y, z, power) => {
     if (Math.abs(y - player.y) < 6) blastHits(x, z, power);
     demolition.blast(x, y, z, power);
+    online.boom(x, y, z, power);
   };
   cars.onExplode = (c) => {
     arsenal.explode(c, { camera, rig });
     demolition.blast(c.x, c.y + 0.8, c.z, 0.9);
+    online.boom(c.x, c.y, c.z, 1);
     const d = Math.hypot(c.x - player.x, c.z - player.z);
     if (d < 120 && car !== c) police.crime('explosion', c.x, c.z); // (blown up in your own car: no crime of yours)
     if (car === c) {
@@ -910,6 +924,7 @@ function die() {
   if (shops.rob) shops.endRobbery(false);
   player.hp = 0;
   player.dead = true;
+  online.died();
   deadT = 0;
   if (car) exitCar(true);
   if (plane) exitPlane(true);
@@ -954,6 +969,7 @@ function respawn() {
   rig.pitch = 0.1;
   rig.pivotJump = true;
   police.clearAll();
+  online.shield(6);
   ui.dead(false);
   document.body.classList.remove('dying');
   ui.fade(0, 0.9);
@@ -1236,6 +1252,7 @@ function syncSettingsUI() {
   setv('vol', settings.volume);
   setv('music', settings.music);
   setv('radio', settings.radio);
+  setv('netOn', settings.online !== false);
   setv('blood', settings.blood !== false);
   setv('tspeed', settings.timeSpeed);
   setv('weather', settings.weather);
@@ -1595,6 +1612,7 @@ function planeBoom(q, x, y, z) {
   for (const o of planes.list) if (o !== q && o.state !== 'off' && o.owner !== 'player' && Math.hypot(o.x - x, o.z - z) < 14) planes.damage(o, 200);
   if (!plane && !car && !vessel && d < 16 && !player.dead) hurtPlayer(150 * (1 - d / 16) + 20);
   // a plane flown into a building brings it down (an airliner full of fuel even a tower)
+  online.boom(x, y, z, q.kind === 'jet' ? 2 : 1.5);
   demolition.blast(x, y, z, q.kind === 'jet' ? 3.4 : q.kind === 'fighter' ? 2.6 : 1.5);
 }
 // a bomb goes off: a huge fireball, a crater's worth of dust, everything round it hurt, and the
@@ -1623,6 +1641,52 @@ function reticle() {
   }
   retEl.hidden = false;
   retEl.style.transform = `translate(${((_ret.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_ret.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
+}
+// ------------------------------------------------------------------ the other players
+function hookOnline() {
+  online = new Online({
+    scene, city, cars, planes, trains, boats, arsenal, people, fx, sound, ui, rig, camera, demolition, topple, settings, q, inView, player,
+    name: () => cleanName(settings.name || savedName()) || '',
+    sample: () => ({ player, car, plane, vessel, ticket, state }),
+    // somebody shot or punched you: a vehicle takes most of it
+    shot: (dmg, dx, dz) => {
+      if (car) {
+        cars.damage(car, dmg * 0.35);
+        sound.bonk(true);
+        if (car) hurtPlayer(dmg * 0.12);
+      } else if (plane) {
+        plane.hp -= dmg * 0.22;
+        sound.bonk(true);
+        rig.shake = Math.max(rig.shake, 0.2);
+      } else {
+        if (!vessel) fx.blood(player.x, player.y + 1.15, player.z, dx, 0.2, dz, 0.6);
+        hurtPlayer(dmg * (vessel ? 0.3 : 0.5));
+      }
+    },
+    blast: (x, y, z, power) => {
+      if (plane) {
+        const d = Math.hypot(x - plane.x, y - plane.mid, z - plane.z), r = 14 * power;
+        if (d < r) plane.hp -= 90 * (1 - d / r);
+      } else if (Math.abs(y - player.y) < 6) blastHits(x, z, power);
+    },
+    chatOpen: (on, esc) => {
+      input.keys.clear();
+      input.release();
+      if (!esc) return freeMouse(on);
+      input.menu = false;
+      setTimeout(() => (menuMouse = input.menu), 300);
+    },
+  });
+  demolition.onGone = (B) => city.showBeacons(B, false);
+  $id('chatBtn').onclick = () => state === 'play' && online.chat.open();
+  const nm = $id('netName');
+  nm.value = online.g.name();
+  nm.onchange = () => {
+    settings.name = nm.value = cleanName(nm.value) || '';
+    save();
+    online.send({ t: 'name', name: settings.name });
+  };
+  nm.onkeydown = (e) => e.stopPropagation();
 }
 function hookDemolition() {
   demolition.onCollapse = (B) => {
@@ -1788,7 +1852,9 @@ function frame(now) {
   if (shops.menu && (car || plane || vessel)) shops.closeMenu();
   const hadMenu = !!shops.menu; // (the key that closes the menu does nothing else)
   if (shops.menu && live) shops.menuKeys(input);
-  const free = live && !travel && !lift && !hadMenu && !shops.menu && sleepT < 0 && !story.talking && !wasTalking;
+  if (online && online.chat.isOpen && !live) online.chat.close();
+  const free = live && !online.chat.isOpen && !travel && !lift && !hadMenu && !shops.menu && sleepT < 0 && !story.talking && !wasTalking;
+  if (free && input.hit('Enter', 'NumpadEnter')) online.chat.open();
   if (vessel) {
     if (playing && !player.dead) prompt = vesselStep(wdt, caught);
   } else if (plane) {
@@ -2037,6 +2103,7 @@ function frame(now) {
     camera.updateProjectionMatrix();
   }
   camera.updateMatrixWorld();
+  if (state !== 'loading') online.update(dt, camera.position);
   projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(projM);
   // far parts of town are not drawn (higher up you see further)
@@ -2047,7 +2114,7 @@ function frame(now) {
     ui.clock(env.hour);
     const f = focusVec();
     ui.setPlace(!car && interiors.inside ? interiors.inside.name : placeName(f.x, f.z));
-    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(trains.marks(), gunMarks(f.x, f.z), shops.marks(), homes.marks(f.x, f.z), dealer.marks(f.x, f.z, car), arsenal.radarDots(f.x, f.z), police.blips(), races.marks(f.x, f.z), story.marks(), airforce.marks()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : vessel ? 190 : 110);
+    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(trains.marks(), gunMarks(f.x, f.z), shops.marks(), homes.marks(f.x, f.z), dealer.marks(f.x, f.z, car), arsenal.radarDots(f.x, f.z), police.blips(), races.marks(f.x, f.z), story.marks(), airforce.marks(), online.marks()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : vessel ? 190 : 110);
     if (plane) ui.flight(plane);
     else ui.speed(car ? car.v : vessel ? vessel.v : null);
     reticle();
@@ -2088,7 +2155,8 @@ function frame(now) {
       }
     }
     list.sort((a, b) => b.d - a.d);
-    ui.bubbles(list.slice(-6), camera, innerWidth, innerHeight);
+    ui.bubbles([...list.slice(-6), ...online.bubbles()], camera, innerWidth, innerHeight);
+    online.tags(dt, camera, innerWidth, innerHeight);
   }
 
   // sound
@@ -2219,4 +2287,4 @@ function sim(n, dt = 0.05) {
     demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { get trains() { return trains; }, get boats() { return boats; }, get vessel() { return vessel; }, get ticket() { return ticket; }, boardTrain, stealTrain, takeBoat, exitVessel, goAway, railway, port, scene, radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get dealer() { return dealer; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
+window.palmera = { get online() { return online; }, get trains() { return trains; }, get boats() { return boats; }, get vessel() { return vessel; }, get ticket() { return ticket; }, boardTrain, stealTrain, takeBoat, exitVessel, goAway, railway, port, scene, radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get dealer() { return dealer; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };

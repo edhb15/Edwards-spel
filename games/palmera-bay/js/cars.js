@@ -401,6 +401,17 @@ export class Cars {
     return car;
   }
 
+  // the car another player drives (online.js moves it): it is only shown here, so nothing hurts it or takes it
+  netCar(modelIndex) {
+    const car = this.makeCar(modelIndex, '#ffffff');
+    if (car) Object.assign(car, { net: true, own: true, noSteal: true, state: 'net' });
+    return car;
+  }
+  paintNet(car, hex, stripe, police, wreck) {
+    Object.assign(car, { color: hex, stripe });
+    car.tint = wreck ? WRECK : police ? COP : this.tintOf(car);
+  }
+
   // take a car out of the world (kept for later) and put it back
   hide(car) {
     this.setPath(car, null);
@@ -437,7 +448,7 @@ export class Cars {
   // ------------------------------------------------------------------ damage, fire and wrecks
   // bullets and crashes: a car smokes below half, burns below a quarter and then blows up
   damage(car, dmg) {
-    if (car.hidden || car.state === 'wreck' || dmg <= 0 || car.tough) return; // (tough: the cheat car, nothing bites on it)
+    if (car.hidden || car.net || car.state === 'wreck' || dmg <= 0 || car.tough) return; // (tough: the cheat car, nothing bites on it)
     if (car.armor) dmg *= car.armor; // (an armoured car in the story takes less)
     const before = car.hp;
     car.hp = Math.max(0, car.hp - dmg);
@@ -704,6 +715,10 @@ export class Cars {
       this.moveParked(ctx);
     }
     for (const car of this.cars) {
+      if (car.net) {
+        car.dirty = true;
+        continue;
+      }
       if (car.state === 'traffic' && car.path) this.drive(car, dt, ctx);
       if (car.state === 'player' || car.state === 'police') car.dirty = true;
       if (car.alarmT > 0) car.alarmT -= dt;
@@ -1016,7 +1031,7 @@ export class Cars {
   nearestCar(x, z, maxD) {
     let best = null, bd = maxD;
     for (const c of this.cars) {
-      if (c.state === 'player' || c.state === 'wreck' || c.hidden || c.show) continue;
+      if (c.state === 'player' || c.state === 'wreck' || c.hidden || c.show || c.net) continue;
       const d = Math.hypot(c.x - x, c.z - z) - c.m.W * 0.5;
       if (d < bd) {
         bd = d;

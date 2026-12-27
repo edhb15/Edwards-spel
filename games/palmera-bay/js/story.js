@@ -623,7 +623,7 @@ export class Story {
     const p = this.pos();
     let best = null, bd = 1e9;
     for (const q of this.g.planes.list) {
-      if (q.kind !== 'fighter' || q.state === 'off' || q.owner === 'enemy' || q.air || !q.root.visible) continue;
+      if (q.kind !== 'fighter' || q.state === 'off' || q.owner === 'enemy' || q.owner === 'net' || q.air || !q.root.visible) continue;
       const d = Math.hypot(q.x - p.x, q.z - p.z);
       if (d < bd) {
         bd = d;

@@ -197,6 +197,18 @@ Alla utom Palmera FM är riktiga radiostationer som spelas direkt över internet
 
 När någon pratar med dig, eller hörs i radion i ett uppdrag, blir musiken tystare. Volymen ändrar du med Music i menyn. Stänger du av *Radio in cars and planes* där börjar radion avstängd när du sätter dig i en bil eller ett flygplan, och då sätter du på den med R.
 
+## Spela tillsammans och chatta
+
+Alla som är i samma stad ser varandra: till fots, i bilar, flygplan, båtar och på tåget, med namn och hälsa ovanför huvudet och en turkos prick på kartan. Du väljer ditt namn på sidan där du väljer person.
+
+- Du kan skjuta, slå, köra på och spränga andra, och de tar skada. Den som blir slagen vaknar på sjukhuset som vanligt. Precis när man börjat eller vaknat har man en sköld (🛡️) i några sekunder. Den som har pausat (💤) kan inte skadas.
+- Skadas eller rasar ett hus så gör det det för alla, också för dem som kommer senare. Det byggs upp igen när ingen har varit nära på fem minuter.
+- **Chatten:** tryck Enter (eller ✍️ Chat på mobilen). Varje meddelande läses först av en AI via OpenRouter. Är det elakt skickas det inte, och du kan inte skriva på fem riktiga minuter. Att ladda om sidan hjälper inte. Kan AI:n inte svara skickas meddelandet inte alls. Namnen kontrolleras på samma sätt; tills det är klart heter man "Player 7".
+- Folket i staden, trafiken, polisen, vädret, klockan och berättelsens uppdrag är varje spelares egna.
+- Stäng av det i pausmenyn med "Play online with others". Utan servern fungerar spelet som vanligt, men man är ensam.
+
+Servern ligger i [`server/palmera-bay/`](../../server/palmera-bay/README.md) och måste startas en gång på Render (det står där hur). Adressen till den står i `js/config.js`.
+
 ## Gatulopp
 
 Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon Mile. Starten är en rosa ljuspelare mitt på gatan (🏁 på kartan, den närmaste syns alltid). Kör in i den med en bil och stanna. Bilen ställer in sig mot första kontrollen, och efter 3-2-1-GO! kör du mot klockan genom gula ljuspelare i korsningarna. Den blå pelaren visar kontrollen efter, och målet är grönt. Uppe på skärmen ser du kontrollerna, tiden, vilken medalj du fortfarande kan få och en pil mot nästa kontroll. Guld ger mest pengar ($360–$510 beroende på loppet), silver och brons mindre, och den som bara tar sig i mål får $40. Dina bästa tider sparas. Går du ur bilen eller tar det för lång tid är loppet slut, men du kan köra igen direkt (kör ut ur ljuspelaren och in igen).
@@ -252,6 +264,8 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/characters.js` – personerna du kan spela (kropp, ansikte, frisyr och tre uppsättningar kläder var) och personerna i berättelsen
 - `js/story.js` – berättelsen: de åtta uppdragen, samtalen och radion, målet på skärmen, ljuspelarna, Victors bil och flykt, MISSION PASSED och MISSION FAILED
 - `js/dogfight.js` – flygvapnet: fientliga jaktplan som jagar dig, kanoner, robotar med låsning, facklor och siktet och rutorna på skärmen
+- `js/online.js` – de andra spelarna: kopplingen till servern, att visa dem och deras fordon, skott, träffar, explosioner och husen som är nere för alla
+- `js/chat.js` – chatten: rutan, raderna och klockan när man inte får skriva
 - `js/fx.js` – effekter: mynningsflammor, kulor, gnistor, damm, stänk, rök, eld, explosioner och blod (mjuka partiklar som alltid är vända mot kameran, och märken på marken, med texturer som ritas när spelet startar)
 - `js/env.js` – himmel, sol, måne, dimma och hav
 - `js/weather.js` – vädret: moln, regn, blöta gator, blixtar och åska
@@ -269,7 +283,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=28`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=29`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

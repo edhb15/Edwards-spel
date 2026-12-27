@@ -94,7 +94,7 @@ function frame(fwd, upHint = UPV) {
 const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const local = (out, pos, q, off) => out.set(off[0], off[1], off[2]).applyQuaternion(q).add(pos);
 // what a bullet throws up where it lands: sparks off metal, dust off the rest
-const impactKind = (k) => (k === 'car' || k === 'heli' || k === 'plane' || k === 'prop' ? 'car' : k);
+const impactKind = ({ kind: k, ride }) => (ride || k === 'car' || k === 'heli' || k === 'plane' || k === 'prop' ? 'car' : k === 'player' ? 'person' : k);
 
 // ------------------------------------------------------------------ the arsenal
 export class Arsenal {
@@ -156,6 +156,8 @@ export class Arsenal {
     this.aimTarget = null;
     this.time = 0;
     this.pickups = [];
+    this.peers = []; // the other players (online.js)
+    this.onPeerHit = this.onShot = this.onShell = null;
     this.onPlayerHit = this.onCrime = this.onKO = this.onPickup = this.onExplode = this.onBlast = null;
   }
 
@@ -461,6 +463,15 @@ export class Arsenal {
       const ph = this.props.cast(o, d, best.t);
       if (ph && ph.t < best.t) best = ph;
     }
+    // other players, and what they ride in
+    if (best.obj && best.obj.net) best = { ...best, kind: best.obj.peer ? 'player' : 'world', ride: true, obj: best.obj.peer };
+    if (people)
+      for (const n of this.peers) {
+        if (!n.body) continue;
+        const low = n.state === 'lie' || n.state === 'swim', H = low ? 0.7 : n.state === 'sit' ? 1.3 : n.h.dims.H, y = n.state === 'swim' ? n.y + 1 : n.y;
+        const t = this.hitCylinder(o, d, n.x, n.z, n.onDeck ? 1.1 : low ? 0.55 : 0.34, y, y + (n.onDeck ? 2.6 : H), best.t);
+        if (t !== null) best = { t, kind: 'player', obj: n, nx: -d.x, ny: 0, nz: -d.z };
+      }
     return best;
   }
   // damage to whatever the player rides in
@@ -522,7 +533,7 @@ export class Arsenal {
       const t = c ? null : this.assist(o, d, range, player);
       if (c) this.aimPoint.set(c.x, c.y + 0.8, c.z);
       else if (t) {
-        this.aimTarget = t;
+        this.aimTarget = t.peer ? null : t;
         this.aimPoint.set(t.x, t.y + (t.state === 'sit' ? 0.9 : t.state === 'cower' ? 0.7 : t.h.dims.H * 0.72), t.z);
       }
     }
@@ -558,8 +569,8 @@ export class Arsenal {
   }
   assist(o, d, range, player) {
     let best = null, bs = 1e9;
-    for (const n of this.people.active) {
-      if (n.state === 'off' || n.state === 'ko' || (n.unit || null) !== (player.unit || null)) continue;
+    for (const n of [...this.people.active, ...this.peers]) {
+      if (n.peer ? !n.body || n.shield : n.state === 'off' || n.state === 'ko' || (n.unit || null) !== (player.unit || null)) continue;
       const dx = n.x - player.x, dz = n.z - player.z, dist = Math.hypot(dx, dz);
       if (dist > Math.min(range, 45) || dist < 0.5) continue;
       const fx = n.x - o.x, fz = n.z - o.z, fl = Math.hypot(fx, fz);
@@ -737,8 +748,8 @@ export class Arsenal {
     // who is right in front of you?
     const fx = Math.sin(P.dir), fz = Math.cos(P.dir);
     let best = null, bd = 1.45;
-    for (const n of this.people.active) {
-      if (n.state === 'off' || n.state === 'ko' || (n.unit || null) !== (P.unit || null)) continue;
+    for (const n of [...this.people.active, ...this.peers]) {
+      if (n.peer ? !n.body : n.state === 'off' || n.state === 'ko' || (n.unit || null) !== (P.unit || null)) continue;
       const dx = n.x - P.x, dz = n.z - P.z, d = Math.hypot(dx, dz);
       if (d < bd && (dx * fx + dz * fz) / (d || 1) > 0.45 && Math.abs(n.y - P.y) < 1) {
         bd = d;
@@ -749,6 +760,13 @@ export class Arsenal {
     if (!best) return;
     const n = best;
     setTimeout(() => {
+      if (n.peer) {
+        if (this.sound) this.sound.punch();
+        this.fx.impact(n.x - fx * 0.2, n.y + 1.45, n.z - fz * 0.2, -fx, 0, -fz, 'person');
+        if (this.onPeerHit) this.onPeerHit(n, GUNS.fists.dmg, fx, fz);
+        if (this.onCrime) this.onCrime('punch');
+        return;
+      }
       if (n.state === 'ko' || !n.active) return;
       const r = this.people.punched(n, fx, fz, GUNS.fists.dmg);
       if (this.sound) this.sound.punch();
@@ -802,13 +820,19 @@ export class Arsenal {
     const P = ctx.player, G = GUNS.bat;
     const fx = Math.sin(P.dir), fz = Math.cos(P.dir);
     const hits = [];
-    for (const n of this.people.active) {
-      if (n.state === 'off' || n.state === 'ko' || (n.unit || null) !== (P.unit || null)) continue;
+    for (const n of [...this.people.active, ...this.peers]) {
+      if (n.peer ? !n.body : n.state === 'off' || n.state === 'ko' || (n.unit || null) !== (P.unit || null)) continue;
       const dx = n.x - P.x, dz = n.z - P.z, d = Math.hypot(dx, dz);
       if (d < G.reach && (dx * fx + dz * fz) / (d || 1) > 0.25 && Math.abs(n.y - P.y) < 1) hits.push([d, n]);
     }
     hits.sort((a, b) => a[0] - b[0]);
     for (const [, n] of hits.slice(0, 2)) {
+      if (n.peer) {
+        this.fx.impact(n.x - fx * 0.25, n.y + 1.3, n.z - fz * 0.25, -fx, 0, -fz, 'person');
+        if (this.onPeerHit) this.onPeerHit(n, G.dmg, fx, fz);
+        if (this.onCrime) this.onCrime('punch');
+        continue;
+      }
       const r = this.people.punched(n, fx, fz, G.dmg);
       this.fx.impact(n.x - fx * 0.25, n.y + 1.3, n.z - fz * 0.25, -fx, 0, -fz, 'person');
       if (this.onCrime) this.onCrime(n.kind === 'police' ? (r === 'ko' ? 'copko' : 'hitcop') : r === 'ko' ? 'ko' : 'punch', n);
@@ -842,7 +866,16 @@ export class Arsenal {
     const v = G.speed;
     // (fired from a car: it has the car's speed too, and flies clear of it)
     const cx = from ? Math.sin(from.h) * from.v : 0, cz = from ? Math.cos(from.h) * from.v : 0;
-    this.shells.push({ from, kind, x: mz.x, y: mz.y, z: mz.z, vx: dir.x * v + cx, vy: dir.y * v + (kind === 'grenade' ? 2.2 : 0), vz: dir.z * v + cz, t: 0, mesh, smokeT: 0, bounced: 0 });
+    const s = { from, kind, x: mz.x, y: mz.y, z: mz.z, vx: dir.x * v + cx, vy: dir.y * v + (kind === 'grenade' ? 2.2 : 0), vz: dir.z * v + cz, t: 0, mesh, smokeT: 0, bounced: 0 };
+    this.shells.push(s);
+    if (this.onShell) this.onShell(s);
+  }
+  // one that another player fired: you see it fly (the bang comes from them)
+  ghostShell(kind, x, y, z, vx, vy, vz, from) {
+    const mesh = new THREE.Mesh(this.shellGeo[kind], this.mat);
+    mesh.position.set(x, y, z);
+    this.scene.add(mesh);
+    this.shells.push({ ghost: true, from, kind, x, y, z, vx, vy, vz, t: 0, mesh, smokeT: 0, bounced: 0 });
   }
   stepShells(dt, ctx) {
     for (let i = this.shells.length - 1; i >= 0; i--) {
@@ -867,7 +900,7 @@ export class Arsenal {
       let boom = false;
       if (hit.kind) {
         const hx = s.x + _rd.x * hit.t, hy = s.y + _rd.y * hit.t, hz = s.z + _rd.z * hit.t;
-        if (s.kind === 'rocket' || hit.kind === 'person' || hit.kind === 'car' || hit.kind === 'heli' || hit.kind === 'plane' || hit.kind === 'water') {
+        if (s.kind === 'rocket' || hit.kind === 'person' || hit.kind === 'player' || hit.kind === 'car' || hit.kind === 'heli' || hit.kind === 'plane' || hit.kind === 'water') {
           s.x = hx - _rd.x * 0.2;
           s.y = hy - _rd.y * 0.2;
           s.z = hz - _rd.z * 0.2;
@@ -907,7 +940,7 @@ export class Arsenal {
       if (boom) {
         this.scene.remove(s.mesh);
         this.shells.splice(i, 1);
-        this.blast(s.x, s.y, s.z, s.kind === 'rocket' ? 1.05 : 0.8, ctx, s.hit);
+        if (!s.ghost) this.blast(s.x, s.y, s.z, s.kind === 'rocket' ? 1.05 : 0.8, ctx, s.hit);
       }
     }
   }
@@ -970,6 +1003,7 @@ export class Arsenal {
     const spread = (ctx.wantAim || ctx.touch || ctx.drive ? G.spread : G.hip) * (1 + moving * 0.12) + this.spreadNow;
     this.spreadNow = Math.min(this.spreadNow + G.kick * 0.5, 0.06);
     let anyHit = false;
+    const ends = this.onShot && !G.proj ? [] : null; // (what the other players see of it)
     const crimes = new Set();
     // grenades and rockets fly on their own
     if (G.proj) {
@@ -992,14 +1026,20 @@ export class Arsenal {
       const hit = this.cast(mz, d, G.range, ctx.drive || null);
       const ex = mz.x + d.x * hit.t, ey = mz.y + d.y * hit.t, ez = mz.z + d.z * hit.t;
       if (i < 3 || hit.kind) this.fx.shot(mz.x, mz.y, mz.z, ex, ey, ez);
+      if (ends && ends.length < 3) ends.push([ex, ey, ez, hit.kind ? impactKind(hit) : null]);
       if (!hit.kind) continue;
-      this.fx.impact(ex, ey, ez, hit.nx, hit.ny, hit.nz, impactKind(hit.kind));
+      this.fx.impact(ex, ey, ez, hit.nx, hit.ny, hit.nz, impactKind(hit));
       if (hit.kind === 'person') {
         const n = hit.obj, res = this.people.hurt(n, G.dmg, d.x, d.z);
         if (!res) continue;
         anyHit = true;
         crimes.add(n.kind === 'police' ? (res === 'ko' ? 'copko' : 'shootcop') : res === 'ko' ? 'ko' : 'shoot');
         if (res === 'ko' && this.onKO) this.onKO(n);
+      } else if (hit.kind === 'player') {
+        anyHit = true;
+        if (this.onPeerHit) this.onPeerHit(hit.obj, G.dmg, d.x, d.z);
+        crimes.add('shoot');
+        if (hit.ride && this.sound) this.sound.ricochet(hit.t);
       } else if (hit.kind === 'car') {
         anyHit = true;
         this.cars.damage(hit.obj, G.dmg * 0.35);
@@ -1021,6 +1061,7 @@ export class Arsenal {
     const fwd = dir0;
     this.fx.muzzle(mz.x, mz.y, mz.z, fwd.x, fwd.y, fwd.z, G.pellets || G.proj === 'rocket' ? 2 : G.dmg > 60 ? 1.5 : 1);
     if (this.sound) this.sound.gun(this.cur, 0);
+    if (ends) this.onShot(this.cur, mz, ends);
     if (anyHit) this.hitT = 0.18;
     // recoil
     if (ctx.rig) {
@@ -1042,12 +1083,15 @@ export class Arsenal {
     const hit = this.cast(o, d, max, skip);
     if (!hit.kind) return hit;
     const ex = o.x + d.x * hit.t, ey = o.y + d.y * hit.t, ez = o.z + d.z * hit.t;
-    this.fx.impact(ex, ey, ez, hit.nx, hit.ny, hit.nz, impactKind(hit.kind));
+    this.fx.impact(ex, ey, ez, hit.nx, hit.ny, hit.nz, impactKind(hit));
     let crime = null;
     if (hit.kind === 'person') {
       const n = hit.obj, res = this.people.hurt(n, dmg, d.x, d.z);
       if (res) crime = n.kind === 'police' ? (res === 'ko' ? 'copko' : 'shootcop') : res === 'ko' ? 'ko' : 'shoot';
       if (res === 'ko' && this.onKO) this.onKO(n);
+    } else if (hit.kind === 'player') {
+      if (this.onPeerHit) this.onPeerHit(hit.obj, dmg, d.x, d.z);
+      crime = 'shoot';
     } else if (hit.kind === 'car') {
       this.cars.damage(hit.obj, dmg * 0.6);
       if (hit.obj.police) crime = 'shootcop';
@@ -1117,7 +1161,7 @@ export class Arsenal {
         if (this.onPlayerHit) this.onPlayerHit(2, o);
       } else if (this.onPlayerHit) this.onPlayerHit(7 + Math.random() * 3, o);
     } else if (res.kind) {
-      this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, res.nx, res.ny, res.nz, res.kind === 'person' ? 'ground' : impactKind(res.kind));
+      this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, res.nx, res.ny, res.nz, res.kind === 'person' ? 'ground' : impactKind(res));
       if (res.kind === 'car') this.cars.damage(res.obj, 3);
       else if (res.kind === 'plane') this.planes.damage(res.obj, 3);
       else if (res.kind === 'prop') this.props.hit(res.obj, d.x, d.z, 20, mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end);
@@ -1152,7 +1196,7 @@ export class Arsenal {
         if (this.onPlayerHit) this.onPlayerHit(2);
       } else if (this.onPlayerHit) this.onPlayerHit(9 + Math.random() * 4);
     } else if (res.kind) {
-      this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, res.nx, res.ny, res.nz, res.kind === 'person' ? 'ground' : impactKind(res.kind));
+      this.fx.impact(mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end, res.nx, res.ny, res.nz, res.kind === 'person' ? 'ground' : impactKind(res));
       if (res.kind === 'car') this.cars.damage(res.obj, 3);
       else if (res.kind === 'plane') this.planes.damage(res.obj, 3);
       else if (res.kind === 'prop') this.props.hit(res.obj, d.x, d.z, 20, mz.x + d.x * end, mz.y + d.y * end, mz.z + d.z * end);

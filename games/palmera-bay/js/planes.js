@@ -346,7 +346,7 @@ class Plane {
     if (this.gear) this.gear.visible = !this.gearUp;
     if (this.bombs) this.bombs.forEach((m, k) => (m.visible = k < this.ammo));
     if (this.flame) {
-      const k = this.throttle > 0.05 && (this.state === 'player' || this.owner === 'enemy') ? this.throttle : 0;
+      const k = this.throttle > 0.05 && (this.state === 'player' || this.owner === 'enemy' || this.owner === 'net') ? this.throttle : 0;
       this.flame.visible = k > 0;
       this.flame.scale.set(0.6 + k * 0.5, 0.6 + k * 0.5, 0.2 + k * k * 1.1);
     }
@@ -413,8 +413,15 @@ export class Planes {
       this.toGA(p);
     }
   }
+  // the plane another player flies (online.js moves it); like: a plane of the same kind and colours
+  netPlane(like) {
+    const p = new Plane(this, like.kind, like.look);
+    p.owner = 'net';
+    this.list.push(p);
+    return p;
+  }
   jets() {
-    return this.list.filter((p) => p.kind === 'jet');
+    return this.list.filter((p) => p.kind === 'jet' && p.owner !== 'net');
   }
   // a fighter for the air force to fly at you (dogfight.js flies it): one that is free, or a new one
   enemy() {
@@ -842,7 +849,7 @@ export class Planes {
     void ctx;
   }
   damage(q, dmg, ctx) {
-    if (q.state === 'off') return;
+    if (q.state === 'off' || q.owner === 'net') return; // (another player's: they get a message instead)
     // the air force's fighters: dogfight.js decides what a hit does to them
     if (q.owner === 'enemy') {
       if (this.onEnemyHit) this.onEnemyHit(q, dmg);
@@ -857,7 +864,7 @@ export class Planes {
   nearest(x, z, y = 0) {
     let best = null, bd = 1e9;
     for (const p of this.list) {
-      if (!p.root.visible || p.owner === 'player' || p.state === 'off' || p.air || Math.abs(p.v) > 3 || Math.abs(y - p.y) > 3) continue;
+      if (!p.root.visible || p.owner === 'player' || p.owner === 'net' || p.state === 'off' || p.air || Math.abs(p.v) > 3 || Math.abs(y - p.y) > 3) continue;
       // the door is at the front on the left
       const door = p.kind === 'jet' ? p.point(2.6, 0, 13, _p2) : p.kind === 'fighter' ? p.point(1.7, 0, 3.4, _p2) : p.point(1.1, 0, 0.8, _p2);
       const d = Math.hypot(door.x - x, door.z - z);
