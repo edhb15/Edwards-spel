@@ -9,6 +9,8 @@ På startskärmen väljer du först hur du vill spela:
 - **🦈 Story** – en kriminalhistoria i åtta uppdrag (se *Berättelsen* nedan). Stapeln på knappen visar hur långt du har kommit.
 - **🌴 Free Roam** – inga uppdrag, gör vad du vill i staden.
 
+Överst står **Rikaste mannen**: den som har flest rubiner av alla som spelar (se *Rubiner* nedan). Skriv ditt namn i rutan för att vara med.
+
 Sedan väljer du vem du är. Kameran vänder sig mot dig så att du ser personen du väljer. Det finns sex personer, var och en med tre olika kläder att välja mellan:
 
 | | Vem | Kläder |
@@ -177,6 +179,16 @@ Den som blir träffad för många gånger ramlar ihop och blir liggande en stund
 - **Köp ett hus:** ungefär vart tredje hus har en skylt med FOR SALE i trädgården (🏠 på kartan när du är nära). Gå fram till skylten och tryck E för att köpa huset. Priset beror på hur stort huset är och var det ligger: dyrast är det uppe i kullarna. Hemma vid sängen sover du gratis till nästa morgon (full hälsa, men inte om polisen jagar dig) och byter kläder gratis. Fritt spel börjar utanför ditt hus. Dina hus syns med 🏡 på kartan och sparas i webbläsaren. Vid skylten kan du sälja huset igen för halva priset.
 - **Köp en sportbil:** det finns sex bilhandlare i staden (🔑 på kartan, den närmaste även när den är långt bort). Prata med säljaren bakom disken och välj bil: Coral GT (170 km/h, $5 000), Marlin V8 (185 km/h, $9 000) eller Tormenta (200 km/h, $16 000). Välj sedan färg, ränder och om du vill ha racermotorn ($3 000), som gör att alla tre går i 200 km/h. Bilen i skyltfönstret ändras medan du väljer. Din bil står sedan vid trottoaren utanför (🚘 på kartan) och nära dig varje gång du börjar spela. Du kan äga fem bilar. Under *Your cars* hos vilken bilhandlare som helst kan du få en bil hämtad och lagad gratis, eller sälja den för halva priset.
 
+### Rubiner
+
+En rubin är värd $100 000, och den som har flest är *Rikaste mannen* på startskärmen. Så här får du rubiner:
+
+- **Hitta:** två rubiner ligger gömda i staden. När du är nära syns de som röda prickar på kartan. Var och en kan du bara ta en gång.
+- **Köp:** de två juvelerarna (💎 på kartan), Bay Jewellers och Royal Jewellers, säljer rubiner för $100 000 styck. Du kan köpa hur många du vill.
+- **Råna:** rikta ett vapen mot juveleraren så får du en rubin. Varje juvelerare kan du bara råna en gång, och efter det säljer den aldrig rubiner till dig igen.
+
+Rubinerna sparas i webbläsaren och syns i väskan. I Santa Marea finns inga juvelerare eller gömda rubiner.
+
 ## Radion i bilar och flygplan
 
 När du sätter dig i en bil eller ett flygplan sätts radion på, och nere till höger (uppe till vänster på mobilen) står det vilken station som spelar. Tryck R (📻 på mobilen) för nästa station och Shift R för att gå tillbaka. I ett stridsflygplan är det T i stället, eftersom R avfyrar en robot. Det finns nio lägen:
@@ -255,6 +267,7 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/police.js` – stjärnor, brott, polisjakter, poliser till fots (som kan skjuta, öppna dörrar, leta igenom hus och ta hissen efter dig), helikoptern och polisstationen
 - `js/guns.js` – alla vapens namn, egenskaper, priser och modeller (byggda av lådor, rör och koner), och bilderna av dem i menyn
 - `js/weapons.js` – vapnen: att sikta och skjuta, basebollträet, granater och raketer, träffar, pengarna, saker att plocka upp och sjukhuset
+- `js/rubies.js` – rubinerna: hur många du har, var de två är gömda och topplistan Rikaste mannen
 - `js/shop.js` – allt man kan köpa (vapen, mat, kläder, frisör, hotellrum och företag), lönen från företagen och rånen
 - `js/bag.js` – väskan: maten, medicinen och sakerna du bär på
 - `js/homes.js` – husen du kan köpa: skyltarna, priserna, att sova och byta kläder hemma och att sälja huset
@@ -283,7 +296,7 @@ Testa lokalt med valfri webbserver i repots rot och öppna `games/palmera-bay/in
 
 ## Uppdateringar
 
-Alla spelets filer laddas med ett versionsnummer (`?v=29`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
+Alla spelets filer laddas med ett versionsnummer (`?v=30`) i `index.html`, både i import-kartan, i skript-taggarna och i länken till stilmallen. Höj numret överallt när koden ändras. Annars kan webbläsaren blanda nya filer med gamla från sin cache (GitHub Pages låter webbläsare spara filer i 10 minuter), och spelet startar inte.
 
 ## Tack
 

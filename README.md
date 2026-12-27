@@ -47,6 +47,7 @@ Allt delat (boss, live-flöde, mysteriet, rum, dueller) sparas i **samma Supabas
 |---|---|
 | `u:play:<spel>` | Någon startade ett spel |
 | `u:time:<spel>` | 2 minuters speltid (skickas av spelen själva via `shared/eoj.js`; Skrämma läraren från sin `js/leaderboard.js`, Palmera Bay från `js/playtime.js`) → 100 skada |
+| `u:rubies:palmera` | Hur många rubiner någon har i Palmera Bay (Rikaste mannen på spelets startskärm, från `js/rubies.js`) |
 | `u:res:<topplista>` | Ett resultat i ett spel (skickas av spelen) → skada och duellresultat |
 | `u:boss-n:<nr>:<start>:<k/w>` | En ny boss har kommit (k = förra dog, w = förra vann) |
 | `u:mystery:<datum>` | Löste dagens mysterium (score = poäng) |

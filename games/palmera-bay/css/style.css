@@ -524,6 +524,22 @@ body.racing #topbar { visibility: hidden; }
 .cpanel .big { align-self: stretch; text-align: center; }
 .cstory { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; text-align: center; }
 .cstory button { border: 0; background: none; color: #fff; opacity: .7; text-decoration: underline; font-size: 13px; }
+/* the high score: whoever has the most rubies */
+#rich {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; text-align: left;
+  padding: 10px 18px; border-radius: 20px; border: 2px solid rgba(255,209,102,.75); color: #fff;
+  background: linear-gradient(135deg, rgba(90,10,34,.86), rgba(40,8,40,.86)); box-shadow: 0 8px 26px rgba(0,0,0,.35);
+}
+#rich .rgem { width: 44px; height: 44px; background: center / contain no-repeat; filter: drop-shadow(0 0 10px rgba(255,61,98,.8)); }
+#rich .rtext { display: flex; flex-direction: column; min-width: 130px; }
+#rich small { font-weight: 800; font-size: 13px; color: #ffd166; }
+#rich .rtext b { font-size: 22px; line-height: 1.15; }
+#rich.me .rtext b { color: #ffd166; }
+#rich .rme { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; max-width: 230px; }
+#rich form { display: flex; gap: 6px; }
+#richName { width: 130px; min-width: 0; padding: 6px 10px; border: 0; border-radius: 10px; font: inherit; font-size: 16px; -webkit-user-select: text; user-select: text; }
+#richName.wrong { outline: 3px solid #ff5a5a; }
+#rich button { padding: 6px 12px; border: 0; border-radius: 10px; background: #e0143c; color: #fff; font: inherit; font-size: 14px; font-weight: 700; }
 @media (max-width: 760px) and (orientation: portrait) {
   #title.char { background: linear-gradient(180deg, rgba(26,15,46,0) 35%, rgba(26,15,46,.7) 60%); }
   #tChar { align-items: stretch; justify-content: flex-end; }
@@ -535,6 +551,9 @@ body.racing #topbar { visibility: hidden; }
   .cbio { min-height: 0; font-size: 13px; }
 }
 @media (max-height: 500px) {
+  #rich { padding: 6px 14px; }
+  #rich .rgem { width: 32px; height: 32px; }
+  #rich .rtext b { font-size: 18px; }
   .modes { gap: 10px; }
   .mode { padding: 10px 14px 14px; width: min(280px, 46%); }
   .mode .mi { font-size: 34px; }
