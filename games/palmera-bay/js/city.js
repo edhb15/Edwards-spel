@@ -197,6 +197,7 @@ const STUCCO = AWAY ? ['#fbf6ea', '#f3dfb8', '#ffffff', '#e8c39a', '#f7efe0', '#
 const STATION_ROW = Math.round((-Z0) / PITCH), STATION_SKIP = 161;
 const REG = 252; // metres per drawing square (three blocks)
 const DEALERS = [[66, -68], [100, 212], [152, -380], [-268, 44], [65, 741], [-19, -741]]; // the houses with a car dealer downstairs
+const JEWELLERS = AWAY ? [] : [[40, -236], [205, 354]]; // the houses with a jeweller downstairs (only in Palmera Bay)
 const GUN_BLOCKS = AWAY ? ['7,1', '6,5', '4,9', '7,13', '2,16', '6,20', '3,24', '6,29'] : ['7,15', '5,12', '2,15', '6,17', '1,14', '6,7', '4,21', '3,19', '5,3', '4,26', '3,0', '3,29'];
 const DEALER_BLOCKS = ['7,3', '7,10', '3,14', '7,18', '7,25']; // where the gun shops are (block column, row)
 const INSTANCED = ['lamp', 'bench', 'bin', 'hydrant', 'signal', 'cafe', 'lounger', 'tree', 'palm0', 'palm1', 'palm2', 'palm3'];
@@ -911,6 +912,10 @@ export class City {
       return true;
     }
     return DEALERS.some(([x, z]) => x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1);
+  }
+  // the two jewellers: which of them (0 or 1) has its shop in this house, or -1
+  jewellerHere(L) {
+    return JEWELLERS.findIndex(([x, z]) => x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1);
   }
   // a few gun shops around town: one in each of these blocks, in the first row of shops built there
   gunShopHere(L) {

@@ -11,7 +11,7 @@ export const LOOT = {
   pizza: ['a slice of pizza', '🍕', 25], gelato: ['a gelato', '🍨', 15], books: ['a comic book', '📘'], flowers: ['a sunflower', '🌻'],
   arcade: ['a teddy bear', '🧸'], surf: ['some board wax', '🏄'], toys: ['a bouncy ball', '⚽'], pharmacy: ['a bottle of sunscreen', '🧴'],
   diner: ['a milkshake', '🥤', 20], juice: ['a smoothie', '🥤', 25], electronics: ['some headphones', '🎧'], cars: ['a toy car', '🏎️'], salon: ['a hairbrush', '💇'],
-  guns: ['a box of bullets', '📦'],
+  guns: ['a box of bullets', '📦'], jewels: ['a silver ring', '💍'],
 };
 const title = (s) => s.replace(/^(a pair of|a bottle of|a box of|a slice of|an?|some) /, '').replace(/^./, (c) => c.toUpperCase());
 

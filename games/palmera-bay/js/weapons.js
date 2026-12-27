@@ -9,6 +9,7 @@ import * as THREE from '../lib/three.min.js';
 import { GB, col } from './geo.js';
 import { B } from './human.js';
 import { clamp, damp, lerp, rng, store } from './util.js';
+import { RUBY_SPOTS } from './rubies.js';
 import { groundHeight, WATER_Y, onPier, X0, XE, Z0, ZE } from './city.js';
 import * as T from './textures.js';
 import { ORDER, SLOT, GUNS, PARTS, SPIN, gunGeometry, gunIcon, shellGeometry } from './guns.js';
@@ -41,6 +42,14 @@ function cashGeometry() {
   g.box(-0.24, -0.08, -0.12, 0.24, 0.08, 0.12, c, 0.5, { bottom: true });
   for (const y of [-0.04, 0.0, 0.04]) g.box(-0.245, y - 0.004, -0.125, 0.245, y + 0.004, 0.125, d, 0.5, { bottom: true });
   g.box(-0.05, -0.085, -0.125, 0.05, 0.085, 0.125, band, 0.5, { bottom: true });
+  return g.geometry();
+}
+
+// a cut ruby: a flat top, slanted sides and a point at the bottom
+function rubyGeometry() {
+  const g = new GB(true), at = (y) => new THREE.Matrix4().makeTranslation(0, y, 0);
+  g.addGeometry(new THREE.CylinderGeometry(0.15, 0.27, 0.12, 8), at(0.14), col('#ff4d6d'));
+  g.addGeometry(new THREE.CylinderGeometry(0.27, 0.01, 0.32, 8), at(-0.08), col('#d90f36'));
   return g.geometry();
 }
 
@@ -160,7 +169,7 @@ export class Arsenal {
   }
 
   init(ctx) {
-    Object.assign(this, ctx); // cars, people, police, player, sound
+    Object.assign(this, ctx); // cars, people, police, player, sound, rubies
     this.buildPickups();
     this.buildHospital();
   }
@@ -267,10 +276,12 @@ export class Arsenal {
       if (far(x, z) && !this.city.collide({ x, z }, 0.5, groundHeight(x, z))) spots.push([x, z]);
     }
     const ringTex = T.radial('rgba(255,255,255,1)');
-    const extra = { health: heartGeometry(), armor: armorGeometry(), cash: cashGeometry() };
-    const glowCol = { health: 0xff4f7a, armor: 0x3d8bff, cash: 0x4dff88 };
-    spots.forEach(([x, z], i) => {
-      const kind = kinds[i % kinds.length];
+    const extra = { health: heartGeometry(), armor: armorGeometry(), cash: cashGeometry(), ruby: rubyGeometry() };
+    const glowCol = { health: 0xff4f7a, armor: 0x3d8bff, cash: 0x4dff88, ruby: 0xff1f4b };
+    // and the hidden rubies you haven't found yet (these never come back)
+    const all = spots.map(([x, z], i) => ({ x, z, kind: kinds[i % kinds.length] }));
+    for (const s of RUBY_SPOTS) if (!this.rubies.found.includes(s.id)) all.push({ ...s, kind: 'ruby' });
+    all.forEach(({ x, z, kind, id }, i) => {
       const geo = this.geo[kind] || extra[kind];
       const item = new THREE.Mesh(geo, this.mat);
       const s = this.geo[kind] ? 2.1 : 1.15;
@@ -283,7 +294,7 @@ export class Arsenal {
       root.position.set(x, y, z);
       ring.position.y = 0.04;
       this.scene.add(root);
-      this.pickups.push({ kind, x, z, y, root, item, ring, on: true, t: 0, ph: i * 1.7 });
+      this.pickups.push({ kind, x, z, y, root, item, ring, on: true, t: 0, ph: i * 1.7, id });
     });
   }
   updatePickups(dt, P, live) {
@@ -291,7 +302,7 @@ export class Arsenal {
       const d = Math.abs(p.x - P.x) + Math.abs(p.z - P.z);
       if (!p.on) {
         p.t -= dt;
-        if (p.t <= 0 && d > 25) p.on = true;
+        if (p.t <= 0 && d > 25 && p.kind !== 'ruby') p.on = true;
       }
       p.root.visible = p.on && d < 160;
       if (!p.root.visible) continue;
@@ -316,6 +327,9 @@ export class Arsenal {
       const n = 10 * Math.round(6 + Math.random() * 14);
       this.addCash(n);
       msg = `+$${n} 💵`;
+    } else if (k === 'ruby') {
+      this.rubies.find(p.id);
+      msg = `You found a hidden ruby! 💎 You have ${this.rubies.count()}.`;
     } else {
       if (this.inv.guns[k]) return; // the shots never run out, so a second one is no use
       this.give(k);
@@ -323,14 +337,14 @@ export class Arsenal {
     }
     p.on = false;
     p.t = k === 'cash' ? 90 : 45;
-    if (this.sound) k === 'cash' ? this.sound.cash() : this.sound.pickup();
+    if (this.sound) k === 'cash' || k === 'ruby' ? this.sound.cash() : this.sound.pickup();
     if (this.onPickup) this.onPickup(msg);
   }
   radarDots(x, z) {
     const out = [];
     for (const p of this.pickups) {
       if (!p.on || this.inv.guns[p.kind] || Math.abs(p.x - x) > 120 || Math.abs(p.z - z) > 120) continue;
-      out.push({ x: p.x, z: p.z, dot: p.kind === 'health' ? '#ff4f7a' : p.kind === 'armor' ? '#3d8bff' : p.kind === 'cash' ? '#4dff88' : '#ffc93d', small: true });
+      out.push({ x: p.x, z: p.z, dot: p.kind === 'health' ? '#ff4f7a' : p.kind === 'armor' ? '#3d8bff' : p.kind === 'cash' ? '#4dff88' : p.kind === 'ruby' ? '#ff1f4b' : '#ffc93d', small: true });
     }
     return out;
   }

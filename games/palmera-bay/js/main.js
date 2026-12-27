@@ -27,6 +27,7 @@ import { loadBodyTemplate } from './body.js';
 import { Homes } from './homes.js';
 import { Dealer } from './dealer.js';
 import { LOOT } from './bag.js';
+import { Rubies, RUBY_ICON } from './rubies.js';
 import { setAniso, setTexScale } from './textures.js';
 import { clamp, lerp, smoothstep, store, nextFrame, dampAngle } from './util.js';
 import { tickPlayTime } from './playtime.js';
@@ -210,6 +211,7 @@ const railway = new Railway(city);
 new Hills(city); // the districts up on the hills
 const people = new People(scene, city, q);
 let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce, trains, boats;
+let rubies = null; // your rubies, and who has the most of them
 let dealer = null; // the car dealers and your sports cars
 let homes = null; // the houses you can buy
 let START = null; // where you begin (and come back to from the main menu)
@@ -324,7 +326,8 @@ async function boot() {
   fx = new FX(scene, { env, camera, q });
   fx.bloodOn = settings.blood !== false;
   arsenal = new Arsenal(scene, city, fx, q);
-  arsenal.init({ cars, people, police, player, sound });
+  rubies = new Rubies();
+  arsenal.init({ cars, people, police, player, sound, rubies });
   police.arsenal = arsenal;
   arsenal.planes = planes;
   arsenal.onVesselHit = (dmg) => hurtPlayer(dmg * 0.8);
@@ -340,13 +343,18 @@ async function boot() {
   MARKS.push({ x: -168, z: -2752, icon: '🏎️' });
   MARKS.push({ x: arsenal.hospital.x, z: arsenal.hospital.z, icon: '🏥' });
   // the gun shops (buy guns there – or rob them)
-  shops = new Shops({ arsenal, people, police, sound, ui, city });
+  shops = new Shops({ arsenal, people, police, sound, ui, city, rubies });
   hookShops();
   speedway.makeRivals(cars);
   races = new Races(scene, { ui, sound, arsenal, speedway });
   for (const U of Shops.gunShops(city)) {
     const p = U.F.p(U.door.dc, -2);
     GUN_MARKS.push({ x: p[0], z: p[1], icon: '🔫', local: true });
+  }
+  // the jewellers (always on the map, at the edge when they are far away)
+  for (const U of Shops.jewellers(city)) {
+    const p = U.F.p(U.door.dc, -2);
+    MARKS.push({ x: p[0], z: p[1], icon: '💎' });
   }
   // the air force (fighter jets that come after you) and the story
   airforce = new AirForce(scene, { planes, fx, sound, city, arsenal, camera });
@@ -526,9 +534,33 @@ function setupTitle() {
     b.onclick = () => pickChar(c.id, c.id === settings.char ? settings.outfit : 0, true);
     list.appendChild(b);
   }
+  // the high score: whoever has the most rubies
+  document.querySelector('#rich .rgem').style.backgroundImage = `url("${RUBY_ICON}")`;
+  const name = $id('richName');
+  name.value = rubies.name || '';
+  name.onkeydown = (e) => e.stopPropagation(); // (the keys are for your name, not for the game)
+  name.oninput = () => name.classList.remove('wrong');
+  $id('richForm').onsubmit = (e) => {
+    e.preventDefault();
+    if (!rubies.setName(name.value)) {
+      name.classList.add('wrong');
+      return sound.nope();
+    }
+    name.value = rubies.name;
+    name.blur();
+  };
+  rubies.onChange = drawRichest;
   refreshTitle();
 }
+function drawRichest() {
+  const R = rubies.richest(), gems = (n) => (n === 1 ? '1 ruby' : n.toLocaleString('en-US') + ' rubies');
+  $id('richWho').textContent = R ? R.name : 'Nobody yet';
+  $id('richN').textContent = R ? gems(R.n) : 'Find, buy or steal a ruby!';
+  $id('rich').classList.toggle('me', !!(R && R.me));
+  $id('richMe').textContent = R && R.me ? 'That\'s you! 👑' : rubies.n && !rubies.name ? `You have ${rubies.count()}. Write your name to join!` : `You have ${rubies.count()}`;
+}
 function refreshTitle() {
+  rubies.sync();
   const P = story.progress();
   $id('storyInfo').textContent = P.done >= P.total ? 'Story complete! 🎉 Play it again any time' : P.done ? `${P.done} of ${P.total} missions done` : `${P.total} missions · a crime story`;
   $id('storyBar').style.width = Math.round((P.done / P.total) * 100) + '%';
@@ -2219,4 +2251,4 @@ function sim(n, dt = 0.05) {
     demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { get trains() { return trains; }, get boats() { return boats; }, get vessel() { return vessel; }, get ticket() { return ticket; }, boardTrain, stealTrain, takeBoat, exitVessel, goAway, railway, port, scene, radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get dealer() { return dealer; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
+window.palmera = { get rubies() { return rubies; }, get trains() { return trains; }, get boats() { return boats; }, get vessel() { return vessel; }, get ticket() { return ticket; }, boardTrain, stealTrain, takeBoat, exitVessel, goAway, railway, port, scene, radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get dealer() { return dealer; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };

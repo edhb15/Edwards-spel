@@ -6,11 +6,13 @@
 // own everything is half price. Or pull a gun on the person behind the counter: their hands go up, the
 // alarm bell rings, the police are called, and if you keep your gun on them until the till is empty you
 // get the money (and in a gun shop a gun as well). A shop you robbed stays closed to you for a while.
+// The two jewellers sell rubies (rubies.js). You can rob each of them for a ruby once, and never shop there again.
 import { GUNS, PRICES, ORDER, SLOT } from './guns.js';
 import { store } from './util.js';
 import { money } from './homes.js';
 import { Bag } from './bag.js';
 import { cityKey } from './places.js';
+import { RUBY_PRICE, RUBY_ICON } from './rubies.js';
 
 const BIZ_KEY = cityKey('palmera:biz');
 
@@ -46,6 +48,7 @@ const SAY = {
   hello: ['Welcome! Take a look.', 'What can I get you?', 'Cash only, friend.', 'Hi there! Have a look around.'],
   helloGuns: ['Welcome to the gun shop! Take a look.', 'What can I get you?', 'Cash only, friend.'],
   helloCars: ['Welcome! Looking for something fast?', 'Feel free to drool on the paint.', 'Which one do you want to see your neighbours stare at?'],
+  helloJewels: ['Welcome! Our rubies are the finest on the coast.', 'Ah, a customer with taste! A ruby, perhaps?', 'Look all you like. Touch nothing.'],
   nervous: ['Make it quick, I can hear sirens…', 'I didn\'t see you, okay? What do you want?', 'Cops are looking for you, huh? Fine. Be quick.'],
   bought: ['Pleasure doing business!', 'Good choice!', 'Enjoy!', 'Come back soon!', 'Thank you!'],
   eat: ['Enjoy your meal!', 'Bon appétit!', 'Fresh and hot!', 'Enjoy!'],
@@ -59,12 +62,12 @@ const SAY = {
   again: ['YOU again?! Get out of my shop!', 'Not you again! The till is empty!', 'I already called the cops on you!'],
   laugh: ['Is that a joke? You need a real gun for that.', 'Ha! With your fists? Get out of here.'],
 };
-const ROB_TIME = 5, GUN_ROB_TIME = 6.5; // seconds to empty the till
+const ROB_TIME = 5, GUN_ROB_TIME = 6.5, JEWEL_ROB_TIME = 8; // seconds to empty the till
 const CLOSED = 150; // seconds a shop you robbed stays closed to you
 
 export class Shops {
   constructor(ctx) {
-    Object.assign(this, ctx); // arsenal, people, police, sound, ui, city
+    Object.assign(this, ctx); // arsenal, people, police, sound, ui, city, rubies
     this.time = 0;
     this.bag = new Bag(FOOD); // what you carry
     this.menu = null; // { U, clerk, list, sel, player, kind }
@@ -91,7 +94,7 @@ export class Shops {
     return null;
   }
   closed(U) {
-    return U && U.robbedT > this.time;
+    return !!U && (U.robbedT > this.time || this.rubies.wasRobbed(U));
   }
   mine(U) {
     return !!U && this.owned.has(U);
@@ -107,7 +110,7 @@ export class Shops {
     if (n.unit) {
       const U = n.unit;
       if (U !== player.unit || this.clerkOf(U) !== n) return null;
-      if (U.kind === 'shop') return U.sub === 'guns' ? 'guns' : U.sub === 'cars' ? 'cars' : FOOD[U.sub] ? 'food' : U.sub === 'boutique' || U.sub === 'salon' ? 'style' : BIZ[U.sub] ? 'biz' : null;
+      if (U.kind === 'shop') return U.sub === 'guns' ? 'guns' : U.sub === 'cars' ? 'cars' : U.sub === 'jewels' ? 'jewels' : FOOD[U.sub] ? 'food' : U.sub === 'boutique' || U.sub === 'salon' ? 'style' : BIZ[U.sub] ? 'biz' : null;
       if (U.kind === 'hotel') return 'hotel';
       if (U.kind === 'office') return 'biz';
       return null;
@@ -118,6 +121,7 @@ export class Shops {
   static promptFor(kind, U) {
     if (kind === 'guns') return 'Buy guns 🛒';
     if (kind === 'cars') return 'Buy a sports car 🏎️';
+    if (kind === 'jewels') return 'Buy rubies 💎';
     if (kind === 'food') return U && U.sub === 'pharmacy' ? 'Buy medicine 💊' : 'Order food 🍔';
     if (kind === 'style') return U.sub === 'salon' ? 'Get a haircut 💇' : 'Buy clothes 👕';
     if (kind === 'hotel') return 'Reception 🛎️';
@@ -133,6 +137,8 @@ export class Shops {
         list.push({ id: k, type: 'gun', name: GUNS[k].name, price: Math.round(PRICES[k] * off), icon: this.arsenal.icons[k], key: SLOT[k] });
       list.push({ id: 'armor', type: 'armor', bag: 'armor', ...EXTRAS.armor, price: Math.round(EXTRAS.armor.price * off), emoji: EXTRAS.armor.icon });
       list.push({ id: 'health', type: 'heal', bag: 'medkit', hp: 100, med: true, ...EXTRAS.health, price: Math.round(EXTRAS.health.price * off), emoji: EXTRAS.health.icon });
+    } else if (kind === 'jewels') {
+      list.push({ id: 'ruby', type: 'ruby', name: 'Ruby', price: RUBY_PRICE, icon: RUBY_ICON, desc: 'be the richest' });
     } else if (kind === 'food') {
       const med = U && U.sub === 'pharmacy';
       for (const [id, name, emoji, price, hp] of FOOD[U ? U.sub : 'truck']) list.push({ id, type: 'heal', bag: `${U ? U.sub : 'truck'}.${id}`, name, emoji, price: Math.max(1, Math.round(price * off)), hp, med, desc: `+${hp} ❤️` });
@@ -177,7 +183,7 @@ export class Shops {
   openMenu(U, clerk, player, kind) {
     if (U && this.closed(U)) {
       this.people.say(clerk, pick(SAY.again), 3);
-      this.ui.toast('They won\'t sell you anything – you just robbed them! Come back later.', 3);
+      this.ui.toast(this.rubies.wasRobbed(U) ? 'You robbed this jeweller. They will never sell you a ruby again!' : 'They won\'t sell you anything – you just robbed them! Come back later.', 3);
       this.sound.nope();
       return false;
     }
@@ -187,13 +193,13 @@ export class Shops {
     const sel = list.findIndex((it) => !this.state(it, player) && it.type !== 'armor' && it.type !== 'biz');
     this.menu = { U, clerk, list, sel: Math.max(0, sel), player, kind };
     const own = this.mine(U);
-    const say = own ? SAY.owner : this.police.stars > 0 ? SAY.nervous : kind === 'guns' ? SAY.helloGuns : kind === 'cars' ? SAY.helloCars : null;
+    const say = own ? SAY.owner : this.police.stars > 0 ? SAY.nervous : kind === 'guns' ? SAY.helloGuns : kind === 'cars' ? SAY.helloCars : kind === 'jewels' ? SAY.helloJewels : null;
     this.people.say(clerk, say ? pick(say) : this.people.contextLine ? this.people.contextLine(clerk, {}) : pick(SAY.hello), 2.8);
     clerk.lookT = 8;
     clerk.lookAt = player;
     const title = U ? U.name : 'Food truck';
     this.ui.shop({ ...this.menu, title, own }, (i) => this.buy(i), () => this.closeMenu(), (it) => this.state(it, player), this.arsenal.cash);
-    this.ui.shopMsg(own ? 'This place is yours – everything is half price! 💼' : kind === 'guns' && this.police.stars > 0 ? 'The clerk looks nervous… but sells.' : '');
+    this.ui.shopMsg(own ? 'This place is yours – everything is half price! 💼' : kind === 'guns' && this.police.stars > 0 ? 'The clerk looks nervous… but sells.' : kind === 'jewels' ? `You have ${this.rubies.count()}. 💎` : '');
     if (kind === 'cars') this.dealer.open(this.menu);
     this.sound.click(0.6);
     if (this.onOpen) this.onOpen();
@@ -249,6 +255,7 @@ export class Shops {
     const A = this.arsenal, list = [];
     for (const t of this.story ? this.story.carrying() : []) list.push({ type: 'story', ...t });
     for (const k of ORDER) if (k !== 'fists' && A.has(k)) list.push({ id: k, type: 'gun', name: GUNS[k].name, icon: A.icons[k] });
+    if (this.rubies.n) list.push({ id: 'ruby', type: 'ruby', name: 'Ruby', icon: RUBY_ICON, desc: `worth ${money(RUBY_PRICE)}` });
     for (const t of this.bag.list()) list.push({ type: 'thing', ...t, desc: t.hp ? `+${t.hp} ❤️` : t.armor ? 'put it on' : t.wear ? 'wear them' : 'souvenir' });
     if (!list.length) list.push({ type: 'none', name: 'Empty', emoji: '🎒' });
     return list;
@@ -256,7 +263,7 @@ export class Shops {
   openBag(player, sel = 0) {
     const list = this.bagItems();
     this.menu = { bag: true, U: null, list, sel: Math.min(sel, list.length - 1), player, kind: 'bag' };
-    const label = (it) => (it.type === 'gun' ? (this.arsenal.cur === it.id ? 'In hand ✓' : `Key ${SLOT[it.id]}`) : it.type === 'thing' ? `× ${this.bag.count(it.id)}` : it.type === 'story' ? 'Mission' : '–');
+    const label = (it) => (it.type === 'gun' ? (this.arsenal.cur === it.id ? 'In hand ✓' : `Key ${SLOT[it.id]}`) : it.type === 'thing' ? `× ${this.bag.count(it.id)}` : it.type === 'ruby' ? `× ${this.rubies.n.toLocaleString('en-US')}` : it.type === 'story' ? 'Mission' : '–');
     this.ui.shop({ ...this.menu, title: 'Your bag 🎒' }, (i) => this.buy(i), () => this.closeMenu(), label, this.arsenal.cash);
     if (this.onOpen) this.onOpen();
   }
@@ -268,6 +275,7 @@ export class Shops {
     };
     let msg;
     if (it.type === 'none') return no('Buy or grab something in the shops and it ends up here.');
+    if (it.type === 'ruby') return no('Beautiful! The one with the most rubies is Rikaste mannen on the start page. 💎');
     if (it.type === 'story') return no(`You need this for the mission: it is ${it.desc}.`);
     if (it.type === 'gun') {
       this.arsenal.select(it.id);
@@ -333,6 +341,9 @@ export class Shops {
     if (it.type === 'gun') {
       this.arsenal.give(it.id);
       msg = `You bought a ${it.name}! It's in your hand (${it.key}). ${it.id === 'bat' ? '⚾' : '🔫'}`;
+    } else if (it.type === 'ruby') {
+      this.rubies.add();
+      msg = `You bought a ruby! 💎 You have ${this.rubies.count()}.`;
     } else if ((it.type === 'armor' && P.armor >= 100) || (it.type === 'heal' && P.hp >= 100)) {
       this.bag.add(it.bag);
       msg = `${it.name} ${it.emoji} – in your bag for later (${this.bag.count(it.bag)}) 🎒`;
@@ -417,7 +428,7 @@ export class Shops {
     }
     if (this.closed(U)) {
       this.people.say(clerk, pick(SAY.again), 3);
-      this.ui.toast('This till is empty. Come back later.', 2.2);
+      this.ui.toast(this.rubies.wasRobbed(U) ? 'You can only rob a jeweller once.' : 'This till is empty. Come back later.', 2.2);
       return;
     }
     if (this.arsenal.gun.melee) {
@@ -425,8 +436,8 @@ export class Shops {
       return;
     }
     this.closeMenu();
-    const gun = U.sub === 'guns';
-    this.rob = { U, clerk, gun, t: 0, need: gun ? GUN_ROB_TIME : ROB_TIME, lineT: 2.2, away: 0 };
+    const gun = U.sub === 'guns', jewels = U.sub === 'jewels';
+    this.rob = { U, clerk, gun, jewels, t: 0, need: gun ? GUN_ROB_TIME : jewels ? JEWEL_ROB_TIME : ROB_TIME, lineT: 2.2, away: 0 };
     clerk.state = 'handsup';
     clerk.t = 999;
     clerk.scared = true;
@@ -434,7 +445,7 @@ export class Shops {
     this.people.say(clerk, pick(SAY.start), 2.4);
     // everybody else in the shop ducks
     this.people.panic(clerk.x, clerk.z, 14, U);
-    this.police.crime(gun ? 'gunrobbery' : 'robbery', player.x, player.z);
+    this.police.crime(gun ? 'gunrobbery' : jewels ? 'jewelrobbery' : 'robbery', player.x, player.z);
     this.sound.bell(7);
     this.ui.toast('Keep your gun on them while they empty the till!', 3);
   }
@@ -464,7 +475,7 @@ export class Shops {
       R.lineT = 2.2 + Math.random();
       this.people.say(c, pick(ok ? SAY.during : SAY.start), 2);
     }
-    this.ui.robbery(R.t / R.need, ok ? (R.gun ? 'Emptying the till… 💵🔫' : 'Emptying the till… 💵') : armed ? 'Get closer!' : 'Point a gun at them!');
+    this.ui.robbery(R.t / R.need, ok ? (R.gun ? 'Emptying the till… 💵🔫' : R.jewels ? 'Emptying the glass case… 💎' : 'Emptying the till… 💵') : armed ? 'Get closer!' : 'Point a gun at them!');
     if (R.t >= R.need) this.endRobbery(true);
   }
   endRobbery(win, msg) {
@@ -481,6 +492,7 @@ export class Shops {
     const cash = 10 * Math.round(R.gun ? 55 + Math.random() * 55 : 14 + Math.random() * 26);
     this.arsenal.addCash(cash);
     let got = null;
+    if (R.jewels) this.rubies.rob(R.U); // (once and for all)
     if (R.gun) {
       // and a gun from behind the counter (one you don't have yet)
       const left = ORDER.filter((k) => PRICES[k] && !this.arsenal.has(k));
@@ -492,7 +504,7 @@ export class Shops {
     this.arsenal.save();
     this.people.say(c, pick(SAY.done), 2.4);
     this.sound.cash();
-    this.ui.toast(got ? `You got $${cash} and a ${GUNS[got].name}! (${SLOT[got]}) 💵🔫` : `You got $${cash}! 💵`, 3.4);
+    this.ui.toast(R.jewels ? `You got a ruby and $${cash}! 💎 You have ${this.rubies.count()}.` : got ? `You got $${cash} and a ${GUNS[got].name}! (${SLOT[got]}) 💵🔫` : `You got $${cash}! 💵`, 3.4);
     if (this.onDone) this.onDone(R.U, cash, got);
   }
 
@@ -529,6 +541,10 @@ export class Shops {
         this.startRobbery(U, n, player);
       }
     } else this.aimT = Math.max(0, this.aimT - dt * 2);
+  }
+  // the jewellers (for the map)
+  static jewellers(city) {
+    return city.units.filter((U) => U.kind === 'shop' && U.sub === 'jewels');
   }
   // the gun shops (for the map)
   static gunShops(city) {
