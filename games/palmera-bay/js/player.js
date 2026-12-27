@@ -367,7 +367,7 @@ export class CameraRig {
     const manual = input.lookX !== 0 || input.lookY !== 0;
     const zoom = clamp(this.fov / 55, 0.2, 1); // slower to turn while looking through a scope
     this.yaw -= input.lookX * 0.0024 * sens * zoom;
-    this.pitch = clamp(this.pitch + input.lookY * 0.0024 * sens * invert * zoom, target.plane ? -0.55 : -1.5, 1.15); // (-1.5: straight up at the sky)
+    this.pitch = clamp(this.pitch + input.lookY * 0.0024 * sens * invert * zoom, target.plane ? -0.55 : -1.5, target.cabin ? 0.9 : 1.15); // (-1.5: straight up at the sky)
     if (manual) this.lastManual = time;
     if (input.wheel) {
       if (target.plane) this.planeZoom = clamp((this.planeZoom || 1) + input.wheel * 0.06, 0.5, 2);
@@ -375,7 +375,15 @@ export class CameraRig {
       else this.dist = clamp(this.dist + input.wheel * 0.4, 1.8, 8);
     }
     let dist, fov;
-    if (target.plane) {
+    if (target.cabin) {
+      // from a seat in the train, looking out
+      const c = target.cabin;
+      this.pivot.set(c.x, c.y + target.eye, c.z);
+      this.pivotJump = false;
+      dist = 0.06;
+      this.cur = 0.06;
+      fov = 66;
+    } else if (target.plane) {
       // behind and a little above the plane, swinging round with it
       const P = target.plane, S = P.spec;
       _t.set(P.x, P.y + S.mid + S.L * 0.1, P.z);
@@ -485,7 +493,7 @@ export class CameraRig {
     // keep the camera out of buildings
     _o.copy(this.pivot);
     const hit = this.city.raycast(_o, _d, dist + 0.3);
-    const want = Math.max(lerp(0.6, 0.08, this.scopeW || 0), Math.min(dist, hit - 0.35));
+    const want = target.cabin ? dist : Math.max(lerp(0.6, 0.08, this.scopeW || 0), Math.min(dist, hit - 0.35));
     this.cur = want < this.cur ? damp(this.cur, want, 25, dt) : damp(this.cur, want, 3, dt);
     const cam = this.camera;
     cam.position.copy(this.pivot).addScaledVector(_d, this.cur);

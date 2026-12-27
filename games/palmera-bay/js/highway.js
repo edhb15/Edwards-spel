@@ -9,7 +9,8 @@ import * as T from './textures.js';
 import { GB, col, lean, place, setGround } from './geo.js';
 import { ground } from './terrain.js';
 import { lerp } from './util.js';
-import { HWY, CROSS, LINKS, hwFrame, hwDist, hwDeckY, sandH, roadX, BEACH_X } from './city.js';
+import { local } from './places.js';
+import { HWY, CROSS, LINKS, hwFrame, hwDist, hwDeckY, sandH, roadX, BEACH_X, HARBOR_BRIDGE, onRail } from './city.js';
 import { RIBBONS, AVENUES, deckAt, nearRibbon, joined } from './roads.js';
 
 const land = (x, z) => (x > BEACH_X ? sandH(x) : ground(x, z));
@@ -96,7 +97,8 @@ export class Highway {
   // may a pillar stand here? (not on a road below)
   clear(x, z, y, R) {
     for (const [dx, dz] of [[0, 0], [1.9, 0], [-1.9, 0], [0, 1.9], [0, -1.9]]) {
-      if (Math.abs(hwDist(x + dx, z + dz)) < HWY.HW && y - hwDeckY(x) > 2) return false;
+      if (Math.abs(hwDist(x + dx, z + dz)) < HWY.HW && y - hwDeckY(x, z) > 2) return false;
+      if (onRail(x + dx, z + dz, -0.5)) return false;
       if (deckAt(x + dx, z + dz, y - 2.4, R) !== null) return false;
       if (LINKS.some((L) => x + dx > L.x0 && x + dx < L.x1 && z + dz > L.z0 && z + dz < L.z1)) return false;
     }
@@ -125,10 +127,10 @@ export class Highway {
     const G = this.gaps(F), gap = (i, d) => G.some((g) => Math.min(Math.abs(i - g), n - Math.abs(i - g)) <= d);
     const P = (i, o, dy = 0) => {
       const f = F[i % n], x = f.x + f.nx * o;
-      return [x, hwDeckY(f.x) + dy, f.z + f.nz * o];
+      return [x, hwDeckY(f.x, f.z) + dy, f.z + f.nz * o];
     };
     for (let i = 0; i < n; i++) {
-      const j = i + 1, f = F[i], y = hwDeckY(f.x), y2 = hwDeckY(F[j % n].x), up = Math.max(y, y2) > 0.35;
+      const j = i + 1, f = F[i], y = hwDeckY(f.x, f.z), y2 = hwDeckY(F[j % n].x, F[j % n].z), up = Math.max(y, y2) > 0.35;
       // the deck
       const s0 = i * 0.8, s1 = j * 0.8;
       this.road.quad(P(i, -HW), P(j, -HW), P(j, HW), P(i, HW), UP, [-HW / 10, s0], [-HW / 10, s1], [HW / 10, s1], [HW / 10, s0]);
@@ -152,7 +154,7 @@ export class Highway {
         for (const s of [-1, 1]) this.face(this.conc, P(i, s * HW), P(j, s * HW), b0, y, b1, y2, f.nx * s, f.nz * s, C_.dark);
         if (!onLand) {
           this.conc.face(P(i, -HW, -1.4), P(j, -HW, -1.4), P(j, HW, -1.4), P(i, HW, -1.4), [0, -1, 0], C_.dark);
-          if (i % 4 === 0) this.pillars({ x: f.x, z: f.z, nx: f.nx, nz: f.nz, hx: -f.nz, hz: f.nx }, [-HW + 3.5, -3, 3, HW - 3.5], b0);
+          if (i % 4 === 0 && !(f.x > 500 && Math.abs(f.z - HARBOR_BRIDGE.z) < 74)) this.pillars({ x: f.x, z: f.z, nx: f.nx, nz: f.nz, hx: -f.nz, hz: f.nx }, [-HW + 3.5, -3, 3, HW - 3.5], b0);
         }
       }
       // tall lights on the barrier, one arm over each carriageway (not under a bridge)
@@ -349,7 +351,7 @@ export class Highway {
       panel(0, y, 704, H);
       g.textAlign = 'left';
       g.font = 'bold 60px Arial, sans-serif';
-      g.fillText(text, 30, y + (n ? 50 : 66), 540);
+      g.fillText(local(text), 30, y + (n ? 50 : 66), 540);
       if (n) {
         g.font = 'bold 32px Arial, sans-serif';
         g.fillText('EXIT ' + n, 32, y + 100);
@@ -403,7 +405,7 @@ export class Highway {
         const on = nearRibbon(x - hz * edge, z + hx * edge, 1.2);
         if (!on || on.R.cross) break;
       }
-      const road = ring ? hwDeckY(x) : nearRibbon(x, z, 1)?.y ?? p.y;
+      const road = ring ? hwDeckY(x, z) : nearRibbon(x, z, 1)?.y ?? p.y;
       gantry(x, road, z, hx, hz, ring ? 0.75 : 0.7, edge, ring ? 8.2 : 5.2, k);
       const t = (this.tips || []).find((q) => q.R === R);
       if (t) {

@@ -6,13 +6,14 @@ import * as T from './textures.js';
 import { GB, col, lean, place, setGround } from './geo.js';
 import { clamp, damp, lerp, rng } from './util.js';
 import { ribbon } from './roads.js';
+import { local } from './places.js';
 
 const Y = 0.05, W = 6.5, STEP = 5; // height, half the width, metres between the points of the line
 // the way round, clockwise from the start straight
 const CORNERS = [
-  [40, -2560], [-60, -2560], [-200, -2560], [-380, -2560], [-560, -2560], [-655, -2580], [-700, -2650], [-670, -2725], [-580, -2745], [-500, -2700], [-420, -2665], [-345, -2700],
-  [-345, -2790], [-430, -2840], [-470, -2900], [-400, -2955], [-250, -2955], [-60, -2950], [60, -2925], [95, -2850], [40, -2790],
-  [-70, -2765], [-90, -2695], [-10, -2665], [90, -2670], [150, -2640], [145, -2580], [100, -2560],
+  [40, -2812], [-60, -2812], [-200, -2812], [-380, -2812], [-560, -2812], [-655, -2832], [-700, -2902], [-670, -2977], [-580, -2997], [-500, -2952], [-420, -2917], [-345, -2952],
+  [-345, -3042], [-430, -3092], [-470, -3152], [-400, -3207], [-250, -3207], [-60, -3202], [60, -3177], [95, -3102], [40, -3042],
+  [-70, -3017], [-90, -2947], [-10, -2917], [90, -2922], [150, -2892], [145, -2832], [100, -2812],
 ];
 const LINE_X = -150; // the start line
 export const LAPS = 3;
@@ -139,9 +140,9 @@ export class Speedway {
     this.paddock(tar, mark, trim, white, r);
     setGround(null);
     // two grandstands on the inside of the start straight, one by the first bend
-    this.stand(trim, -330, -212, -2576, -1, r);
-    this.stand(trim, -192, -74, -2576, -1, r);
-    this.stand(trim, -560, -440, -2543, 1, r);
+    this.stand(trim, -330, -212, -2828, -1, r);
+    this.stand(trim, -192, -74, -2828, -1, r);
+    this.stand(trim, -560, -440, -2795, 1, r);
     // floodlights
     for (let i = 6; i < N; i += 14) {
       const o = out * (W + (this.pitSide(i) ? 3.2 : 11)), p = pt(i, o);
@@ -165,7 +166,7 @@ export class Speedway {
   // beside the pits (there the wall stands close to the track)
   pitSide(i) {
     const p = this.pts[(i + this.N) % this.N];
-    return p.z > -2562.5 && p.x > -420 && p.x < 70;
+    return p.z > -2814.5 && p.x > -420 && p.x < 70;
   }
   // a bump between two points
   bump(a, b, half, h) {
@@ -185,7 +186,7 @@ export class Speedway {
       g.font = 'italic 900 66px Arial, sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(n, x + 256, y + 68, 470);
+      g.fillText(local(n), x + 256, y + 68, 470);
     });
     let last = null, count = 0;
     for (let k = 0; k <= N; k++) {
@@ -248,7 +249,7 @@ export class Speedway {
     g.font = 'italic 900 62px Arial, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('PALMERA SPEEDWAY', 512, 51, 610);
+    g.fillText(local('PALMERA SPEEDWAY'), 512, 51, 610);
     const map = T.tex(cv, { repeat: false }), mat = new THREE.MeshStandardMaterial({ map, roughness: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.35 });
     for (const s of [1, -1]) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 1.36), mat);
@@ -262,17 +263,17 @@ export class Speedway {
   // the paddock at the end of avenue 4: tarmac, parking, a pit building with garages
   paddock(tar, mark, trim, white, r) {
     const C = this.city, line = (x0, z0, x1, z1) => mark.flat(x0, z0, x1, z1, 0.062, 0.1, white);
-    tar.flat(-372, -2545, 40, -2486, 0.05, 0.1);
-    for (const [a, b] of [[14, 40], [-370, -346]]) tar.flat(a, -2554, b, -2545, 0.05, 0.1); // onto the track
+    tar.flat(-372, -2797, 40, -2738, 0.05, 0.1);
+    for (const [a, b] of [[14, 40], [-370, -346]]) tar.flat(a, -2806, b, -2797, 0.05, 0.1); // onto the track
     // rows of parked cars
     for (const [x0, x1] of [[-150, -20]])
-      for (const [z, rot] of [[-2496, 0], [-2514, Math.PI], [-2520, 0]])
+      for (const [z, rot] of [[-2748, 0], [-2766, Math.PI], [-2772, 0]])
         for (let x = x0; x < x1; x += 3.4) {
           line(x - 0.06, z - 2.7, x + 0.06, z + 2.7);
           C.parking.push({ x: x + 1.7, z, rot });
         }
     // the pit building
-    const x0 = -325, x1 = -205, z0 = -2537, z1 = -2524, h = 8.6, wall = col('#eceae4'), dark = col('#33363d'), pink = col('#ff3d8b');
+    const x0 = -325, x1 = -205, z0 = -2789, z1 = -2776, h = 8.6, wall = col('#eceae4'), dark = col('#33363d'), pink = col('#ff3d8b');
     C.tagged({ x0, z0, x1, z1 }, () => {
       C.at((x0 + x1) / 2, (z0 + z1) / 2);
       const G = C.trim, n = 12, w = (x1 - x0) / n;
@@ -323,7 +324,7 @@ export class Speedway {
   drawMap(g, rect, k) {
     const B = this.city.mapBox;
     g.fillStyle = '#6f757f';
-    rect(-372, -2545, 40, -2486);
+    rect(-372, -2797, 40, -2738);
     g.lineJoin = 'round';
     for (const [w, c] of [[2 * W + 6, '#f4f2ec'], [2 * W, '#3a3e46']]) {
       g.strokeStyle = c;

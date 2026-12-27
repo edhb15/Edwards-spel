@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&family=Inter:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=27">
+  <link rel="stylesheet" href="css/style.css?v=28">
 </head>
 <body>
   <canvas id="c"></canvas>
@@ -112,6 +112,15 @@
     <p class="hint">Building a whole city in your browser – this takes a few seconds.</p>
   </div>
 
+  <!-- on the way between the two cities -->
+  <div id="trip" hidden><div class="ticon">🚆</div><small>Next stop</small><b>Santa Marea</b><button class="big" hidden>Let's go ▶</button></div>
+  <script>
+    // (in the other city the game has another name)
+    try {
+      if (/city=marea/.test(location.search) || (!/city=/.test(location.search) && /marea/.test(localStorage.getItem('palmera:city') || ''))) document.querySelector('#loading .logo').textContent = document.title = 'Santa Marea';
+    } catch (e) {}
+  </script>
+
   <!-- title screen: first story or free roam, then who you are -->
   <div id="title" hidden>
     <div class="tscreen" id="tMain">
@@ -136,14 +145,15 @@
         <button data-hour="17.6">🌇 Sunset</button>
         <button data-hour="21.5">🌃 Night</button>
       </div>
+      <button id="cityBtn">🧳 Go to Santa Marea</button>
       <div class="help keys">
         <span><b>WASD</b> walk</span><span><b>Shift</b> run</span><span><b>Space</b> jump</span><span><b>Mouse</b> look</span>
-        <span><b>E</b> talk / sit / doors / buy</span><span><b>F</b> drive or steal a car</span><span><b>G</b> grab or rob (in shops)</span>
+        <span><b>E</b> talk / sit / doors / buy</span><span><b>F</b> drive or steal cars, boats, trains, planes</span><span><b>E</b> ride the train</span><span><b>G</b> grab or rob (in shops)</span>
         <span><b>Right mouse</b> aim</span><span><b>Left mouse</b> shoot (also from a car) / punch</span>
         <span><b>1–8</b> / <b>Q</b> weapons</span><span><b>I</b> bag</span><span><b>H</b> horn / siren</span><span><b>R</b> radio (car / plane)</span><span><b>Esc</b> menu</span>
       </div>
       <div class="help touchhelp">
-        <span>Left thumb: walk / drive</span><span>Right thumb: look</span><span>💬 talk / sit</span><span>🚗 drive or steal a car</span><span>✋ grab in shops · 🔫 rob them</span><span>💥 shoot / 👊 punch</span><span>Weapon button: switch</span><span>🎒 your bag</span>
+        <span>Left thumb: walk / drive</span><span>Right thumb: look</span><span>💬 talk / sit</span><span>🚗 drive or steal cars, boats, trains</span><span>💬 ride the train</span><span>✋ grab in shops · 🔫 rob them</span><span>💥 shoot / 👊 punch</span><span>Weapon button: switch</span><span>🎒 your bag</span>
       </div>
       <a class="back" href="../../">← Edwards och Johns spel</a>
     </div>
@@ -233,58 +243,65 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/airport.js": "./js/airport.js?v=27",
-      "./js/anim.js": "./js/anim.js?v=27",
-      "./js/audio.js": "./js/audio.js?v=27",
-      "./js/body.js": "./js/body.js?v=27",
-      "./js/bag.js": "./js/bag.js?v=27",
-      "./js/base.js": "./js/base.js?v=27",
-      "./js/carmodels.js": "./js/carmodels.js?v=27",
-      "./js/cars.js": "./js/cars.js?v=27",
-      "./js/city.js": "./js/city.js?v=27",
-      "./js/destroy.js": "./js/destroy.js?v=27",
-      "./js/env.js": "./js/env.js?v=27",
-      "./js/floors.js": "./js/floors.js?v=27",
-      "./js/fx.js": "./js/fx.js?v=27",
-      "./js/geo.js": "./js/geo.js?v=27",
-      "./js/homes.js": "./js/homes.js?v=27",
-      "./js/dealer.js": "./js/dealer.js?v=27",
-      "./js/hills.js": "./js/hills.js?v=27",
-      "./js/layout.js": "./js/layout.js?v=27",
-      "./js/terrain.js": "./js/terrain.js?v=27",
-      "./js/guns.js": "./js/guns.js?v=27",
-      "./js/highway.js": "./js/highway.js?v=27",
-      "./js/houses.js": "./js/houses.js?v=27",
-      "./js/human.js": "./js/human.js?v=27",
-      "./js/input.js": "./js/input.js?v=27",
-      "./js/interiors.js": "./js/interiors.js?v=27",
-      "./js/look.js": "./js/look.js?v=27",
-      "./js/main.js": "./js/main.js?v=27",
-      "./js/npc.js": "./js/npc.js?v=27",
-      "./js/player.js": "./js/player.js?v=27",
-      "./js/playtime.js": "./js/playtime.js?v=27",
-      "./js/planes.js": "./js/planes.js?v=27",
-      "./js/topple.js": "./js/topple.js?v=27",
-      "./js/police.js": "./js/police.js?v=27",
-      "./js/props.js": "./js/props.js?v=27",
-      "./js/shop.js": "./js/shop.js?v=27",
-      "./js/textures.js": "./js/textures.js?v=27",
-      "./js/ui.js": "./js/ui.js?v=27",
-      "./js/util.js": "./js/util.js?v=27",
-      "./js/weather.js": "./js/weather.js?v=27",
-      "./js/races.js": "./js/races.js?v=27",
-      "./js/roads.js": "./js/roads.js?v=27",
-      "./js/facades.js": "./js/facades.js?v=27",
-      "./js/speedway.js": "./js/speedway.js?v=27",
-      "./js/weapons.js": "./js/weapons.js?v=27",
-      "./js/characters.js": "./js/characters.js?v=27",
-      "./js/story.js": "./js/story.js?v=27",
-      "./js/radio.js": "./js/radio.js?v=27",
-      "./js/dogfight.js": "./js/dogfight.js?v=27"
+      "./js/airport.js": "./js/airport.js?v=28",
+      "./js/anim.js": "./js/anim.js?v=28",
+      "./js/audio.js": "./js/audio.js?v=28",
+      "./js/body.js": "./js/body.js?v=28",
+      "./js/blocks.js": "./js/blocks.js?v=28",
+      "./js/port.js": "./js/port.js?v=28",
+      "./js/railway.js": "./js/railway.js?v=28",
+      "./js/trains.js": "./js/trains.js?v=28",
+      "./js/boats.js": "./js/boats.js?v=28",
+      "./js/travel.js": "./js/travel.js?v=28",
+      "./js/places.js": "./js/places.js?v=28",
+      "./js/bag.js": "./js/bag.js?v=28",
+      "./js/base.js": "./js/base.js?v=28",
+      "./js/carmodels.js": "./js/carmodels.js?v=28",
+      "./js/cars.js": "./js/cars.js?v=28",
+      "./js/city.js": "./js/city.js?v=28",
+      "./js/destroy.js": "./js/destroy.js?v=28",
+      "./js/env.js": "./js/env.js?v=28",
+      "./js/floors.js": "./js/floors.js?v=28",
+      "./js/fx.js": "./js/fx.js?v=28",
+      "./js/geo.js": "./js/geo.js?v=28",
+      "./js/homes.js": "./js/homes.js?v=28",
+      "./js/dealer.js": "./js/dealer.js?v=28",
+      "./js/hills.js": "./js/hills.js?v=28",
+      "./js/layout.js": "./js/layout.js?v=28",
+      "./js/terrain.js": "./js/terrain.js?v=28",
+      "./js/guns.js": "./js/guns.js?v=28",
+      "./js/highway.js": "./js/highway.js?v=28",
+      "./js/houses.js": "./js/houses.js?v=28",
+      "./js/human.js": "./js/human.js?v=28",
+      "./js/input.js": "./js/input.js?v=28",
+      "./js/interiors.js": "./js/interiors.js?v=28",
+      "./js/look.js": "./js/look.js?v=28",
+      "./js/main.js": "./js/main.js?v=28",
+      "./js/npc.js": "./js/npc.js?v=28",
+      "./js/player.js": "./js/player.js?v=28",
+      "./js/playtime.js": "./js/playtime.js?v=28",
+      "./js/planes.js": "./js/planes.js?v=28",
+      "./js/topple.js": "./js/topple.js?v=28",
+      "./js/police.js": "./js/police.js?v=28",
+      "./js/props.js": "./js/props.js?v=28",
+      "./js/shop.js": "./js/shop.js?v=28",
+      "./js/textures.js": "./js/textures.js?v=28",
+      "./js/ui.js": "./js/ui.js?v=28",
+      "./js/util.js": "./js/util.js?v=28",
+      "./js/weather.js": "./js/weather.js?v=28",
+      "./js/races.js": "./js/races.js?v=28",
+      "./js/roads.js": "./js/roads.js?v=28",
+      "./js/facades.js": "./js/facades.js?v=28",
+      "./js/speedway.js": "./js/speedway.js?v=28",
+      "./js/weapons.js": "./js/weapons.js?v=28",
+      "./js/characters.js": "./js/characters.js?v=28",
+      "./js/story.js": "./js/story.js?v=28",
+      "./js/radio.js": "./js/radio.js?v=28",
+      "./js/dogfight.js": "./js/dogfight.js?v=28"
     }
   }
   </script>
-  <script src="js/config.js?v=27"></script>
-  <script type="module" src="js/main.js?v=27"></script>
+  <script src="js/config.js?v=28"></script>
+  <script type="module" src="js/main.js?v=28"></script>
 </body>
 </html>

@@ -682,3 +682,25 @@ body.touch #carRadio.big { border-right: 0; border-left: 4px solid var(--c, #fff
 body.touch #carRadio .rname { font-size: 24px; }
 body.touch #carRadio .rdial { justify-content: flex-start; }
 .b-radio { right: 11px; bottom: 184px; }
+
+/* in a boat or a train: no weapons; a train steers itself; as a passenger only 💬 (get off) and ⤒ (the view) */
+body.vessel #btns .armed, body.vessel #weapon { display: none !important; }
+body.train #steer { display: none; }
+body.riding #btns button:not(.b-act):not(.b-jump) { display: none; }
+#cityBtn { display: block; margin: 0 auto 12px; padding: 9px 18px; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; background: rgba(20,10,40,.45); color: #fff; font: 600 15px Inter, system-ui, sans-serif; cursor: pointer; }
+#cityBtn:hover { background: rgba(255,255,255,.2); }
+/* the curtain between the two cities */
+#trip { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #fff; text-align: center; background: linear-gradient(#1b1040, #b1436f 62%, #ff9d5c); opacity: 0; transition: opacity .6s; }
+#trip[hidden] { display: none; }
+#trip.on { opacity: 1; }
+#trip .ticon { font-size: 64px; }
+#trip small { font: 600 18px Inter, system-ui, sans-serif; opacity: .85; }
+#trip b { font: 400 clamp(44px, 10vw, 84px) Pacifico, cursive; text-shadow: 0 4px 18px rgba(0,0,0,.35); }
+#trip .big { margin-top: 18px; }
+/* (on a phone: the hint, the horn and the prompt clear of the buttons and the money) */
+body.touch.vessel #toast { bottom: max(300px, calc(env(safe-area-inset-bottom) + 290px)); }
+body.touch.vessel:not(.riding) #btns .b-horn { right: 96px; bottom: 172px; }
+body.touch.vessel #crime { z-index: 6; }
+@media (orientation: portrait) {
+  body.touch.vessel #prompt { top: max(210px, calc(env(safe-area-inset-top) + 200px)); left: auto; right: 12px; transform: none; }
+}

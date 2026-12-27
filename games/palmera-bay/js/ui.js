@@ -1,6 +1,7 @@
 // Screens and the heads-up display: loading, title, clock and place name, the round radar,
 // button prompts, speech bubbles over people's heads, toasts, wanted stars, BUSTED!, health and
 // armor, the weapon in your hand, the crosshair, the lift's buttons, WASTED and the pause menu.
+import { local } from './places.js';
 import * as THREE from '../lib/three.min.js';
 import { clamp } from './util.js';
 
@@ -81,7 +82,7 @@ export class UI {
     const p = this.el.place;
     p.classList.remove('pop');
     void p.offsetWidth;
-    p.textContent = name;
+    p.textContent = local(name);
     p.classList.add('pop');
   }
 
@@ -99,8 +100,9 @@ export class UI {
     if (text) this.el.prompt.innerHTML = text;
   }
 
-  toast(text, t = 2.5) {
-    this.el.toast.textContent = text;
+  // (raw: the names in it are right for this city already)
+  toast(text, t = 2.5, raw = false) {
+    this.el.toast.textContent = raw ? text : local(text);
     this.el.toast.hidden = false;
     this.el.toast.classList.remove('pop');
     void this.el.toast.offsetWidth;
@@ -537,7 +539,7 @@ export class UI {
       }
       if (el._t !== b.text) {
         el._t = b.text;
-        el.textContent = b.text;
+        el.textContent = local(b.text);
       }
       const sx = (_v.x * 0.5 + 0.5) * w, sy = (-_v.y * 0.5 + 0.5) * h;
       el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%) scale(${clamp(1.25 - b.d / 22, 0.62, 1).toFixed(2)})`;

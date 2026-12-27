@@ -4,11 +4,12 @@
 import * as THREE from '../lib/three.min.js';
 import { GB } from './geo.js';
 import * as T from './textures.js';
-import { groundHeight, placeName, BEACH_X } from './city.js';
+import { groundHeight, placeName, BEACH_X, GROWN } from './city.js';
 import { hillPlace } from './hills.js';
 import { store } from './util.js';
+import { cityKey } from './places.js';
 
-const KEY = 'palmera:homes';
+const KEY = cityKey('palmera:homes');
 export const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -44,7 +45,8 @@ export class Homes {
     if (!Array.isArray(saved)) return;
     for (const s of saved) {
       // (the town grew at both ends, and the houses on the hills moved out with them)
-      if (s && s.v !== 2 && Math.abs(s.z) > 840) s.z += s.z < 0 ? -420 : 252;
+      if (s && !(s.v >= 2) && Math.abs(s.z) > 840) s.z += s.z < 0 ? -420 : 252;
+      if (s && !(s.v >= 3) && Math.abs(s.z) > 1110) s.z += s.z < 0 ? -GROWN : GROWN; // (and again)
       const H = s && this.list.find((h) => !h.mine && Math.hypot(h.U.cx - s.x, h.U.cz - s.z) < 4);
       if (H) this.take(H, s.price);
       else if (s && s.price > 0) this.refund += s.price; // the town was rebuilt and the house is gone: you get your money back
@@ -56,7 +58,7 @@ export class Homes {
     if (saved.length) this.save();
   }
   save() {
-    store(KEY, this.mine().map((H) => ({ x: +H.U.cx.toFixed(1), z: +H.U.cz.toFixed(1), price: H.paid, v: 2 })));
+    store(KEY, this.mine().map((H) => ({ x: +H.U.cx.toFixed(1), z: +H.U.cz.toFixed(1), price: H.paid, v: 3 })));
   }
   take(H, paid) {
     H.mine = true;

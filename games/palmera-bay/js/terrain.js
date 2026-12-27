@@ -3,11 +3,11 @@
 // smooth(x, z) is the gentle shape that roads follow; ground(x, z) is the same with roads and
 // house lots cut into it (hills.js does the cutting). Everything that is flat stays exactly 0: the
 // beach, the airport, the air force base and the expressway.
-import { X0, Z0, ZE, PITCH, AIRPORT, BASE, BOUNDS, HWY, hwDist, hillEdge } from './layout.js';
+import { X0, Z0, ZE, PITCH, AIRPORT, BASE, BOUNDS, HWY, hwDist, hillEdge, movedOut, RAIL } from './layout.js';
 import { smoothstep, lerp } from './util.js';
 
 export const CELL = 6;
-export const OX = X0 + 6 - CELL * 170, OZ = Z0 + 6 - CELL * 336, GX = 328, GZ = 892; // origin and size of the grid
+export const OX = X0 + 6 - CELL * 170, OZ = Z0 + 6 - CELL * 336, GX = 328, GZ = 976; // origin and size of the grid
 const FAR = 160; // the coarse grid for the mountains
 
 // [x, z, height, how wide]
@@ -17,10 +17,17 @@ const HILLS = [
   [-170, -1820, 46, 210], [-420, -1600, 20, 150], [40, -2040, 20, 150], [-860, -1750, 52, 230], [-1120, -1980, 26, 170], [-640, -2060, 26, 160],
   // Laguna Heights, south
   [-190, 1582, 40, 200], [30, 1812, 24, 150], [-440, 1852, 28, 170], [-880, 1672, 56, 240], [-1130, 1432, 24, 170], [-660, 1372, 20, 150],
-];
+].map(([x, z, h, s]) => [x, movedOut(z), h, s]);
 const outside = (x, z, R) => Math.hypot(Math.max(R.x0 - x, 0, x - R.x1), Math.max(R.z0 - z, 0, z - R.z1));
 
 function shape(x, z) {
+  const track = Math.abs(x - RAIL.x), open = z > RAIL.z0 && z < RAIL.z1;
+  if (open && track < 12) return 0; // the railway is level
+  return land(x, z) * (open ? smoothstep(12, 40, track) : 1);
+}
+// a hill at each end of the railway, for its tunnels
+const TUNNELS = [[RAIL.x, RAIL.z0 - 62, 13, 52], [RAIL.x, RAIL.z1 + 62, 13, 52]];
+function land(x, z) {
   const inside = -hwDist(x, z) - HWY.HW;
   if (inside > 0) {
     if (x > 236) return 0;
@@ -30,7 +37,9 @@ function shape(x, z) {
     let g = 0;
     for (const [cx, cz, H, s] of HILLS) g += H * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (2 * s * s));
     h += g * (1 - smoothstep(40, 236, x)) * smoothstep(hillEdge(z) + 30, hillEdge(z) + 330, Math.abs(z));
-    return h * smoothstep(8, 230, inside) * smoothstep(6, 190, outside(x, z, AIRPORT));
+    h *= smoothstep(8, 230, inside) * smoothstep(6, 190, outside(x, z, AIRPORT));
+    for (const [cx, cz, H, s] of TUNNELS) h = Math.max(h, H * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (2 * s * s)));
+    return h;
   }
   // out past the expressway: flat round the base, then mountains
   if (x > 100) return 0;

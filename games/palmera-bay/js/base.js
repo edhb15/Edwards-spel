@@ -6,6 +6,7 @@ import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
 import { GB, col, lean } from './geo.js';
 import { BASE } from './city.js';
+import { local } from './places.js';
 
 export const RW = { x: -1990, hw: 24, z0: -610, z1: 610 };
 export const TW = { x: -1890, hw: 10, z0: -570, z1: 570 };
@@ -294,7 +295,7 @@ export class Base {
     g.fillStyle = '#f4f4ee';
     g.textAlign = 'center';
     g.font = 'bold 46px Arial, sans-serif';
-    g.fillText('FORT PALMERA', 256, 62);
+    g.fillText(local('FORT PALMERA'), 256, 62);
     g.font = 'bold 26px Arial, sans-serif';
     g.fillText('AIR FORCE BASE', 256, 100);
     g.fillStyle = '#e2b33c';

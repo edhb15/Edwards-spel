@@ -33,6 +33,13 @@ import { tickPlayTime } from './playtime.js';
 import { setupLook } from './look.js';
 import { Weather } from './weather.js';
 import { Races } from './races.js';
+import { Port } from './port.js';
+import { Railway } from './railway.js';
+import { Trains } from './trains.js';
+import { Boats } from './boats.js';
+import { CITY, OTHER, AWAY, local } from './places.js';
+import { depart, arrival, welcome, leaving } from './travel.js';
+import { SEA } from './layout.js';
 import { Speedway } from './speedway.js';
 import { Story, MISSION_COUNT } from './story.js';
 import { CarRadio } from './radio.js';
@@ -42,6 +49,9 @@ import { CHARACTERS, characterById, characterLook } from './characters.js';
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 document.body.classList.toggle('touch', touch);
+document.title = CITY.name;
+for (const el of document.querySelectorAll('.logo')) el.textContent = CITY.name;
+document.querySelector('#title .tag').textContent = CITY.tag;
 const QUALITY = {
   high: { name: 'high', low: false, shadows: true, shadowSize: 2048, shadowRange: 75, bloom: true, maxDpr: 2, aa: true },
   medium: { name: 'medium', low: false, shadows: true, shadowSize: 1024, shadowRange: 60, bloom: false, maxDpr: 1.5, aa: true },
@@ -195,9 +205,11 @@ const airport = new Airport(city);
 const highway = new Highway(city);
 const base = new Base(city);
 const speedway = new Speedway(city);
+const port = new Port(city);
+const railway = new Railway(city);
 new Hills(city); // the districts up on the hills
 const people = new People(scene, city, q);
-let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce;
+let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce, trains, boats;
 let dealer = null; // the car dealers and your sports cars
 let homes = null; // the houses you can buy
 let START = null; // where you begin (and come back to from the main menu)
@@ -205,6 +217,10 @@ let state = 'loading';
 let time = 0;
 let car = null; // the car you are driving
 let plane = null; // the plane you are flying
+let vessel = null; // the boat or the train you are in
+let ticket = null; // your seat, when you only ride along in the train
+let cabin = true; // riding along: look out of the window, or see the train from outside
+let trip = null; // how you came here, if you came from the other city
 
 const frustum = new THREE.Frustum(), projM = new THREE.Matrix4(), sph = new THREE.Sphere(new THREE.Vector3(), 2.2);
 const inView = (x, z) => {
@@ -290,6 +306,14 @@ async function boot() {
   planes = new Planes(scene, city, airport);
   planes.addFighters(base.fighterSpots);
   env.reflective.add(planes.mat);
+  trains = new Trains(scene, city, railway, trainHooks);
+  boats = new Boats(scene, city);
+  env.reflective.add(trains.mat);
+  env.reflective.add(trains.inMat);
+  env.reflective.add(trains.glass);
+  env.reflective.add(boats.mat);
+  MARKS.push({ x: -580, z: 42, icon: '🚆' });
+  MARKS.push({ x: 353, z: 1000, icon: '⚓' });
   MARKS.push({ x: -674, z: 0, icon: '✈️' });
   MARKS.push({ x: base.center.x, z: base.center.z, icon: '🛩️' });
   police = new Police(scene, city, cars, people, q);
@@ -303,6 +327,7 @@ async function boot() {
   arsenal.init({ cars, people, police, player, sound });
   police.arsenal = arsenal;
   arsenal.planes = planes;
+  arsenal.onVesselHit = (dmg) => hurtPlayer(dmg * 0.8);
   // lamps, traffic lights, hydrants and bins that can be knocked over
   topple = new Topple(scene, city, fx);
   topple.sound = sound;
@@ -312,7 +337,7 @@ async function boot() {
     if (why === 'blast' || player.dead || Math.hypot(p.x - player.x, p.z - player.z) > 90) return;
     police.crime('vandal', p.x, p.z);
   };
-  MARKS.push({ x: -168, z: -2500, icon: '🏎️' });
+  MARKS.push({ x: -168, z: -2752, icon: '🏎️' });
   MARKS.push({ x: arsenal.hospital.x, z: arsenal.hospital.z, icon: '🏥' });
   // the gun shops (buy guns there – or rob them)
   shops = new Shops({ arsenal, people, police, sound, ui, city });
@@ -378,7 +403,11 @@ async function boot() {
   state = 'title';
   ui.show('title', true);
   setupTitle();
-  if (params.has('auto')) startGame(params.get('mode') || settings.mode || 'free');
+  trip = arrival();
+  if (trip) {
+    if (trip.hour != null) env.setHour(trip.hour);
+    welcome(trip, () => landed(trip));
+  } else if (params.has('auto')) startGame(params.get('mode') || settings.mode || 'free');
   requestAnimationFrame(frame);
 }
 
@@ -405,6 +434,7 @@ function uploadTextures() {
 const _focus = new THREE.Vector3();
 function focusVec() {
   if (plane) return _focus.set(plane.x, plane.mid, plane.z);
+  if (vessel) return _focus.set(vessel.x, vessel.y, vessel.z);
   if (car) return _focus.set(car.x, car.y, car.z);
   return _focus.set(player.x, player.y, player.z);
 }
@@ -445,6 +475,7 @@ function play() {
       /* drag to look instead */
     }
   }
+  if (vessel || (trip && trip.via !== 'menu')) return; // (you know the ropes)
   if (!store('palmera:seenHelp')) {
     ui.toast(touch ? 'Left thumb: walk · Right thumb: look around' : 'WASD to walk · Shift to run · Mouse to look', 5);
     store('palmera:seenHelp', 1);
@@ -473,6 +504,9 @@ const RANDOM = { id: 'random', name: 'Random', role: 'Anybody', emoji: '🎲', b
 let titleMode = 'story', charOpen = false;
 const $id = (id) => document.getElementById(id);
 function setupTitle() {
+  const go = $id('cityBtn');
+  go.textContent = `🧳 Go to ${OTHER.name}`;
+  go.onclick = () => goAway({ via: 'menu' });
   $id('modeStory').onclick = () => openChar('story');
   $id('modeFree').onclick = () => openChar('free');
   $id('charBack').onclick = () => closeChar();
@@ -563,6 +597,8 @@ function pickChar(id, outfit, user) {
   if (user) sound.click(0.6);
 }
 function startGame(mode) {
+  // the story is set in Palmera Bay: go there first
+  if (AWAY && mode === 'story') return goAway({ via: 'menu', mode });
   settings.mode = mode;
   save();
   closeChar();
@@ -607,6 +643,7 @@ function toTitle() {
 function teleport(x, z, dir) {
   if (car) exitCar(true);
   if (plane) exitPlane(true);
+  if (vessel) exitVessel(true);
   offFloor();
   if (player.seat) player.standUp({ people });
   Object.assign(player, { x, z, dir, vx: 0, vz: 0, vy: 0, swimming: false, stumbleT: 0, unit: null, level: null });
@@ -773,6 +810,7 @@ function hookPolice() {
       plane = null;
       player.hide(false);
     }
+    if (vessel) exitVessel(true);
     if (player.seat) {
       people.taken.delete(player.seat);
       player.seat = null;
@@ -803,7 +841,7 @@ function hookWeapons() {
     police.crime(kind, player.x, player.z);
   };
   arsenal.onPlayerHit = (dmg) => {
-    if (!car && !plane && !player.dead) {
+    if (!car && !plane && !vessel && !player.dead) {
       const a = Math.random() * Math.PI * 2;
       fx.blood(player.x, player.y + 1.15, player.z, Math.cos(a), 0.2, Math.sin(a), 0.6);
     }
@@ -846,7 +884,7 @@ function hookWeapons() {
 // an explosion close to you: it throws you back and hurts (in a car, the car takes it)
 function blastHits(x, z, power) {
   const d = Math.hypot(x - player.x, z - player.z);
-  if (!car && !plane && d < 14 * power && !player.seat && !player.dead) {
+  if (!car && !plane && !vessel && d < 14 * power && !player.seat && !player.dead) {
     const k = 1 - d / (14 * power), dx = (player.x - x) / (d || 1), dz = (player.z - z) / (d || 1);
     player.stumbleT = Math.max(player.stumbleT, 0.5 + k * 0.6);
     player.vx += dx * k * 12;
@@ -867,7 +905,7 @@ function hurtPlayer(dmg) {
   if (player.hp <= 0) die();
 }
 function die() {
-  if (!car && !plane && !player.swimming && player.level == null && !player.unit) fx.bloodPool(player.x - Math.sin(player.dir) * 0.5, player.z - Math.cos(player.dir) * 0.5, 1.3, 1.1);
+  if (!car && !plane && !vessel && !player.swimming && player.level == null && !player.unit) fx.bloodPool(player.x - Math.sin(player.dir) * 0.5, player.z - Math.cos(player.dir) * 0.5, 1.3, 1.1);
   shops.closeMenu();
   if (shops.rob) shops.endRobbery(false);
   player.hp = 0;
@@ -875,6 +913,7 @@ function die() {
   deadT = 0;
   if (car) exitCar(true);
   if (plane) exitPlane(true);
+  if (vessel) exitVessel(true);
   if (player.seat) {
     people.taken.delete(player.seat);
     player.seat = null;
@@ -1272,7 +1311,7 @@ let rocket = null;
 // a car that does 500 km/h and can't be broken: right beside you if there is room, or else at the nearest kerb
 function rocketCar() {
   if (car && car === rocket) return ui.toast('You\'re already sitting in it! 🚀', 2.5);
-  const at = car || plane || player;
+  const at = car || plane || vessel || player;
   if (!rocket) {
     rocket = cars.makeCar(cars.modelNamed('hyper'), '#0c0d10');
     if (!rocket) return ui.toast('No room for another car right now.', 2.5);
@@ -1282,7 +1321,7 @@ function rocketCar() {
   cars.show(c);
   Object.assign(c, { state: 'parked', own: true, mine: true, tough: true, top: 500 / 3.6, pull: 26, v: 0, vy: 0, air: false, bump: 0, brake: 0, steer: 0, pitch: 0, roll: 0, x: 1e5, z: 1e5, dirty: true });
   let spot = null;
-  if (!plane && !player.unit && player.level == null && !player.swimming)
+  if (!plane && !vessel && !player.unit && player.level == null && !player.swimming)
     for (let k = 0; k < 36 && !spot; k++) {
       const h = at === car ? car.h : player.dir, a = h + ((k % 12) * Math.PI) / 6, r = k < 12 ? 3.2 : k < 24 ? 4.5 : 6.5; // (close enough to get straight in, if it fits)
       const x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r;
@@ -1294,7 +1333,7 @@ function rocketCar() {
     spot = { x: s.x, z: s.z, h: s.rot };
   }
   Object.assign(c, spot);
-  c.y = groundHeight(c.x, c.z, at === plane ? undefined : at.y);
+  c.y = groundHeight(c.x, c.z, at === plane || at === vessel ? undefined : at.y);
   sound.cash();
   const d = Math.hypot(c.x - at.x, c.z - at.z);
   ui.toast(`🚀 500 km/h, and nothing can break it. ${d < 8 ? 'It\'s right beside you!' : `It's ${Math.round(d)} m away.`}`, 4.5);
@@ -1384,6 +1423,167 @@ function flyPlane(dt, caught) {
     },
   });
 }
+// ------------------------------------------------------------------ trains and boats
+const vesselInput = { thr: 0, steer: 0, brake: false };
+let hitCD = 0, clackS = 0, edgeCD = 0;
+const trainHooks = {
+  toast: (text, t) => ui.toast(text, t, true),
+  horn: (d) => sound.trainHorn(d),
+  crash: (v) => {
+    sound.crash(Math.min(14, v * 0.6));
+    if (car || (vessel && !ticket)) rig.shake = Math.max(rig.shake, 0.5);
+  },
+  hitPlayer: (v) => {
+    if (hitCD > 0) return;
+    hitCD = 0.6;
+    sound.bonk(true);
+    rig.shake = 0.6;
+    hurtPlayer(v * 9);
+  },
+  hitPerson: (n) => {
+    sound.bump();
+    police.crime(n.kind === 'police' ? 'hitcop' : 'hit', n.x, n.z);
+  },
+};
+function enterVessel(v) {
+  vessel = v;
+  rig.pivotJump = true;
+  sound.bump();
+}
+// a seat by the window
+function boardTrain(t) {
+  ticket = trains.sit(t);
+  enterVessel(t);
+  player.seat = ticket;
+  player.vx = player.vz = player.vy = 0;
+  player.swimming = false;
+  cabin = true;
+  rig.yaw = t.h + t.dir * 1.05;
+  rig.pitch = 0.02;
+  ui.toast(`🎫 Welcome aboard! Next stop: ${trains.nextName(t)}`, 4, true);
+}
+function stealTrain(t, crime = true) {
+  t.state = 'player';
+  t.dwell = 0;
+  t.rider = false;
+  trains.place();
+  enterVessel(t);
+  player.hide(true);
+  rig.yaw = t.h;
+  rig.pitch = 0.2;
+  if (crime) police.crime('train', t.x, t.z);
+  ui.toast(touch ? `▲ faster · ▼ brake, then backwards · 📯 horn. Drive through a tunnel to get to ${OTHER.name}!` : `W faster · S brake, then backwards · H horn · R radio. Drive through a tunnel to get to ${OTHER.name}!`, 6, true);
+}
+function takeBoat(b, crime = true) {
+  const stolen = boats.take(b);
+  enterVessel(b);
+  player.hide(true);
+  player.swimming = false;
+  rig.yaw = b.h;
+  rig.pitch = 0.2;
+  if (stolen && crime) police.crime('boat', b.x, b.z);
+  ui.toast(touch ? `▲ gas · ▼ brake and reverse · ◀ ▶ steer. Follow the buoys under the bridge and out to sea to get to ${OTHER.name}!` : `W/S gas and reverse · A/D steer · H horn · R radio. Follow the buoys under the bridge and out to sea to get to ${OTHER.name}!`, 7, true);
+}
+function exitVessel(force = false) {
+  const v = vessel;
+  if (!force && Math.abs(v.v) > (v.isBoat ? 3.5 : 0.6)) return ui.toast(ticket ? 'Wait until the train stops!' : 'Slow down first!', 1.5);
+  if (!force && !v.isBoat && trains.inTunnel(v) && Math.abs(v.z) > 1300) return ui.toast('Not in the tunnel!', 1.5);
+  const o = v.isBoat ? boats.exitPoint(v, {}) : trains.exitPoint(v, {});
+  if (ticket) v.rider = false;
+  else v.state = 'left';
+  ticket = null;
+  vessel = null;
+  player.seat = null;
+  player.x = o.x;
+  player.z = o.z;
+  player.y = o.swim ? WATER_Y - 1.28 : groundHeight(o.x, o.z, o.y);
+  player.swimming = !!o.swim;
+  player.vx = player.vz = player.vy = 0;
+  player.dir = o.dir === undefined ? v.h : o.dir;
+  rig.yaw = v.h;
+  rig.pitch = 0.16;
+  player.hide(false);
+  player.sync();
+  rig.pivotJump = true;
+  if (o.swim) sound.splash();
+  else sound.bump();
+}
+// at the controls, or in your seat; returns what the prompt says
+function vesselStep(dt, caught) {
+  const v = vessel, k = touch ? '' : '<b>E</b> ', f = touch ? '' : '<b>F</b> ', ok = !caught && !story.talking && !leaving();
+  if (ticket) {
+    player.update(dt, NO_INPUT, rig.yaw, { cars, people, wave, beat: sound.beat, lookAt: null, aim: null });
+    if (ok && input.hit('Space', 'KeyV', 'btn:jump')) {
+      cabin = !cabin;
+      rig.pivotJump = true;
+      rig.pitch = cabin ? 0.02 : 0.25;
+    }
+    if (trains.deep(v).d > 36) goAway({ via: 'train', end: trains.deep(v).end, driving: false });
+    const stopped = Math.abs(v.v) < 0.6 && !trains.inTunnel(v), st = stopped && trains.at(v);
+    if (ok && stopped && input.hit('KeyE', 'KeyF', 'btn:act', 'btn:car')) {
+      exitVessel();
+      return null;
+    }
+    const view = touch ? '⤒ view' : '<b>Space</b> ' + (cabin ? 'See the train' : 'Look out');
+    return stopped ? k + 'Get off' + (st ? ' at ' + local(st.name) : '') + '&nbsp;&nbsp; ' + view : `Next stop: ${trains.nextName(v)}&nbsp;&nbsp; ${view}`;
+  }
+  const inp = vesselInput, a = input.axis();
+  inp.thr = ok ? clamp(a.y + (input.down('btn:gas') ? 1 : 0) - (input.down('btn:back') ? 1 : 0), -1, 1) : caught ? -Math.sign(v.v) : 0;
+  inp.steer = ok ? clamp(a.x + (input.down('btn:right') ? 1 : 0) - (input.down('btn:left') ? 1 : 0), -1, 1) : 0;
+  inp.brake = caught || (ok && input.down('Space', 'btn:jump'));
+  if (ok && input.hit('KeyR', 'btn:radio') && !(story.retryAt >= 0)) radio.turn(input.down('ShiftLeft', 'ShiftRight') ? -1 : 1);
+  if (ok && input.hit('KeyH', 'btn:horn')) v.isBoat ? sound.boatHorn(v.kind === 'speed') : sound.trainHorn(0);
+  if (v.isBoat) {
+    boats.step(v, dt, inp, {
+      crash: (hit) => {
+        if (crashT > 0) return;
+        crashT = 0.4;
+        sound.crash(hit * 0.6);
+        rig.shake = Math.min(0.8, hit / 14);
+        if (hit > 11) hurtPlayer((hit - 9) * 2);
+      },
+    });
+    edgeCD -= dt;
+    if (v.x > SEA.go) goAway({ via: 'boat', boat: v.kind });
+    else if (v.x > 700 && edgeCD < 0 && Math.sin(v.h) > 0.3) {
+      edgeCD = 25;
+      ui.toast(`⛵ ${OTHER.name} is straight ahead! Keep going east.`, 4, true);
+    } else if ((v.z < SEA.z0 + 12 || v.z > SEA.z1 - 12) && edgeCD < 20) {
+      edgeCD = 30;
+      ui.toast('Dangerous rocks! Turn round.', 3);
+    }
+  } else {
+    // (the brake is the same whichever way it rolls)
+    trains.drive(v, dt, inp.brake ? (Math.abs(v.v) < 0.3 ? 0 : -Math.sign(v.v)) : inp.thr);
+    if (trains.deep(v).d > 36) goAway({ via: 'train', end: trains.deep(v).end, driving: true });
+  }
+  const slow = Math.abs(v.v) < (v.isBoat ? 3.5 : 0.6);
+  if (ok && slow && input.hit('KeyF', 'btn:car')) {
+    exitVessel();
+    return null;
+  }
+  return slow ? f + 'Get out' : null;
+}
+// off to the other city
+function goAway(t) {
+  if (leaving()) return;
+  if (story.cur) story.abort();
+  sound.whoosh();
+  depart({ mode: (trip && AWAY && trip.mode) || settings.mode, hour: env.hour, hp: player.hp, armor: player.armor, ...t });
+}
+// and here you are, in what you left in
+function landed(t) {
+  startGame(AWAY ? 'free' : t.mode || 'free');
+  if (t.hp > 0) player.hp = t.hp;
+  if (t.armor > 0) player.armor = t.armor;
+  if (t.via === 'train') {
+    // (north out of one city is south into the other)
+    const q = trains.arrive(t.end ? 0 : 1, t.driving);
+    if (t.driving) stealTrain(q, false);
+    else boardTrain(q);
+  } else if (t.via === 'boat') takeBoat(boats.arrive(t.boat), false);
+  setTimeout(() => ui.toast(`🌅 Welcome to ${CITY.name}!`, 4, true), 300);
+}
 // a big bang where a plane came down (or blew up on the ground)
 function planeBoom(q, x, y, z) {
   arsenal.explode({ x, y, z, m: { L: 6 } }, { camera, rig });
@@ -1393,7 +1593,7 @@ function planeBoom(q, x, y, z) {
   if (d < 160) police.crime('explosion', x, z);
   // anything else close to it goes up too
   for (const o of planes.list) if (o !== q && o.state !== 'off' && o.owner !== 'player' && Math.hypot(o.x - x, o.z - z) < 14) planes.damage(o, 200);
-  if (!plane && !car && d < 16 && !player.dead) hurtPlayer(150 * (1 - d / 16) + 20);
+  if (!plane && !car && !vessel && d < 16 && !player.dead) hurtPlayer(150 * (1 - d / 16) + 20);
   // a plane flown into a building brings it down (an airliner full of fuel even a tower)
   demolition.blast(x, y, z, q.kind === 'jet' ? 3.4 : q.kind === 'fighter' ? 2.6 : 1.5);
 }
@@ -1451,10 +1651,10 @@ function hookDemolition() {
     }
     if (player.dead) return;
     if (car && inside(car.x, car.z, 1)) cars.damage(car, 500);
-    else if (!car && !plane && ((player.unit && B.units.includes(player.unit)) || inside(player.x, player.z, 0.3) || (player.level != null && inside(player.x, player.z, 2)))) {
+    else if (!car && !plane && !vessel && ((player.unit && B.units.includes(player.unit)) || inside(player.x, player.z, 0.3) || (player.level != null && inside(player.x, player.z, 2)))) {
       ui.toast('The building came down on you!', 3);
       hurtPlayer(9999);
-    } else if (!car && !plane && inside(player.x, player.z, 6)) hurtPlayer(40);
+    } else if (!car && !plane && !vessel && inside(player.x, player.z, 6)) hurtPlayer(40);
   };
   demolition.onRestore = (B) => city.showBeacons(B, true);
 }
@@ -1585,11 +1785,13 @@ function frame(now) {
   sleepStep(playing ? dt : 0);
   if (lift && (!live || car)) closeLift();
   if (lift) liftKeys();
-  if (shops.menu && (car || plane)) shops.closeMenu();
+  if (shops.menu && (car || plane || vessel)) shops.closeMenu();
   const hadMenu = !!shops.menu; // (the key that closes the menu does nothing else)
   if (shops.menu && live) shops.menuKeys(input);
   const free = live && !travel && !lift && !hadMenu && !shops.menu && sleepT < 0 && !story.talking && !wasTalking;
-  if (plane) {
+  if (vessel) {
+    if (playing && !player.dead) prompt = vesselStep(wdt, caught);
+  } else if (plane) {
     if (playing && !player.dead) {
       flyPlane(wdt, caught);
       if (plane && !plane.air && plane.v < 3) {
@@ -1610,6 +1812,8 @@ function frame(now) {
       // the story first: talk to whoever has the next job, take what you came for
       const sAct = player.seat ? null : story.interact();
       const nearPlane = !near && player.level == null && !player.unit && !player.seat ? planes.nearest(player.x, player.z, player.y) : null;
+      const nearTrain = !near && !player.unit && !player.seat ? trains.nearest(player) : null;
+      const nearBoat = !near && !nearPlane && !player.unit && !player.seat && player.level == null ? boats.nearest(player) : null;
       const stealable = near && near.state !== 'parked' && Math.abs(near.v) < 7;
       const shop = player.unit && player.unit.kind === 'shop' && !player.seat ? player.unit : null;
       // the person behind the counter: you can buy from them (in shops, hotels, offices and at the food
@@ -1631,12 +1835,15 @@ function frame(now) {
       else if (vert) prompt = k + (vert.kind === 'lift' ? 'Take the elevator' : vert.kind === 'up' ? 'Go upstairs' : 'Go downstairs');
       else if (doorFirst) prompt = k + (door.target > 0.5 ? 'Close the door' : 'Open the door');
       else if (house) prompt = k + homes.text(house);
+      else if (nearTrain) prompt = k + `Take the train to ${trains.nextName(nearTrain.t)}`;
       else if (seller) prompt = k + Shops.promptFor(sells, seller.unit);
       else if (talkTo && !shops.rob) prompt = k + 'Talk';
       else if (city.benches.some((s) => Math.abs(s.x - player.x) + Math.abs(s.z - player.z) < 1.8 && Math.abs(s.y - player.y) < 1 && !people.taken.has(s))) prompt = k + 'Sit down';
       const add = (t) => (prompt = (prompt ? prompt + '&nbsp;&nbsp; ' : '') + t);
       if (near && !player.seat && (near.state === 'parked' || stealable)) add(f + (near.police ? 'Steal the police car' : near.state === 'parked' ? 'Drive' : 'Steal the car'));
       if (nearPlane) add(f + (nearPlane.owner === 'left' ? 'Fly the plane' : 'Steal the ' + nearPlane.spec.crew) + ' ✈️');
+      if (nearTrain) add(f + (nearTrain.t.state === 'left' ? 'Drive the train' : 'Steal the train') + ' 🚆');
+      if (nearBoat) add(f + (nearBoat.state === 'left' ? 'Drive the boat' : 'Steal the ' + nearBoat.m.name) + ' 🚤');
       if (shop && !shops.rob) add((touch ? '' : '<b>G</b> ') + (robbable ? 'Rob the shop 🔫' : 'Grab something'));
       // (✋ is also what you hold to crack the safe in the story)
       document.body.classList.toggle('cangrab', (!!shop && !shops.rob) || !!(sAct && sAct.hold));
@@ -1654,32 +1861,37 @@ function frame(now) {
         } else if (vert) useVertical(vert);
         else if (doorFirst) interiors.toggle(door);
         else if (house) shops.openHome(house, player);
-        else if (seller) shops.openMenu(seller.unit || null, seller, player, sells);
+        else if (nearTrain) {
+          if (nearTrain.t.state === 'left') Object.assign(nearTrain.t, { state: 'service', served: null, dwell: 3 });
+          boardTrain(nearTrain.t);
+        } else if (seller) shops.openMenu(seller.unit || null, seller, player, sells);
         else if (shops.rob) {
           // (no chatting in the middle of a hold-up)
         } else if (!people.talk(player.x, player.z, player.dir, { hour: env.hour, player })) player.trySit(people);
       }
       if (input.hit('KeyF', 'btn:car') && !player.seat) {
         if (nearPlane) enterPlane(nearPlane);
+        else if (nearTrain) stealTrain(nearTrain.t);
+        else if (nearBoat) takeBoat(nearBoat);
         else if (!near) ui.toast('Find a car to drive', 1.6);
         else if (near.state === 'parked') takeParked(near);
         else if (stealable) carjack(near);
         else ui.toast('Too fast! Wait until it slows down.', 1.6);
       }
-      if (input.hit('KeyI', 'Tab', 'btn:bag') && !shops.menu && !lift && !shops.rob && !car && !plane) shops.openBag(player);
-      trespass(wdt);
+      if (input.hit('KeyI', 'Tab', 'btn:bag') && !shops.menu && !lift && !shops.rob && !car && !plane && !vessel) shops.openBag(player);
+      if (!vessel) trespass(wdt);
       // weapons: switch
       if (input.hit('KeyQ', 'btn:weap')) arsenal.next(1);
       for (let i = 1; i <= 8; i++) if (input.hit('Digit' + i, 'Numpad' + i)) arsenal.slot(i);
     }
-    const aim = arsenal.aim(wdt, {
+    const aim = vessel || plane || car ? null : arsenal.aim(wdt, {
       camera, player, touch, car, wantAim: free && input.down('Mouse2'), fireHit: free && input.hit('Mouse0', 'btn:fire'), fireHeld: free && input.down('Mouse0', 'btn:fire'),
     });
-    player.update(wdt, free ? input : NO_INPUT, rig.yaw, { cars, people, wave, beat: sound.beat, lookAt: aim ? null : talkingTo(), aim });
-  } else if (playing && (caught || story.talking)) {
+    if (!vessel) player.update(wdt, free ? input : NO_INPUT, rig.yaw, { cars, people, wave, beat: sound.beat, lookAt: aim ? null : talkingTo(), aim });
+  } else if (car && playing && (caught || story.talking)) {
     Object.assign(carInput, { throttle: 0, brake: 1, steer: 0, handbrake: false });
     cars.playerDrive(car, wdt, carInput, {});
-  } else if (playing) {
+  } else if (car && playing) {
     const a = input.axis();
     carInput.throttle = Math.max(0, a.y);
     carInput.brake = Math.max(0, -a.y);
@@ -1746,9 +1958,9 @@ function frame(now) {
   }
   if (state !== 'loading') homes.update(wdt);
   if (state !== 'loading') dealer.update();
-  if (state !== 'loading') shops.update(wdt, { player, live: live && !travel, aiming: arsenal.aiming && free && !car && !plane, aimTarget: arsenal.aimTarget });
+  if (state !== 'loading') shops.update(wdt, { player, live: live && !travel, aiming: arsenal.aiming && free && !car && !plane && !vessel, aimTarget: arsenal.aimTarget });
   // in a conversation: you turn to them, and the camera looks past you at them
-  const mate = story.talking && story.partner && !car && !plane ? story.partner : null;
+  const mate = story.talking && story.partner && !car && !plane && !vessel ? story.partner : null;
   if (mate) {
     const a = Math.atan2(mate.x - player.x, mate.z - player.z);
     player.dir = dampAngle(player.dir, a, 6, dt);
@@ -1767,39 +1979,53 @@ function frame(now) {
   crashT -= dt;
 
   env.update(wdt, focusVec());
-  const indoors = !car && !plane && !!(interiors.inside || (floors.cur && player.level != null));
+  const indoors = !car && !plane && !vessel && !!(interiors.inside || (floors.cur && player.level != null));
   weather.update(wdt, { camera, indoors, night: env.night });
   city.update(wdt, env.night, time);
   airport.update(wdt, env.night);
   if (Math.abs(player.x + 674) < 160 && Math.abs(player.z) < 220) airport.doorsUpdate(wdt, [car ? null : player, ...people.near(-674, 0, 110)]);
   const night = env.night;
-  if (state !== 'loading') police.update(wdt, { player, car: car || plane, inView, night, camera });
+  if (state !== 'loading') police.update(wdt, { player, car: car || plane || vessel, inView, night, camera });
   cars.update(wdt, {
-    camera, focus: focusVec(), player: car || plane ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night,
+    camera, focus: focusVec(), player: car || plane || vessel ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night,
     onHonk: (c) => sound.honk(Math.hypot(c.x - player.x, c.z - player.z)),
   });
   people.update(wdt, peopleCtx(false));
   planes.update(wdt, { hour: env.hour, camPos: camera.position, focus: focusVec(), night });
+  hitCD -= dt;
+  if (state !== 'loading') {
+    const onFoot = !car && !plane && !vessel;
+    trains.update(wdt, { player, onFoot, car, cars, people, night, hour: env.hour, cam: camera.position });
+    boats.update(wdt, { player, onFoot, wave, cam: camera.position });
+    port.update(wdt, night);
+  }
   topple.update(wdt, camera.position);
-  interiors.update(wdt, player, !!(car || plane), !!plane || (!!car && Math.abs(car.v) > 12));
+  interiors.update(wdt, player, !!(car || plane || vessel), !!plane || (!!car && Math.abs(car.v) > 12));
   // the sniper rifle's scope (right mouse button)
-  const scoped = live && !car && !plane && !touch && !shops.menu && arsenal.gun.scope && arsenal.aiming && input.down('Mouse2');
+  const scoped = live && !car && !plane && !vessel && !touch && !shops.menu && arsenal.gun.scope && arsenal.aiming && input.down('Mouse2');
   const inScope = rig.scopeW > 0.5;
   if (player.h && player.h.pose) player.h.pose.visible = !inScope;
-  arsenal.update(wdt, { player, car: car || plane, drive: car, camera, rig, inView, live, touch, scoped: inScope, wantAim: live && input.down('Mouse2'), fireHeld: live && !plane && !shops.menu && input.down('Mouse0', 'btn:fire') });
+  arsenal.update(wdt, { player, car: car || plane || vessel, drive: car, camera, rig, inView, live, touch, scoped: inScope, wantAim: live && input.down('Mouse2'), fireHeld: live && !plane && !vessel && !shops.menu && input.down('Mouse0', 'btn:fire') });
   fx.update(wdt);
   demolition.update(wdt, { camera, rig, inView });
   // health comes back slowly when nothing has hit you for a while; knocked out: off to hospital
   hurtT += wdt;
   if (!player.dead && player.hp < 100 && hurtT > 7) player.hp = Math.min(100, player.hp + wdt * 5);
   if (player.dead && state !== 'pause') deathScene(dt);
-  const ride = car || plane;
+  const ride = car || plane || vessel;
   if (ride) {
     player.x = ride.x;
     player.z = ride.z;
     player.y = ride.y;
   }
-  rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, plane ? { plane } : car ? { car, aim: arsenal.aiming } : state === 'title' && charOpen ? { player, showcase: true } : { player, aim: arsenal.aiming && !player.dead, scope: scoped, deathT: deadT }, settings, time);
+  if (ticket) {
+    // your seat moves with the train
+    trains.seat(vessel, ticket);
+    Object.assign(player, { x: ticket.x, z: ticket.z, y: ticket.y, dir: ticket.rot });
+    player.hide(cabin);
+    player.sync();
+  }
+  rig.update(state === 'pause' ? 0 : dt, playing && !player.dead ? input : { lookX: 0, lookY: 0, wheel: 0 }, ticket && cabin ? { cabin: ticket, eye: 1.13 } : vessel ? { plane: vessel } : plane ? { plane } : car ? { car, aim: arsenal.aiming } : state === 'title' && charOpen ? { player, showcase: true } : { player, aim: arsenal.aiming && !player.dead, scope: scoped, deathT: deadT }, settings, time);
   // the windows near the camera are real ones
   if (demolition) city.facades.update(camera, city.blds, demolition.active, 1 - env.night, env.night * 1.15);
   // high up you see further, through less haze
@@ -1821,29 +2047,32 @@ function frame(now) {
     ui.clock(env.hour);
     const f = focusVec();
     ui.setPlace(!car && interiors.inside ? interiors.inside.name : placeName(f.x, f.z));
-    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(gunMarks(f.x, f.z), shops.marks(), homes.marks(f.x, f.z), dealer.marks(f.x, f.z, car), arsenal.radarDots(f.x, f.z), police.blips(), races.marks(f.x, f.z), story.marks(), airforce.marks()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : 110);
+    ui.radar(city, f.x, f.z, ride ? ride.h : player.dir, rig.yaw, MARKS.concat(trains.marks(), gunMarks(f.x, f.z), shops.marks(), homes.marks(f.x, f.z), dealer.marks(f.x, f.z, car), arsenal.radarDots(f.x, f.z), police.blips(), races.marks(f.x, f.z), story.marks(), airforce.marks()), plane ? 110 + clamp(plane.y, 0, 600) * 1.3 : vessel ? 190 : 110);
     if (plane) ui.flight(plane);
-    else ui.speed(car ? car.v : null);
+    else ui.speed(car ? car.v : vessel ? vessel.v : null);
     reticle();
     airforce.hud(plane && plane.kind === 'fighter' && playing && !player.dead ? { camera, P: plane, W: innerWidth, H: innerHeight, touch, dt } : null);
     ui.prompt(live ? prompt : null);
     ui.health(player.hp, player.armor);
     ui.cash(arsenal.cash);
     ui.fines(arsenal.inv.fines);
-    ui.scope(rig.scopeW > 0.85 && !car && !plane);
+    ui.scope(rig.scopeW > 0.85 && !car && !plane && !vessel);
     if (!shops.rob) ui.robbery(0);
     const G = arsenal.gun;
     ui.weapon(arsenal.cur, arsenal.icons[arsenal.cur]);
     const focal = innerHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
     const spread = (input.down('Mouse2') || touch || car ? G.spread : G.hip) || 0;
-    ui.crosshair(live && !plane && !G.melee && (!car || arsenal.aimW > 0.1) && !player.swimming && !player.seat, (spread + arsenal.spreadNow) * focal * (1 + Math.hypot(player.vx, player.vz) * 0.12), arsenal.hitT > 0, arsenal.aimW > 0.5);
+    ui.crosshair(live && !plane && !vessel && !G.melee && (!car || arsenal.aimW > 0.1) && !player.swimming && !player.seat, (spread + arsenal.spreadNow) * focal * (1 + Math.hypot(player.vx, player.vz) * 0.12), arsenal.hitT > 0, arsenal.aimW > 0.5);
     ui.wanted(police.stars, police.stars > 0 && !police.seen && police.unseenT > 0.6);
     ui.busted(police.busting > 0 && !player.dead); // (never left on the screen, however the arrest ended)
     ui.bust(police.stars > 0 ? police.bustT / 2.4 : 0);
     if (ride) document.body.classList.remove('cangrab');
-    document.body.classList.toggle('driving', !!car);
+    document.body.classList.toggle('driving', !!car || (!!vessel && !ticket));
+    document.body.classList.toggle('vessel', !!vessel);
+    document.body.classList.toggle('train', !!vessel && !vessel.isBoat);
+    document.body.classList.toggle('riding', !!ticket);
     document.body.classList.toggle('unarmed', !!car && !!G.melee);
-    input.setJoy(!car); // in a car the buttons steer
+    input.setJoy(!car && !(vessel && !ticket)); // in a car the buttons steer
     document.body.classList.toggle('flying', !!plane);
     document.body.classList.toggle('fighter', !!(plane && plane.kind === 'fighter'));
     ui.update(dt);
@@ -1863,9 +2092,18 @@ function frame(now) {
   }
 
   // sound
-  if (!!ride !== radio.inCar) {
-    if (ride) radio.enter(plane && plane.kind === 'fighter' ? 'T' : 'R');
+  const tuned = !!ride && !ticket;
+  if (tuned !== radio.inCar) {
+    if (tuned) radio.enter(plane && plane.kind === 'fighter' ? 'T' : 'R');
     else radio.leave();
+  }
+  // the wheels over the joints in the rails
+  if (vessel && !vessel.isBoat && playing) {
+    clackS += Math.abs(vessel.v) * dt;
+    if (clackS > 12.5) {
+      clackS = 0;
+      sound.clack(ticket ? 1 : 0.7);
+    }
   }
   radio.update(dt, { duck: story.talking ? 1 : story.radioOn ? 0.6 : 0, paused: state === 'pause' });
   let trafficDist = 99;
@@ -1874,7 +2112,8 @@ function frame(now) {
   sound.update(dt, {
     rain: weather.rain, storm: weather.storm, indoors,
     x: player.x, night, inCar: !!car, carMusic: radio.synth, carV: car ? car.v : 0, throttle: carInput.throttle * (car ? 1 : 0),
-    prop: plane && plane.kind === 'light' ? plane.throttle : null, jet: Math.max(planes.noise.jet, plane && plane.kind === 'jet' ? 0.25 + plane.throttle * 0.45 : 0), jetPitch: plane ? plane.throttle : 0.6, skid: car && carInput.handbrake && Math.abs(car.v) > 5,
+    prop: plane && plane.kind === 'light' ? plane.throttle : vessel && !ticket ? (vessel.isBoat ? (vessel.kind === 'speed' ? 0.25 : -0.25) + Math.abs(vessel.thr) * 0.6 + Math.abs(vessel.v) * 0.012 : -0.35 + vessel.thr * 0.25 + Math.abs(vessel.v) * 0.008) : null,
+    jet: Math.max(planes.noise.jet, vessel && !vessel.isBoat ? Math.abs(vessel.v) * 0.004 : trains.noise * 0.22, vessel && vessel.isBoat ? Math.abs(vessel.v) * 0.004 : boats.noise * 0.12, plane && plane.kind === 'jet' ? 0.25 + plane.throttle * 0.45 : 0), jetPitch: plane ? plane.throttle : 0.6, skid: car && carInput.handbrake && Math.abs(car.v) > 5,
     horn: car && !car.police && input.down('KeyH', 'btn:horn') && playing, trafficDist, barDist: bar ? Math.hypot(bar.x - player.x, bar.z - player.z) : undefined,
     siren: state === 'play' ? police.sirenDist(player.x, player.z) : 999, heli: state === 'play' ? police.heliDist(player.x, player.z) : 999,
     party: smooth01((env.hour >= 12 ? env.hour - 19 : env.hour + 5) * 0.8) * (env.hour >= 12 || env.hour < 3.5 ? 1 : 0),
@@ -1971,6 +2210,8 @@ function sim(n, dt = 0.05) {
     cars.update(dt, { focus: focusVec(), player: car ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night: env.night, camera });
     people.update(dt, peopleCtx(false));
     planes.update(dt, { hour: env.hour, camPos: camera.position, focus: focusVec(), night: env.night });
+    trains.update(dt, { player, onFoot: !car && !plane && !vessel, car, cars, people, night: env.night, hour: env.hour, cam: camera.position });
+    boats.update(dt, { player, onFoot: !car && !plane && !vessel, wave, cam: camera.position });
     topple.update(dt, camera.position);
     interiors.update(dt, player, !!car);
     arsenal.update(dt, { player, car, camera, rig, inView, live: false, touch });
@@ -1978,4 +2219,4 @@ function sim(n, dt = 0.05) {
     demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get dealer() { return dealer; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, scene, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
+window.palmera = { get trains() { return trains; }, get boats() { return boats; }, get vessel() { return vessel; }, get ticket() { return ticket; }, boardTrain, stealTrain, takeBoat, exitVessel, goAway, railway, port, scene, radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get dealer() { return dealer; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };

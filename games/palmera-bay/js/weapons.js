@@ -465,7 +465,8 @@ export class Arsenal {
   }
   // damage to whatever the player rides in
   hurtRide(r, dmg) {
-    if (r.spec) this.planes.damage(r, dmg * 1.5);
+    if (r.isBoat || r.kind === 'train') this.onVesselHit(dmg);
+    else if (r.spec) this.planes.damage(r, dmg * 1.5);
     else this.cars.damage(r, dmg);
   }
   hitCylinder(o, d, x, z, r, y0, y1, max) {

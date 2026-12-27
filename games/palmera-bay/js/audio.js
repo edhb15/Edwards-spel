@@ -322,6 +322,23 @@ export class Sound {
     for (const f of [392, 494]) this.tone(t, 'square', f, f, v, 0.35, this.sfx, 0.01);
   }
 
+  // two chimes of a train far or near, a boat's horn, and wheels over a joint in the rails
+  trainHorn(dist) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, v = clamp(1 - dist / 260, 0, 1) * 0.07;
+    for (const [at, d] of [[0, 0.5], [0.65, 1.1]]) for (const f of [277, 330, 415]) this.tone(t + at, 'sawtooth', f, f * 0.995, v, d, this.sfx, 0.05);
+  }
+  boatHorn(small) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const f of small ? [330, 392] : [147, 185]) this.tone(t, 'sawtooth', f, f * 0.99, 0.1, small ? 0.5 : 1.3, this.sfx, 0.05);
+  }
+  clack(v) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const k of [0, 0.09]) this.noiseHit(t + k, 'lowpass', 420, 1, 0.16 * v, 0.06);
+  }
+
   // police and crime
   alarm(dist) {
     if (!this.ctx) return;

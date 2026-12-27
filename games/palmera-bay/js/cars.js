@@ -4,12 +4,13 @@
 import * as THREE from '../lib/three.min.js';
 import { GB } from './geo.js';
 import { rng, clamp, lerp, damp, wrapAngle, R as RAND } from './util.js';
-import { roadX, roadZ, NX, NZ, groundHeight, WATERLINE, clampWorld, onDeck } from './city.js';
+import { roadX, roadZ, NX, NZ, groundHeight, WATERLINE, clampWorld, onDeck, inPort } from './city.js';
 import { mapEnd } from './layout.js';
 import { laneNet } from './roads.js';
 import { hillLanes } from './hills.js';
 import * as T from './textures.js';
 import { carModels, trimMaterial } from './carmodels.js';
+import { local } from './places.js';
 
 // ------------------------------------------------------------------ models
 const WRECK = new THREE.Color(0, 0, 2), COP = new THREE.Color(0, 0, 1.25); // see the paint material
@@ -335,7 +336,7 @@ export class Cars {
       g.strokeRect(x + 5, y + 5, 246, 118);
       g.fillStyle = '#d0466b';
       g.font = 'bold 22px Arial, sans-serif';
-      g.fillText('PALMERA BAY', x + 128, y + 25);
+      g.fillText(local('PALMERA BAY'), x + 128, y + 25);
       g.fillStyle = '#1b2f57';
       g.font = 'bold 66px Arial Narrow, Arial, sans-serif';
       g.fillText(`${ch()}${ch()}${ch()} ${num()}${num()}${num()}`, x + 128, y + 78, 222);
@@ -844,7 +845,7 @@ export class Cars {
     if (brk > 0) a -= fwd > 0.5 ? (car.tough ? 40 : 14) * brk : 5 * brk;
     if (!thr && !brk) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 1.6 + Math.abs(fwd) * 0.03);
     if (input.handbrake) a -= Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, 9);
-    const onSand = car.x > 266 && !onDeck(car.x, car.z, car.y);
+    const onSand = car.x > 266 && !inPort(car.x, car.z) && !onDeck(car.x, car.z, car.y);
     if (onSand) a -= fwd * 0.6;
     if (doom) a = -Math.sign(fwd) * Math.min(Math.abs(fwd) / dt, doom);
     if (car.air) a = 0; // (no grip up in the air)
@@ -909,7 +910,7 @@ export class Cars {
       if (touched && ctx.onCarHit) ctx.onCarHit(o, Math.abs(car.v - o.v * Math.cos(o.h - car.h)));
     }
     // keep out of the deep sea, and inside the world
-    if (car.x > WATERLINE + 4 && !onDeck(car.x, car.z, car.y + 1)) {
+    if (car.x > WATERLINE + 4 && !inPort(car.x, car.z) && !onDeck(car.x, car.z, car.y + 1)) {
       if (car.x > WATERLINE + 12) {
         // (off the causeway: the railing stops it)
         car.x = x0;

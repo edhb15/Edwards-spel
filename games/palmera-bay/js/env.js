@@ -161,12 +161,12 @@ export class Env {
     // foam where the waves wash onto the sand
     const ft = T.foam();
     ft.wrapS = THREE.RepeatWrapping;
-    ft.repeat.set(49, 1);
+    ft.repeat.set(55, 1);
     this.foams = [];
     for (let k = 0; k < 2; k++) {
       const fm = new THREE.MeshStandardMaterial({ map: ft, transparent: true, depthWrite: false, roughness: 0.9, opacity: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
-      // 4600 m along the shore (z), 9 m across it (x)
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(4600, 9), fm);
+      // 5200 m along the shore (z), 9 m across it (x)
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(5200, 9), fm);
       f.rotation.x = -Math.PI / 2;
       f.rotation.z = -Math.PI / 2;
       f.position.set(WATERLINE - 1, WATER_Y + 0.03, 0);

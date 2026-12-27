@@ -145,7 +145,7 @@ export function nearRibbon(x, z, r) {
 // (over: only roads that are drawn on top of this one: the big roads first, then the ramps in order)
 const rank = (R) => (R.cross || R.avenue ? 1 : R.street ? 2 : R.tip ? 4 : 3) * 1000 + RIBBONS.indexOf(R);
 export function joined(x, z, y, self, over = false) {
-  if (self !== 'ring' && Math.abs(hwDist(x, z)) < HWY.HW && Math.abs(hwDeckY(x) - y) < 0.8) return true;
+  if (self !== 'ring' && Math.abs(hwDist(x, z)) < HWY.HW && Math.abs(hwDeckY(x, z) - y) < 0.8) return true;
   if (LINKS.some((L) => x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1) && Math.abs(smooth(x, z) - y) < 0.8 && !self.avenue) return true;
   let tip = false;
   const arr = cellAt(x, z), mine = over ? (self.rank ??= rank(self)) : 0;
@@ -164,12 +164,12 @@ export function joined(x, z, y, self, over = false) {
 export function crossY(x) {
   const e = HWY.xE, w = HWY.xW;
   return x < -1000 ? lerp(BRIDGE, 0.06, smoothstep(w + 50, w + 215, x))
-    : x < 0 ? lerp(0.06, 6.2, smoothstep(-860, -640, x)) : lerp(6.2, hwDeckY(e) + BRIDGE, smoothstep(320, e - 40, x));
+    : x < 0 ? lerp(0.06, 6.2, smoothstep(-860, -640, x)) : lerp(6.2, hwDeckY(e, CROSS.z) + BRIDGE, smoothstep(320, e - 40, x));
 }
 // A ramp has the height of the road it leaves as long as the two lie side by side, then climbs or falls
 // evenly, and has the height of the next road from where it meets that one. (Such a road is a host: y the
 // height, d how far outside its edge a point is.)
-const ringHost = { y: (x) => hwDeckY(x), d: (x, z) => Math.abs(hwDist(x, z)) - HWY.HW };
+const ringHost = { y: (x, z) => hwDeckY(x, z), d: (x, z) => Math.abs(hwDist(x, z)) - HWY.HW };
 const crossHost = { y: (x) => crossY(x), d: (x, z) => Math.abs(z - CROSS.z) - CROSS.HW };
 const GORE = 1.8; // (the striped tip between the two is this wide at most)
 function climb(line, A, B) {
@@ -303,7 +303,7 @@ export function laneNet(townY) {
   const lanes = new Map();
   const F = hwFrame(8, 28);
   for (const o of HW_LANES) {
-    const pts = F.map((f) => [f.x + f.nx * o, f.z + f.nz * o, hwDeckY(f.x + f.nx * o)]);
+    const pts = F.map((f) => [f.x + f.nx * o, f.z + f.nz * o, hwDeckY(f.x + f.nx * o, f.z + f.nz * o)]);
     lanes.set('r' + o, { pts: o > 0 ? pts.reverse() : pts, closed: true, speed: 2.25 });
   }
   const c = (x0, x1, o) => {
