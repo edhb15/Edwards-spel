@@ -215,7 +215,9 @@ export class Demolition {
       this.hurt(B, dmg, x, Math.min(y, B.top - 1), z);
     }
   }
-  hurt(B, dmg, x, y, z) {
+  hurt(B, dmg, x, y, z, net = false) {
+    if (this.shared && !net) dmg = Math.ceil(dmg); // (whole numbers: they add up to the same everywhere)
+    if (!net && this.onHurt) this.onHurt(B, dmg, x, y, z); // (playing online: everybody hears about it)
     B.hp -= dmg;
     B.hitX = x;
     B.hitZ = z;
@@ -234,6 +236,54 @@ export class Demolition {
     this.set(B, 0, 0, 0, Math.min(0.75, 0.15 + k * 0.8), 0, 0);
   }
 
+  // ------------------------------------------------------------------ online: the same damage for everybody
+  // while `shared` is on, the server knows how much each building has taken in all, and when it is built up
+  // again. sum: all the damage so far; quiet: it happened before you came (no crash, no dust)
+  sync(id, sum, x, y, z, quiet = false) {
+    const B = this.list[id - 2];
+    if (!B || B.id !== id || B.state === 'falling' || B.state === 'down') return;
+    const dmg = B.hp - (B.hp0 - sum);
+    if (dmg <= 0) return; // (your own hit, already counted)
+    if (!quiet) return this.hurt(B, dmg, x, y, z, true);
+    if (sum < B.hp0) {
+      this.hurt(B, dmg, (B.x0 + B.x1) / 2, B.y0 + 2, (B.z0 + B.z1) / 2, true);
+      B.burnT = 0;
+      B.fireAt = [];
+      return;
+    }
+    B.hp = 0;
+    if (B.state === 'ok') this.active.push(B);
+    this.clear(B);
+    Object.assign(B, { state: 'down', t: 0, sink: 0, smokeT: 0, emit: 0 });
+    if (this.onGone) this.onGone(B);
+    this.rubble(B);
+    B.mound.scale.y = 1;
+    this.set(B, B.top - B.y0 + 50, 0, 0, 1, 0, 0);
+    this.mapMark(B, true);
+  }
+  // built up again
+  rebuild(id) {
+    const i = this.active.findIndex((B) => B.id === id);
+    if (i >= 0) this.restore(this.active[i], i);
+  }
+  // you just came online: what the server says goes. sums: Map(id -> all the damage)
+  syncAll(sums) {
+    for (const B of this.active.slice()) if (!(sums.get(B.id) >= B.hp0 - B.hp)) this.rebuild(B.id);
+    for (const [id, sum] of sums) this.sync(id, sum, 0, 0, 0, true);
+  }
+
+  // its walls, rooms and doors are gone
+  clear(B) {
+    B.rubbleH = clamp(1.6 + (B.top - B.y0) * 0.11, 2, 13);
+    for (const b of B.boxes) b.off = true;
+    for (const U of B.units) U.gone = true;
+    for (const d of B.doors) {
+      d.gone = true;
+      if (d.box) d.box.off = true;
+    }
+    for (const m of B.meshes) m.visible = false;
+  }
+
   // down it comes
   collapse(B, x = (B.x0 + B.x1) / 2, z = (B.z0 + B.z1) / 2) {
     if (B.state === 'falling' || B.state === 'down') return;
@@ -250,14 +300,7 @@ export class Demolition {
     B.fallT = Math.sqrt((2 * (B.top - B.y0 + 3)) / G);
     B.emit = 0;
     B.debrisT = 0;
-    B.rubbleH = clamp(1.6 + (B.top - B.y0) * 0.11, 2, 13);
-    for (const b of B.boxes) b.off = true;
-    for (const U of B.units) U.gone = true;
-    for (const d of B.doors) {
-      d.gone = true;
-      if (d.box) d.box.off = true;
-    }
-    for (const m of B.meshes) m.visible = false;
+    this.clear(B);
     if (this.onCollapse) this.onCollapse(B);
     if (this.sound) this.sound.collapse(this.camDist(cx, cz), clamp((B.top - B.y0) / 60, 0.3, 1.4));
     this.mapMark(B, true);
@@ -390,7 +433,7 @@ export class Demolition {
         // burning where it was hit, then just scorched
         B.burnT -= dt;
         if (B.burnT > 0) this.burn(B, dt);
-        if (B.burnT <= 0 && B.t > 200 && this.away(B, cam, ctx)) this.restore(B, i);
+        if (!this.shared && B.burnT <= 0 && B.t > 200 && this.away(B, cam, ctx)) this.restore(B, i);
         continue;
       }
       if (B.state === 'falling') {
@@ -432,7 +475,7 @@ export class Demolition {
               grow: 5, drag: 0.6, buoy: 0.5, wind: 1.2, cell: this.fx.puffCell(), spin: R(-0.2, 0.2), r: gg, g: gg, b: gg, r1: dark ? [0.3, 0.29, 0.28] : null, a: 0.75 * (0.4 + k), fin: 0.05, fout: 0.5 }));
           }
         }
-        if (B.t > 240 && this.away(B, cam, ctx)) this.restore(B, i);
+        if (!this.shared && B.t > 240 && this.away(B, cam, ctx)) this.restore(B, i);
       }
     }
     if (this.dirty) {

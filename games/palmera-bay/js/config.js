@@ -7,4 +7,7 @@
 window.EOJ_CONFIG = {
   supabaseUrl: 'https://vqrkexuiigpylwgpcupp.supabase.co', // t.ex. 'https://abcdefgh.supabase.co'
   supabaseKey: 'sb_publishable_v2GfTLeSWERJRA7HARbCiA_5lgLuljY', // "anon public"-nyckeln (den är gjord för att synas i webbläsaren)
+  // Servern för att spela tillsammans och chatta i Palmera Bay (se server/palmera-bay/README.md). Tomt = man spelar ensam.
+  // Så här ser den ut: 'wss://palmera-bay.DITT-NAMN.workers.dev/ws'
+  palmeraServer: '',
 };

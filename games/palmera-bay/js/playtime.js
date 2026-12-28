@@ -5,7 +5,7 @@ const GAME_ID = 'palmera';
 const TIME_EVERY = 120;
 let playT = 0;
 
-function savedName() {
+export function savedName() {
   try {
     const raw = localStorage.getItem('eoj:name');
     if (!raw) return '';
@@ -18,7 +18,7 @@ function savedName() {
     return '';
   }
 }
-function cleanName(raw) {
+export function cleanName(raw) {
   const n = String(raw || '').replace(/[^\p{L}\p{N} _\-.]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12);
   return n || null;
 }

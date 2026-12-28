@@ -269,7 +269,7 @@ export class Boats {
   nearest(p) {
     let best = null, bd = 1e9;
     for (const b of this.list) {
-      if (b.hidden || Math.abs(b.v) > 5 || Math.abs(p.y - b.y) > 2.4) continue;
+      if (b.hidden || b.state === 'net' || Math.abs(b.v) > 5 || Math.abs(p.y - b.y) > 2.4) continue;
       const dx = p.x - b.x, dz = p.z - b.z, fx = Math.sin(b.h), fz = Math.cos(b.h);
       const f = Math.max(0, Math.abs(dx * fx + dz * fz) - b.m.L / 2), l = Math.max(0, Math.abs(dx * fz - dz * fx) - b.m.W / 2), d = Math.hypot(f, l);
       if (d < 3.6 && d < bd) [best, bd] = [b, d];

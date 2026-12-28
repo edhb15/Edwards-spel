@@ -1,0 +1,14 @@
+{
+  "name": "palmera-bay-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Multiplayer and chat server for Palmera Bay (Cloudflare Workers)",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "test": "node --test test.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "devDependencies": { "wrangler": "^4.177.0", "ws": "^8.18.0" }
+}

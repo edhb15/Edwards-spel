@@ -582,6 +582,7 @@ export class AirForce {
       ez = _a.z + _v.z * hit.t;
     }
     this.fx.shot(_a.x, _a.y, _a.z, ex, ey, ez);
+    if (this.arsenal.onShot) this.arsenal.onShot('minigun', _a, [[ex, ey, ez, null]]);
     this.fx.muzzle(_a.x, _a.y, _a.z, _d.x, _d.y, _d.z, 1);
     this.sound.cannon(0);
   }
