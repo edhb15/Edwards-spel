@@ -1,30 +1,41 @@
 # Servern för Palmera Bay
 
-En liten Node-server som skickar vidare var alla är, deras skott och explosioner, håller reda på vilka hus som är skadade och nere, och sköter chatten. GitHub Pages kan bara visa filer, så servern måste ligga någon annanstans: här på [Render](https://render.com).
+En liten server som skickar vidare var alla är, deras skott och explosioner, håller reda på vilka hus som är skadade och nere, och sköter chatten. GitHub Pages kan bara visa filer, så servern måste ligga någon annanstans: här på [Cloudflare Workers](https://workers.cloudflare.com), som har en gratisplan. Alla är anslutna till ett och samma "Durable Object" (`World` i `worker.mjs`).
 
 ## Starta den (en gång)
 
 1. Skapa en nyckel på https://openrouter.ai/settings/keys. Sätt gärna en gräns för hur mycket den får kosta.
-2. På Render: **New → Blueprint**, välj det här repot. `render.yaml` läses från huvudgrenen (`main`), så ändringarna måste vara där, eller så väljer du grenen.
-3. Klistra in nyckeln när Render frågar efter `OPENROUTER_API_KEY`. **Skriv aldrig nyckeln i någon fil i repot.**
-4. När den är igång: öppna `https://edhb15-palmera-bay.onrender.com/health`. Det ska stå `"chat":true`.
-5. Om Render gav servern en annan adress: ändra `palmeraServer` i `games/palmera-bay/js/config.js` (den börjar med `wss://` och slutar med `/ws`) och höj `?v=` i `index.html`.
+2. Gå till https://dash.cloudflare.com och logga in. Det går med GitHub, Google, Apple eller e-post.
+3. Välj **Workers & Pages → Create → Import a repository** (knapparna kan heta lite olika), koppla GitHub och välj det här repot.
+4. Fyll i:
+   - **Project name:** `palmera-bay`
+   - **Root directory** (kan ligga under avancerade inställningar): `server/palmera-bay`
+   - **Build command:** lämna tomt. **Deploy command:** `npx wrangler deploy`
+   - Grenen ska vara `main`, så ändringarna måste vara där först.
+5. När den är klar: öppna **Settings → Variables and Secrets** för `palmera-bay`, lägg till `OPENROUTER_API_KEY` med typen **Secret** och tryck på Deploy. **Skriv aldrig nyckeln i någon fil i repot.**
+6. Cloudflare visar adressen, ungefär `https://palmera-bay.DITT-NAMN.workers.dev`. Öppna den med `/health` efter. Det ska stå `"chat":true`.
+7. Skriv in adressen som `palmeraServer` i `games/palmera-bay/js/config.js`, med `wss://` först och `/ws` sist, och höj `?v=` i `index.html`.
 
-På gratisplanen somnar servern när ingen spelar. Den första som kommer kan få vänta ungefär en minut ("Connecting…"); man kan spela så länge. När servern startar om är alla hus hela igen, och ingen är avstängd från chatten.
+Sedan uppdateras servern av sig själv när något ändras på `main`. Spelarna kopplas då om efter ett par sekunder. Hus som är nere och avstängningar finns kvar.
 
-## Inställningar (Environment på Render)
+## Inställningar (Variables and Secrets på Cloudflare)
 
 | Namn | Vad |
 | --- | --- |
-| `OPENROUTER_API_KEY` | Nyckeln. Utan den fungerar allt utom chatten. |
+| `OPENROUTER_API_KEY` | Nyckeln (Secret). Utan den fungerar allt utom chatten. |
 | `CHAT_MODEL` | Modellen som läser meddelandena; flera med komma emellan är reserver. Från början gratismodeller. |
-| `ALLOWED_ORIGINS` | Sidorna som får ansluta. |
 
-**Gratismodellerna har en gräns:** ungefär 20 frågor i minuten och 50 om dagen för hela kontot (1000 om dagen om man någon gång har köpt för 10 dollar). När den är nådd går det inte att chatta, för inget skickas utan att ha lästs. Är ni många är en billig betalmodell bättre: välj en i listan på openrouter.ai/models och skriv dess namn i `CHAT_MODEL`.
+Sidorna som får ansluta står i `wrangler.jsonc` (`ALLOWED_ORIGINS`).
+
+## Gränser
+
+**Cloudflares gratisplan** räcker till ungefär 50 speltimmar om dagen, alla spelare ihopräknade. Tar det slut spelar man ensam tills nästa dag (midnatt UTC). Det kostar aldrig något om man inte själv byter plan.
+
+**Gratismodellerna på OpenRouter** har en gräns: ungefär 20 frågor i minuten och 50 om dagen för hela kontot (1000 om dagen om man någon gång har köpt för 10 dollar). När den är nådd går det inte att chatta, för inget skickas utan att ha lästs. Är ni många är en billig betalmodell bättre: välj en på openrouter.ai/models och skriv dess namn i `CHAT_MODEL`.
 
 ## Vad som skickas till OpenRouter
 
-Texten i meddelandet, de tre senaste meddelandena från samma person (för att hitta elaka ord som delats upp) och namnet man valt. Inget annat. Ingenting sparas av servern.
+Texten i meddelandet, de tre senaste meddelandena från samma person (för att hitta elaka ord som delats upp) och namnet man valt. Inget annat. Meddelandena sparas inte av servern. Den sparar vilka hus som är skadade, och vilka som är avstängda (webbläsarens hemliga nummer och nätverkets adress) tills avstängningen är slut.
 
 ## Avstängningen
 
@@ -36,8 +47,10 @@ Den som skjuter avgör om det blev träff, så någon som ändrar i koden kan fu
 
 ## Prova på egen dator
 
+Skriv `OPENROUTER_API_KEY=din-nyckel` i filen `.dev.vars` här (den hamnar inte i repot), och sedan:
+
 ```bash
-cd server/palmera-bay && npm ci && OPENROUTER_API_KEY=din-nyckel npm start
+cd server/palmera-bay && npm ci && npm run dev
 ```
 
-Starta sedan spelet från en lokal webbserver och lägg till `?server=ws://localhost:8787/ws` i adressen. `npm test` provar servern med en låtsas-AI.
+Starta spelet från en lokal webbserver och lägg till `?server=ws://localhost:8787/ws` i adressen. `npm test` provar servern med en låtsas-AI.

@@ -87,7 +87,7 @@ https://edhb15.github.io/edwards-spel/?admin&code=DIN-KOD
 - `js/features.js` – allt som öppnas i byggnaderna
 - `js/main.js` – start, länkar och hemligheter
 - `js/aifactory.js`, `play.html`, `admin.html`, `js/admin.js`, `ai-games/`, `tools/ai-games/` – Spelfabriken
-- `server/palmera-bay/` – servern för flera spelare och chatten i Palmera Bay (`render.yaml` startar den på Render)
+- `server/palmera-bay/` – servern för flera spelare och chatten i Palmera Bay (den körs på Cloudflare)
 - `games/` – spelen (kopierade från EoJ-spel, utom Skrämma läraren och Palmera Bay)
 - `shared/` – topplistor, dela-knappar och bosskada för spelen från EoJ-spel (kopia av `shared/` där)
 - `tools/sync-eoj-games.sh` – uppdaterar kopian av spelen från EoJ-spel

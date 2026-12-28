@@ -255,7 +255,7 @@ export class Online {
     this.wake();
     this.showChip();
   }
-  // a free server sleeps when nobody plays, and needs up to a minute to get up: ask while the title screen shows
+  // the server is put away when nobody plays: call for it while the title screen shows
   wake() {
     if (this.url && this.g.settings.online !== false) fetch(this.url.replace(/^ws/, 'http').replace(/\/ws$/, '/health'), { cache: 'no-store' }).catch(() => {});
   }
@@ -466,7 +466,8 @@ export class Online {
     if (this.blds.length) this.send({ t: 'bld', l: this.blds.splice(0, 80) });
     this.sendT -= dt;
     if (this.sendT > 0) return;
-    this.sendT = Math.max(0, this.sendT + SEND);
+    this.sendT = Math.max(0, this.sendT + (state === 'play' || this.wasPlay ? SEND : 1)); // (pausing: once a second is enough)
+    this.wasPlay = state === 'play';
     const m = { t: 's', s: this.state() };
     if (this.shots.length) m.sh = this.shots;
     if (this.shells.length) m.pr = this.shells;

@@ -219,7 +219,7 @@ Alla som är i samma stad ser varandra: till fots, i bilar, flygplan, båtar och
 - Folket i staden, trafiken, polisen, vädret, klockan och berättelsens uppdrag är varje spelares egna.
 - Stäng av det i pausmenyn med "Play online with others". Utan servern fungerar spelet som vanligt, men man är ensam.
 
-Servern ligger i [`server/palmera-bay/`](../../server/palmera-bay/README.md) och måste startas en gång på Render (det står där hur). Adressen till den står i `js/config.js`.
+Servern ligger i [`server/palmera-bay/`](../../server/palmera-bay/README.md) och måste startas en gång på Cloudflare (det står där hur). Adressen till den står i `js/config.js`.
 
 ## Gatulopp
 

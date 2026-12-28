@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as path } from 'node:path';
 import { once } from 'node:events';
 import WebSocket from 'ws';
 
@@ -17,16 +20,23 @@ const ai = http.createServer(async (req, res) => {
   if (/down/.test(now)) return res.writeHead(429).end('{}');
   res.end(JSON.stringify({ choices: [{ message: { content: /odd/.test(now) ? 'I think that is fine' : /stupid/.test(now) ? 'RUDE' : 'OK' } }] }));
 }).listen(AI);
-const srv = spawn(process.execPath, ['server.mjs'], { cwd: import.meta.dirname, env: { ...process.env, PORT, OPENROUTER_URL: `http://127.0.0.1:${AI}`, OPENROUTER_API_KEY: 'test', MUTE_MS: 1500, REBUILD_MS: 1200 }, stdio: ['ignore', 'pipe', 'inherit'] });
-await once(srv.stdout, 'data');
+const dir = mkdtempSync(path(tmpdir(), 'palmera-'));
+const vars = { OPENROUTER_URL: `http://127.0.0.1:${AI}`, OPENROUTER_API_KEY: 'test', MUTE_MS: 1500, REBUILD_MS: 1200 };
+let srv;
+async function up() {
+  srv = spawn('node_modules/.bin/wrangler', ['dev', '--port', PORT, '--persist-to', dir, '--show-interactive-dev-session=false', ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])], { cwd: import.meta.dirname, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, stdio: ['ignore', 'ignore', 'inherit'], detached: true });
+  for (let i = 0; i < 150 && !(await fetch(`http://127.0.0.1:${PORT}/health`).catch(() => null)); i++) await new Promise((r) => setTimeout(r, 200));
+}
+await up();
 test.after(() => {
-  srv.kill();
+  process.kill(-srv.pid);
+  rmSync(dir, { recursive: true, force: true });
   ai.close();
 });
 
 const S = (x, z = 0, flags = 0) => [x, 0, z, 0, 0, 0, 2, 0, 0, 0, 100, 0, flags];
 async function join(key, x = 0, o = {}) {
-  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { origin: 'http://localhost:8000', headers: { 'x-forwarded-for': o.ip || key } });
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { origin: 'http://localhost:8000', headers: { 'cf-connecting-ip': o.ip || key } });
   const got = [];
   ws.on('message', (d) => got.push(JSON.parse(d)));
   await once(ws, 'open');
@@ -78,6 +88,7 @@ test('players see each other, shoot each other and go away', async () => {
   await other.none('w', 1200);
   b.ws.close();
   await a.wait('leave');
+  if (b.ws.readyState !== WebSocket.CLOSED) await once(b.ws, 'close', { signal: AbortSignal.timeout(2000) }); // (the server hangs up too)
   a.ws.close();
   other.ws.close();
 });
@@ -130,4 +141,28 @@ test('every message is checked, and rude ones mute you', async () => {
 test('other websites can not use the server', async () => {
   const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { origin: 'https://example.com' });
   await assert.rejects(once(ws, 'open'));
+});
+
+test('buildings that are down, and mutes, are still there after the server has been away', async () => {
+  const a = await join('aaaaaaaa5', 0, { room: 'k', ip: 'away' });
+  a.send({ t: 'bld', l: [[9, 700, 0, 1, 0]] });
+  await a.wait('bld');
+  a.ws.close();
+  await new Promise((r) => setTimeout(r, 300));
+  process.kill(-srv.pid);
+  await once(srv, 'exit');
+  Object.assign(vars, { MUTE_MS: 60000, REBUILD_MS: 60000 });
+  await up();
+  const b = await join('bbbbbbbb5', 0, { room: 'k' });
+  assert.deepEqual(b.w.blds, [[9, 700]]);
+  b.send({ t: 'chat', text: 'you are stupid' });
+  await b.wait('muted');
+  b.ws.close();
+  await new Promise((r) => setTimeout(r, 300));
+  process.kill(-srv.pid);
+  await once(srv, 'exit');
+  await up();
+  const c = await join('bbbbbbbb5', 0, { room: 'k' });
+  assert.ok(c.w.muted > 30000);
+  c.ws.close();
 });
