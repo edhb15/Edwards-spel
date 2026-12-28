@@ -21,7 +21,7 @@ const ai = http.createServer(async (req, res) => {
   res.end(JSON.stringify({ choices: [{ message: { content: /odd/.test(now) ? 'I think that is fine' : /stupid/.test(now) ? 'RUDE' : 'OK' } }] }));
 }).listen(AI);
 const dir = mkdtempSync(path(tmpdir(), 'palmera-'));
-const vars = { OPENROUTER_URL: `http://127.0.0.1:${AI}`, OPENROUTER_API_KEY: 'test', MUTE_MS: 1500, REBUILD_MS: 1200 };
+const vars = { OPENROUTER_URL: `http://127.0.0.1:${AI}`, OPENROUTER_API_KEY: ' test ', MUTE_MS: 1500, REBUILD_MS: 1200 };
 let srv;
 async function up() {
   srv = spawn('node_modules/.bin/wrangler', ['dev', '--port', PORT, '--persist-to', dir, '--show-interactive-dev-session=false', ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])], { cwd: import.meta.dirname, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, stdio: ['ignore', 'ignore', 'inherit'], detached: true });
@@ -117,6 +117,7 @@ test('every message is checked, and rude ones mute you', async () => {
   for (const text of ['down', 'odd']) {
     a.send({ t: 'chat', text });
     assert.equal((await a.wait('chatno')).why, 'error');
+    assert.match((await (await fetch(`http://127.0.0.1:${PORT}/health`)).json()).problem, text === 'down' ? /429/ : /strange/);
   }
   a.send({ t: 'chat', text: 'you are stupid' });
   assert.ok((await a.wait('muted')).ms > 1000);

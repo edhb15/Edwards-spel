@@ -4,6 +4,20 @@ const API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const DEFAULT_MODELS = 'google/gemma-4-31b-it:free,z-ai/glm-5.3:free';
 const TIMEOUT = 20000;
 
+// why the last message could not be checked ('' when all is well): /health shows it. Never the key or the message.
+export const status = { problem: '' };
+const WHY = {
+  401: '(the key does not work: is all of it there, and is it still active?)',
+  402: '(no credits left, or the limit of the key is reached)',
+  403: '(the key may not do this)',
+  404: '(no such model, or openrouter.ai/settings/privacy does not allow the free models)',
+  429: '(too many messages: the free models have a daily limit)',
+};
+function trouble(why) {
+  status.problem = why;
+  console.warn('[chat]', why);
+}
+
 const SYSTEM = `You moderate the chat of an online action game played by children and teenagers. They write in Swedish, English or other languages.
 Decide if the NEW message is rude. Answer with one word only: OK or RUDE.
 
@@ -23,7 +37,7 @@ export async function judge(env, text, { earlier = [], name = false } = {}) {
   try {
     const res = await fetch(env.OPENROUTER_URL || API_URL, {
       method: 'POST',
-      headers: { Authorization: 'Bearer ' + env.OPENROUTER_API_KEY, 'Content-Type': 'application/json', 'X-Title': 'Palmera Bay chat' },
+      headers: { Authorization: 'Bearer ' + env.OPENROUTER_API_KEY.replace(/[\s"']/g, ''), 'Content-Type': 'application/json', 'X-Title': 'Palmera Bay chat' },
       body: JSON.stringify({
         models,
         messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }],
@@ -34,16 +48,18 @@ export async function judge(env, text, { earlier = [], name = false } = {}) {
       signal: AbortSignal.timeout(TIMEOUT),
     });
     if (!res.ok) {
-      console.warn('[chat] OpenRouter answered', res.status, { 401: '(the key does not work)', 402: '(no credits)', 404: '(no such model, or the privacy settings do not allow it)', 429: '(too many messages: the free models have a daily limit)' }[res.status] || '');
+      trouble(`OpenRouter answered ${res.status} ${WHY[res.status] || ''}`.trim());
       return 'error';
     }
     const data = await res.json();
     const said = String(data?.choices?.[0]?.message?.content || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
-    if (said === 'OK') return 'ok';
-    if (said === 'RUDE') return 'rude';
-    console.warn('[chat] strange answer from the model');
+    if (said === 'OK' || said === 'RUDE') {
+      status.problem = '';
+      return said === 'OK' ? 'ok' : 'rude';
+    }
+    trouble('strange answer from the model');
   } catch (e) {
-    console.warn('[chat] no answer:', e.name);
+    trouble('no answer: ' + e.name);
   }
   return 'error';
 }

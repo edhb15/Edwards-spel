@@ -4,7 +4,7 @@
 //
 // It runs on Cloudflare: one Durable Object ("World") that everybody is connected to, with one room per city.
 import { DurableObject } from 'cloudflare:workers';
-import { judge } from './moderation.mjs';
+import { judge, status } from './moderation.mjs';
 
 const num = (v, d) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : d);
 const REBUILD_AWAY = 450; // a building is only built up again when nobody is this close to it (metres)
@@ -149,7 +149,7 @@ export class World extends DurableObject {
 
   // ------------------------------------------------------------------ connections
   fetch(req) {
-    if (new URL(req.url).pathname !== '/ws') return Response.json({ ok: true, players: this.players.size, chat: this.chatReady }, { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+    if (new URL(req.url).pathname !== '/ws') return Response.json({ ok: true, players: this.players.size, chat: this.chatReady, ...(status.problem && { problem: status.problem }) }, { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
     const [mine, theirs] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(theirs);
     if (this.players.size >= TOTAL) theirs.close(4001, 'full');

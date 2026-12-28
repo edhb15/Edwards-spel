@@ -18,6 +18,8 @@ En liten server som skickar vidare var alla är, deras skott och explosioner, h�
 
 Sedan uppdateras servern av sig själv när något ändras på `main`. Spelarna kopplas då om efter ett par sekunder. Hus som är nere och avstängningar finns kvar.
 
+**Fungerar inte chatten?** Skriv något i chatten och öppna `/health` direkt efteråt. Där står vad som är fel vid `problem`, till exempel att nyckeln inte fungerar (401) eller att [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy) inte tillåter gratismodellerna (404).
+
 ## Inställningar (Variables and Secrets på Cloudflare)
 
 | Namn | Vad |
