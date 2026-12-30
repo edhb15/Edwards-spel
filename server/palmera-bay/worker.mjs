@@ -1,22 +1,26 @@
 // The server behind Palmera Bay online. It passes on where everybody is, their shots, hits and explosions,
-// remembers which buildings are damaged or down (so that they are for everybody, also those who come later),
-// and runs the chat: every message is checked by an AI first, and whoever is rude can't write for five minutes.
+// and remembers which buildings are damaged or down (so that they are for everybody, also those who come later).
 //
 // It runs on Cloudflare: one Durable Object ("World") that everybody is connected to, with one room per city.
 import { DurableObject } from 'cloudflare:workers';
-import { judge, status } from './moderation.mjs';
 
 const num = (v, d) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : d);
 const REBUILD_AWAY = 450; // a building is only built up again when nobody is this close to it (metres)
 const PER_ROOM = 32, TOTAL = 150;
 const TICK = 100, NEAR = 700, SHOT_R = 450, HIT_R = 450;
-const MAX_TEXT = 160, MAX_MESSAGE = 16 * 1024;
+const MAX_MESSAGE = 16 * 1024;
 const LOOK_MAX = 1800;
 
 // ------------------------------------------------------------------ small things
 const finite = (a, min, max) => Array.isArray(a) && a.length >= min && a.length <= max && a.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 2e7);
 const clean = (s, n) => Array.from(String(s ?? '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, n).join('');
-const cleanName = (s) => clean(clean(s, 40).replace(/[^\p{L}\p{N} _\-.]/gu, ''), 12);
+// names are seen by everybody: short and clean ('' when it can't be used; the same rules as cleanName in the game's js/rubies.js)
+const BAD = ['fitta', 'kuk', 'hora', 'jävla', 'javla', 'neger', 'nigg', 'fuck', 'shit', 'cunt', 'dick', 'bitch', 'whore', 'slut', 'cock', 'pussy', 'hitler', 'nazi', 'rape', 'våldt', 'bög', 'fag', 'retard', 'mongo', 'porr', 'porn', 'sex'];
+function cleanName(raw) {
+  const n = clean(clean(raw, 40).replace(/[^\p{L}\p{N} _\-.]/gu, ''), 12);
+  const flat = n.toLowerCase().replace(/[^a-zåäö0-9]/g, '').replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's');
+  return BAD.some((b) => flat.includes(b)) ? '' : n;
+}
 // so many at once, and so many a second after that
 class Bucket {
   constructor(size, rate) {
@@ -98,10 +102,9 @@ const ON = {
   },
   name(p, m) {
     const name = cleanName(m.name);
-    if (name && name !== p.name) this.checkName(p, name);
-  },
-  chat(p, m) {
-    if (typeof m.text === 'string') this.chat(p, m.text).catch((e) => console.error('[chat]', e));
+    if (!name || name === p.name || !p.nameB.take()) return;
+    p.name = name;
+    cast(p.room, { t: 'name', id: p.id, name });
   },
 };
 
@@ -109,18 +112,11 @@ const ON = {
 export class World extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.muteMs = num(env.MUTE_MS, 5 * 60 * 1000);
     this.rebuildMs = num(env.REBUILD_MS, 5 * 60 * 1000); // a building is back this long after the last hit
-    this.chatReady = !!env.OPENROUTER_API_KEY;
     this.rooms = new Map(); // key -> { key, players: Map(id -> player), blds: Map(id -> { sum, x, z, at }) }
     this.players = new Map(); // id -> player, everybody who is connected
     this.nextId = 1;
     this.ticks = 0;
-    this.mutes = new Map(); // the player's own secret id -> until
-    this.ipMutes = new Map(); // address -> { since, until }
-    this.seen = new Map(); // secret id -> when it was first here
-    this.pending = new Set(); // secret ids with a message at the AI
-    this.names = new Map(); // name -> 'ok' | 'rude'
     this.dirty = false;
     // left over from before a restart: they connect again by themselves
     for (const ws of ctx.getWebSockets()) ws.close(1012, 'restart');
@@ -128,35 +124,24 @@ export class World extends DurableObject {
       const s = await ctx.storage.get('world');
       if (!s) return;
       for (const [key, blds] of s.rooms) this.rooms.set(key, { key, players: new Map(), blds: new Map(blds) });
-      this.mutes = new Map(s.mutes);
-      this.ipMutes = new Map(s.ipMutes);
     });
   }
-  // Cloudflare puts the server away when nobody plays: buildings that are down and mutes are kept
+  // Cloudflare puts the server away when nobody plays: buildings that are down are kept
   save() {
     this.dirty = false;
-    this.ctx.storage.put('world', { rooms: [...this.rooms.values()].filter((r) => r.blds.size).map((r) => [r.key, [...r.blds]]), mutes: [...this.mutes], ipMutes: [...this.ipMutes] });
-  }
-  alarm() {
-    this.prune();
-    this.save();
-  }
-  prune() {
-    const now = Date.now();
-    for (const m of [this.mutes, this.ipMutes]) for (const [k, v] of m) if ((v.until || v) <= now) m.delete(k);
-    if (this.seen.size > 20000) this.seen.clear();
+    this.ctx.storage.put('world', { rooms: [...this.rooms.values()].filter((r) => r.blds.size).map((r) => [r.key, [...r.blds]]) });
   }
 
   // ------------------------------------------------------------------ connections
   fetch(req) {
-    if (new URL(req.url).pathname !== '/ws') return Response.json({ ok: true, players: this.players.size, chat: this.chatReady, ...(status.problem && { problem: status.problem }) }, { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+    if (new URL(req.url).pathname !== '/ws') return Response.json({ ok: true, players: this.players.size }, { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
     const [mine, theirs] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(theirs);
     if (this.players.size >= TOTAL) theirs.close(4001, 'full');
     else {
       const p = {
-        id: this.nextId++, ws: theirs, ip: req.headers.get('CF-Connecting-IP') || '', room: null, s: null, said: [], at: Date.now(),
-        msgB: new Bucket(80, 40), dmgB: new Bucket(700, 500), boomB: new Bucket(20, 6), bldB: new Bucket(250, 80), deadB: new Bucket(4, 0.5), chatB: new Bucket(4, 0.4), nameB: new Bucket(3, 0.02), lookB: new Bucket(4, 0.5),
+        id: this.nextId++, ws: theirs, room: null, s: null, at: Date.now(),
+        msgB: new Bucket(80, 40), dmgB: new Bucket(700, 500), boomB: new Bucket(20, 6), bldB: new Bucket(250, 80), deadB: new Bucket(4, 0.5), nameB: new Bucket(3, 0.1), lookB: new Bucket(4, 0.5),
       };
       theirs.serializeAttachment(p.id);
       this.players.set(p.id, p);
@@ -236,7 +221,6 @@ export class World extends DurableObject {
       }
       if (!room.players.size && !room.blds.size) this.rooms.delete(key);
     }
-    this.prune();
   }
   look() {
     // nothing heard for a while: the computer went to sleep, or the tab is hidden (the game connects again)
@@ -248,79 +232,24 @@ export class World extends DurableObject {
     if (this.dirty) this.save();
   }
 
-  // ------------------------------------------------------------------ who may not write right now
-  // (a new id from an address where somebody was just muted is most likely the same person in a new window;
-  // others who were already playing from there, a brother or a classmate, can go on writing)
-  muteLeft(p) {
-    const now = Date.now(), m = this.ipMutes.get(p.ip);
-    const until = Math.max(this.mutes.get(p.key) || 0, m && this.seen.get(p.key) > m.since ? m.until : 0);
-    return Math.max(0, until - now);
-  }
-  mute(p) {
-    const now = Date.now(), until = now + this.muteMs;
-    this.mutes.set(p.key, until);
-    this.ipMutes.set(p.ip, { since: now, until });
-    this.save();
-    this.ctx.storage.setAlarm(until + 1000); // (addresses are not kept longer than needed)
-    for (const room of this.rooms.values()) for (const q of room.players.values()) if (q.key === p.key) send(q, { t: 'muted', ms: this.muteMs });
-  }
-
-  // ------------------------------------------------------------------ chat
-  async chat(p, raw) {
-    const text = clean(raw, MAX_TEXT);
-    if (!text) return;
-    const left = this.muteLeft(p);
-    if (left) return send(p, { t: 'muted', ms: left });
-    if (!this.chatReady) return send(p, { t: 'chatno', why: 'off' });
-    if (this.pending.has(p.key) || !p.chatB.take()) return send(p, { t: 'chatno', why: 'slow' });
-    this.pending.add(p.key);
-    let verdict;
-    try {
-      verdict = await judge(this.env, text, { earlier: p.said });
-    } finally {
-      this.pending.delete(p.key);
-    }
-    if (verdict === 'rude') return this.mute(p);
-    if (verdict !== 'ok') return send(p, { t: 'chatno', why: 'error' });
-    p.said = [...p.said, text].slice(-3);
-    if (p.room.players.has(p.id)) cast(p.room, { t: 'chat', id: p.id, name: p.name, text });
-  }
-  // Names are seen by everybody too, so they are checked the same way. Until then you are "Player 7".
-  async checkName(p, name) {
-    if (!name || !this.chatReady) return;
-    let v = this.names.get(name);
-    if (!v) {
-      if (!p.nameB.take()) return;
-      v = await judge(this.env, name, { name: true });
-      if (v === 'error') return;
-      if (this.names.size > 5000) this.names.clear();
-      this.names.set(name, v);
-    }
-    if (v !== 'ok') return;
-    p.name = name;
-    if (p.room.players.has(p.id)) cast(p.room, { t: 'name', id: p.id, name });
-  }
-
+  // ------------------------------------------------------------------ somebody comes
   hello(p, m) {
-    const key = typeof m.key === 'string' && /^[\w-]{8,64}$/.test(m.key) ? m.key : null;
     const roomKey = typeof m.room === 'string' && /^[\w:-]{1,40}$/.test(m.room) ? m.room : null;
-    if (!key || !roomKey) return p.ws.close(4000, 'bad hello');
+    if (!roomKey) return p.ws.close(4000, 'bad hello');
     let room = this.rooms.get(roomKey);
     if (!room) {
       if (this.rooms.size >= 20) return p.ws.close(4001, 'full');
       this.rooms.set(roomKey, (room = { key: roomKey, players: new Map(), blds: new Map() }));
     }
     if (room.players.size >= PER_ROOM) return p.ws.close(4001, 'full');
-    if (!this.seen.has(key)) this.seen.set(key, Date.now());
-    Object.assign(p, { key, room, name: 'Player ' + p.id, look: look(m.look) });
+    Object.assign(p, { room, name: cleanName(m.name) || 'Player ' + p.id, look: look(m.look) });
     send(p, {
-      t: 'welcome', id: p.id, name: p.name, muted: this.muteLeft(p), chat: this.chatReady,
+      t: 'welcome', id: p.id, name: p.name,
       players: [...room.players.values()].map((q) => ({ id: q.id, name: q.name, look: q.look })),
       blds: [...room.blds].map(([i, b]) => [i, Math.round(b.sum)]),
     });
     cast(room, { t: 'join', id: p.id, name: p.name, look: p.look });
     room.players.set(p.id, p);
-    this.checkName(p, cleanName(m.name));
   }
 }
 

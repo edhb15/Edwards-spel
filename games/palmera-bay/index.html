@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&family=Inter:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=32">
+  <link rel="stylesheet" href="css/style.css?v=33">
 </head>
 <body>
   <canvas id="c"></canvas>
@@ -28,16 +28,10 @@
       <div id="clock">5:36 PM</div>
       <div id="place"></div>
     </div>
-    <!-- the other players: the chat, and how many are online -->
-    <div id="chat">
-      <div class="crow"><span id="online"></span><button id="chatBtn" aria-label="Write in the chat">✍️ Chat<span class="k"> (Enter)</span></button></div>
-      <div id="chatLog" role="log" aria-live="polite"></div>
-      <form id="chatForm" autocomplete="off" hidden>
-        <div id="chatNote" hidden></div>
-        <input id="chatText" type="text" maxlength="160" placeholder="Be nice! An AI reads every message first" aria-label="Chat message" enterkeyhint="send">
-        <button type="submit" aria-label="Send">➤</button>
-        <button type="button" id="chatClose" aria-label="Close the chat">✕</button>
-      </form>
+    <!-- the other players: who comes and goes, and how many are online -->
+    <div id="feed">
+      <div id="feedLog" role="log" aria-live="polite"></div>
+      <span id="online"></span>
     </div>
     <canvas id="radar" width="200" height="200"></canvas>
     <div id="speed" hidden></div>
@@ -173,7 +167,7 @@
         <span><b>WASD</b> walk</span><span><b>Shift</b> run</span><span><b>Space</b> jump</span><span><b>Mouse</b> look</span>
         <span><b>E</b> talk / sit / doors / buy</span><span><b>F</b> drive or steal cars, boats, trains, planes</span><span><b>E</b> ride the train</span><span><b>G</b> grab or rob (in shops)</span>
         <span><b>Right mouse</b> aim</span><span><b>Left mouse</b> shoot (also from a car) / punch</span>
-        <span><b>1–8</b> / <b>Q</b> weapons</span><span><b>I</b> bag</span><span><b>H</b> horn / siren</span><span><b>R</b> radio (car / plane)</span><span><b>Enter</b> chat</span><span><b>Esc</b> menu</span>
+        <span><b>1–8</b> / <b>Q</b> weapons</span><span><b>I</b> bag</span><span><b>H</b> horn / siren</span><span><b>R</b> radio (car / plane)</span><span><b>Esc</b> menu</span>
       </div>
       <div class="help touchhelp">
         <span>Left thumb: walk / drive</span><span>Right thumb: look</span><span>💬 talk / sit</span><span>🚗 drive or steal cars, boats, trains</span><span>💬 ride the train</span><span>✋ grab in shops · 🔫 rob them</span><span>💥 shoot / 👊 punch</span><span>Weapon button: switch</span><span>🎒 your bag</span>
@@ -268,68 +262,68 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/airport.js": "./js/airport.js?v=32",
-      "./js/anim.js": "./js/anim.js?v=32",
-      "./js/audio.js": "./js/audio.js?v=32",
-      "./js/body.js": "./js/body.js?v=32",
-      "./js/blocks.js": "./js/blocks.js?v=32",
-      "./js/port.js": "./js/port.js?v=32",
-      "./js/railway.js": "./js/railway.js?v=32",
-      "./js/trains.js": "./js/trains.js?v=32",
-      "./js/boats.js": "./js/boats.js?v=32",
-      "./js/travel.js": "./js/travel.js?v=32",
-      "./js/places.js": "./js/places.js?v=32",
-      "./js/bag.js": "./js/bag.js?v=32",
-      "./js/base.js": "./js/base.js?v=32",
-      "./js/carmodels.js": "./js/carmodels.js?v=32",
-      "./js/cars.js": "./js/cars.js?v=32",
-      "./js/city.js": "./js/city.js?v=32",
-      "./js/destroy.js": "./js/destroy.js?v=32",
-      "./js/env.js": "./js/env.js?v=32",
-      "./js/floors.js": "./js/floors.js?v=32",
-      "./js/fx.js": "./js/fx.js?v=32",
-      "./js/geo.js": "./js/geo.js?v=32",
-      "./js/homes.js": "./js/homes.js?v=32",
-      "./js/dealer.js": "./js/dealer.js?v=32",
-      "./js/hills.js": "./js/hills.js?v=32",
-      "./js/layout.js": "./js/layout.js?v=32",
-      "./js/terrain.js": "./js/terrain.js?v=32",
-      "./js/guns.js": "./js/guns.js?v=32",
-      "./js/highway.js": "./js/highway.js?v=32",
-      "./js/houses.js": "./js/houses.js?v=32",
-      "./js/human.js": "./js/human.js?v=32",
-      "./js/input.js": "./js/input.js?v=32",
-      "./js/interiors.js": "./js/interiors.js?v=32",
-      "./js/look.js": "./js/look.js?v=32",
-      "./js/main.js": "./js/main.js?v=32",
-      "./js/npc.js": "./js/npc.js?v=32",
-      "./js/player.js": "./js/player.js?v=32",
-      "./js/playtime.js": "./js/playtime.js?v=32",
-      "./js/planes.js": "./js/planes.js?v=32",
-      "./js/topple.js": "./js/topple.js?v=32",
-      "./js/police.js": "./js/police.js?v=32",
-      "./js/props.js": "./js/props.js?v=32",
-      "./js/shop.js": "./js/shop.js?v=32",
-      "./js/textures.js": "./js/textures.js?v=32",
-      "./js/ui.js": "./js/ui.js?v=32",
-      "./js/util.js": "./js/util.js?v=32",
-      "./js/weather.js": "./js/weather.js?v=32",
-      "./js/rubies.js": "./js/rubies.js?v=32",
-      "./js/races.js": "./js/races.js?v=32",
-      "./js/roads.js": "./js/roads.js?v=32",
-      "./js/facades.js": "./js/facades.js?v=32",
-      "./js/speedway.js": "./js/speedway.js?v=32",
-      "./js/weapons.js": "./js/weapons.js?v=32",
-      "./js/characters.js": "./js/characters.js?v=32",
-      "./js/story.js": "./js/story.js?v=32",
-      "./js/radio.js": "./js/radio.js?v=32",
-      "./js/dogfight.js": "./js/dogfight.js?v=32",
-      "./js/online.js": "./js/online.js?v=32",
-      "./js/chat.js": "./js/chat.js?v=32"
+      "./js/airport.js": "./js/airport.js?v=33",
+      "./js/anim.js": "./js/anim.js?v=33",
+      "./js/audio.js": "./js/audio.js?v=33",
+      "./js/body.js": "./js/body.js?v=33",
+      "./js/blocks.js": "./js/blocks.js?v=33",
+      "./js/port.js": "./js/port.js?v=33",
+      "./js/railway.js": "./js/railway.js?v=33",
+      "./js/trains.js": "./js/trains.js?v=33",
+      "./js/boats.js": "./js/boats.js?v=33",
+      "./js/travel.js": "./js/travel.js?v=33",
+      "./js/places.js": "./js/places.js?v=33",
+      "./js/bag.js": "./js/bag.js?v=33",
+      "./js/base.js": "./js/base.js?v=33",
+      "./js/carmodels.js": "./js/carmodels.js?v=33",
+      "./js/cars.js": "./js/cars.js?v=33",
+      "./js/city.js": "./js/city.js?v=33",
+      "./js/destroy.js": "./js/destroy.js?v=33",
+      "./js/env.js": "./js/env.js?v=33",
+      "./js/floors.js": "./js/floors.js?v=33",
+      "./js/fx.js": "./js/fx.js?v=33",
+      "./js/geo.js": "./js/geo.js?v=33",
+      "./js/homes.js": "./js/homes.js?v=33",
+      "./js/dealer.js": "./js/dealer.js?v=33",
+      "./js/hills.js": "./js/hills.js?v=33",
+      "./js/layout.js": "./js/layout.js?v=33",
+      "./js/terrain.js": "./js/terrain.js?v=33",
+      "./js/guns.js": "./js/guns.js?v=33",
+      "./js/highway.js": "./js/highway.js?v=33",
+      "./js/houses.js": "./js/houses.js?v=33",
+      "./js/human.js": "./js/human.js?v=33",
+      "./js/input.js": "./js/input.js?v=33",
+      "./js/interiors.js": "./js/interiors.js?v=33",
+      "./js/look.js": "./js/look.js?v=33",
+      "./js/main.js": "./js/main.js?v=33",
+      "./js/npc.js": "./js/npc.js?v=33",
+      "./js/player.js": "./js/player.js?v=33",
+      "./js/playtime.js": "./js/playtime.js?v=33",
+      "./js/planes.js": "./js/planes.js?v=33",
+      "./js/topple.js": "./js/topple.js?v=33",
+      "./js/police.js": "./js/police.js?v=33",
+      "./js/props.js": "./js/props.js?v=33",
+      "./js/shop.js": "./js/shop.js?v=33",
+      "./js/textures.js": "./js/textures.js?v=33",
+      "./js/ui.js": "./js/ui.js?v=33",
+      "./js/util.js": "./js/util.js?v=33",
+      "./js/weather.js": "./js/weather.js?v=33",
+      "./js/rubies.js": "./js/rubies.js?v=33",
+      "./js/races.js": "./js/races.js?v=33",
+      "./js/roads.js": "./js/roads.js?v=33",
+      "./js/facades.js": "./js/facades.js?v=33",
+      "./js/speedway.js": "./js/speedway.js?v=33",
+      "./js/weapons.js": "./js/weapons.js?v=33",
+      "./js/characters.js": "./js/characters.js?v=33",
+      "./js/story.js": "./js/story.js?v=33",
+      "./js/radio.js": "./js/radio.js?v=33",
+      "./js/dogfight.js": "./js/dogfight.js?v=33",
+      "./js/online.js": "./js/online.js?v=33",
+      "./js/feed.js": "./js/feed.js?v=33"
     }
   }
   </script>
-  <script src="js/config.js?v=32"></script>
-  <script type="module" src="js/main.js?v=32"></script>
+  <script src="js/config.js?v=33"></script>
+  <script type="module" src="js/main.js?v=33"></script>
 </body>
 </html>
