@@ -507,7 +507,8 @@ export class Hills {
 
   drawMap(g, rect, k, layer) {
     const box = this.city.mapBox, X = (x) => (x - box.x0) * k, Z = (z) => (z - box.z0) * k;
-    if (layer === 'under') {
+    if (layer === 'under') return;
+    if (layer === 'land') {
       // the hills, lit from the north-west
       const im = T.canvas(Math.ceil(GX / 2), Math.ceil(GZ / 2)), ig = im.getContext('2d'), d = ig.createImageData(im.width, im.height);
       for (let j = 0; j < im.height; j++)

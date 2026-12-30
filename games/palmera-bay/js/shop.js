@@ -79,10 +79,13 @@ export class Shops {
     this.owned = new Set();
     const saved = store(BIZ_KEY);
     if (Array.isArray(saved)) for (const b of saved) {
-      let U = this.city && this.city.units[b && b.i];
+      const ok = (u) => !!u && u.name === b.name && !this.owned.has(u);
+      // (where it stands is the surest way to find it; the older ones only have their place in the list)
+      let U = null;
+      if (this.city && b) U = b.x !== undefined ? this.city.units.find((u) => ok(u) && Math.hypot(u.cx - b.x, u.cz - b.z) < 4) : this.city.units[b.i];
       // (the town has grown since some were bought, so look for it by its name if it has moved)
-      if (this.city && b && (!U || U.name !== b.name)) U = this.city.units.find((u) => u.name === b.name && !this.owned.has(u));
-      if (U && U.name === b.name) this.owned.add(U);
+      if (this.city && b && !ok(U)) U = this.city.units.find(ok);
+      if (U) this.owned.add(U);
     }
   }
 
@@ -401,7 +404,7 @@ export class Shops {
   // ------------------------------------------------------------------ the businesses you own
   saveBiz() {
     const units = this.city.units;
-    store(BIZ_KEY, [...this.owned].map((U) => ({ i: units.indexOf(U), name: U.name })));
+    store(BIZ_KEY, [...this.owned].map((U) => ({ i: units.indexOf(U), name: U.name, ...(U.cx === undefined ? {} : { x: +U.cx.toFixed(1), z: +U.cz.toFixed(1) }) })));
   }
   income() {
     let n = 0;

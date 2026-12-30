@@ -169,6 +169,7 @@ export class Demolition {
     this.free = [];
     for (let i = cap - 1; i >= 0; i--) this.free.push(i);
     this.chunks.count = cap;
+    this.chunks.visible = false; // (nothing has come down yet)
     scene.add(this.chunks);
     // a quick way to find the buildings near a point
     this.grid = new Map();
@@ -364,6 +365,7 @@ export class Demolition {
       this.chunks.setColorAt(i, _c);
       B.chunks.push(i);
     }
+    this.chunks.visible = true;
     this.chunks.instanceMatrix.needsUpdate = true;
     if (this.chunks.instanceColor) this.chunks.instanceColor.needsUpdate = true;
   }
@@ -532,6 +534,7 @@ export class Demolition {
         this.chunks.setMatrixAt(k, ZERO);
         this.free.push(k);
       }
+      if (this.free.length === this.chunks.count) this.chunks.visible = false;
       this.chunks.instanceMatrix.needsUpdate = true;
       B.chunks = null;
     }

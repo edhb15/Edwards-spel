@@ -8,14 +8,14 @@ import * as T from './textures.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ---------------------------------------------------------------- palms
-// lod 1: the same palm with far fewer triangles, for palms far from the camera
+// lod 1: the same palm with far fewer triangles, for palms far from the camera (2: fewer still, for the horizon)
 export function palmGeometry(seed, lod = 0) {
   const r = rng(seed);
   const H = r.range(7, 11.5);
   const lean = r.range(0.4, 2.2);
   const curve = new THREE.CatmullRomCurve3([V(0, 0, 0), V(lean * 0.2, H * 0.35, 0), V(lean * 0.65, H * 0.72, 0), V(lean, H, 0)]);
   // tapered tube with a flared foot
-  const segs = lod ? 5 : 18, ring = lod ? 5 : 10;
+  const segs = [18, 5, 2][lod], ring = [10, 5, 3][lod];
   const pos = [], nrm = [], uv = [], idx = [];
   const frames = curve.computeFrenetFrames(segs, false);
   for (let s = 0; s <= segs; s++) {
@@ -54,7 +54,7 @@ export function palmGeometry(seed, lod = 0) {
     const droop = r.range(0.18, 0.3);
     const dir = V(Math.cos(az), 0, Math.sin(az));
     const side = V(-dir.z, 0, dir.x);
-    const steps = lod ? 4 : 10;
+    const steps = [10, 4, 2][lod];
     const base = fp.length / 3;
     for (let s = 0; s <= steps; s++) {
       const t = s / steps;

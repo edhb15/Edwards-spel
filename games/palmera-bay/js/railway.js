@@ -347,7 +347,7 @@ export class Railway {
   }
 
   map(rect, g, layer) {
-    if (layer === 'under') return;
+    if (layer !== 'over') return;
     g.fillStyle = '#54504a';
     rect(RAIL.x - 5, PORTALS[0].z - 10, RAIL.x + 5, PORTALS[1].z + 10);
     g.fillStyle = '#e9e4d8';
