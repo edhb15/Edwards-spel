@@ -369,6 +369,7 @@ export class Port {
   }
 
   map(rect, g, layer) {
+    if (layer === 'land') return;
     if (layer === 'under') {
       g.fillStyle = '#b9b4a8';
       rect(PORT.x0, PORT.z0, PORT.x1, PORT.z1);

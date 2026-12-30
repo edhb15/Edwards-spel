@@ -1070,7 +1070,7 @@ export function walkup(city, L, r) {
     G.box(city.trim, -0.15, top - 0.95, -0.25, G.W + 0.15, top - 0.6, 0, cc);
     G.box(city.trim, -0.3, top - 0.6, -0.65, G.W + 0.3, top - 0.25, 0, cc);
     G.box(city.trim, -0.35, top - 0.25, -0.75, G.W + 0.35, top + 0.05, 0, cc);
-    for (let u = 0.6; u < G.W - 0.4; u += 1.6) G.box(city.trim, u - 0.08, top - 0.95, -0.55, u + 0.08, top - 0.6, 0, cc);
+    for (let u = 0.6; u < G.W - 0.4; u += 1.6) G.box(city.mid, u - 0.08, top - 0.95, -0.55, u + 0.08, top - 0.6, 0, cc);
   }
   // fire escape on the street side, in line with two columns of windows
   const bay0 = mat.userData.texW / 8, fit = (w) => w / Math.max(1, Math.round(w / bay0)); // (the windows are spread out evenly: facades.js)
@@ -1087,8 +1087,8 @@ export function walkup(city, L, r) {
       for (let b = 0; b < n; b++) {
         if (r() > 0.12) continue;
         const u = (b + 0.5) * bay, y = shopTop + fl * fh + 0.85;
-        G.box(city.trim, u - 0.32, y, -0.45, u + 0.32, y + 0.42, 0.0, col('#cfd1d2', 0.1, r));
-        G.box(city.trim, u - 0.25, y + 0.08, -0.46, u + 0.25, y + 0.34, -0.45, col('#77797b'));
+        G.box(city.mid, u - 0.32, y, -0.45, u + 0.32, y + 0.42, 0.0, col('#cfd1d2', 0.1, r));
+        G.box(city.mid, u - 0.25, y + 0.08, -0.46, u + 0.25, y + 0.34, -0.45, col('#77797b'));
       }
   }
   city.roofTop(L.x0, L.z0, L.x1, L.z1, top, '#d8d2c6', r, false);
@@ -1212,9 +1212,9 @@ export function panelBlock(city, L, r, { enter = true } = {}) {
     const pc = accent, sc = col('#e9e6df');
     for (let j = 0; j < n; j++) {
       const y = podTop + 0.22 + j * tfh;
-      F.box(city.trim, n0, y - 0.2, 0, n1, y, dn, sc);
-      F.box(city.trim, n0, y, 0, n1, y + 1.05, 0.12, pc);
-      F.box(city.trim, n0 - 0.02, y + 1.05, -0.02, n1 + 0.02, y + 1.12, 0.14, sc);
+      F.box(city.mid, n0, y - 0.2, 0, n1, y, dn, sc);
+      F.box(city.mid, n0, y, 0, n1, y + 1.05, 0.12, pc);
+      F.box(city.mid, n0 - 0.02, y + 1.05, -0.02, n1 + 0.02, y + 1.12, 0.14, sc);
     }
   }
   // overhanging roof slab with machine rooms and vent pipes

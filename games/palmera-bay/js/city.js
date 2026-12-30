@@ -153,6 +153,41 @@ if (AWAY) {
   const mid = DMAP.slice(3, -3).reverse().map(flip);
   DMAP.splice(0, DMAP.length, 'IRKMDDMMH', 'IKDFDMCRH', 'IMMEMRRRH', ...mid, 'IRMDMEMII', 'IKDFDMRII', 'IRMMCMRII');
 }
+// The third time the town grew, it was the high-rise part of it: Downtown, Bayfront and Midtown took over the
+// blocks between them. What the block became, and how many random numbers the old one used up: those are
+// still taken, so every house in the other blocks stands where it stood. (In Santa Marea some blocks became
+// new shopping streets too, for the gun shops and the car dealers that had no house to be in.)
+const REBUILT = AWAY ? {
+  M: {
+    '7,1': 469, '7,3': 889, '7,10': 258, '5,14': 677, '2,16': 232, '2,24': 554, '6,29': 441,
+  },
+  D: {
+    '2,5': 629, '4,5': 639, '3,8': 696, '5,8': 888, '1,9': 704, '5,9': 590, '1,10': 653, '4,10': 590, '2,11': 624, '3,11': 653, '4,11': 647,
+    '3,12': 546, '4,12': 457, '2,13': 663, '3,13': 628, '4,13': 653, '4,15': 702, '5,16': 840, '1,17': 758, '5,17': 830, '2,18': 627, '5,18': 901,
+    '2,19': 692, '5,19': 679, '6,19': 721, '1,20': 712, '1,21': 786, '2,21': 616, '6,21': 642, '1,22': 610, '5,22': 904, '2,23': 730, '5,23': 854,
+    '1,24': 541, '6,24': 680, '1,25': 695, '2,26': 562, '4,26': 684, '5,26': 448,
+  },
+  F: {
+    '4,16': 682, '4,17': 487, '3,18': 614, '4,18': 857, '3,22': 587, '4,22': 537, '4,23': 753,
+  },
+} : {
+  D: {
+    '3,3': 898, '4,3': 614, '6,3': 680, '7,4': 666, '2,5': 506, '6,5': 782, '7,5': 573, '3,6': 456, '6,6': 646, '3,7': 848, '7,7': 608,
+    '2,8': 758, '6,8': 563, '7,8': 689, '2,9': 633, '7,9': 688, '2,10': 648, '3,10': 686, '6,10': 620, '3,11': 864, '6,11': 625, '3,12': 793,
+    '7,12': 718, '3,13': 863, '4,14': 665, '3,15': 676, '4,16': 588, '5,16': 618, '6,16': 647, '4,17': 470, '5,17': 653, '4,18': 610, '5,18': 588,
+    '6,18': 639, '4,19': 619, '7,19': 629, '3,20': 654, '7,20': 684, '3,21': 841, '5,21': 543, '4,24': 661, '6,24': 751,
+  },
+  F: {
+    '4,6': 905, '4,7': 603, '5,7': 602, '4,11': 894, '5,11': 620, '4,12': 775, '4,13': 582,
+  },
+};
+const REUSED = new Map();
+for (const d in REBUILT)
+  for (const k in REBUILT[d]) {
+    const [i, j] = k.split(',').map(Number);
+    DMAP[j] = DMAP[j].slice(0, i) + d + DMAP[j].slice(i + 1);
+    REUSED.set(k, REBUILT[d][k]);
+  }
 export function district(i, j) {
   if (i < 0 || j < 0 || j >= NZ || i >= NX) return 'O';
   return DMAP[j][i];
@@ -198,8 +233,8 @@ const STATION_ROW = Math.round((-Z0) / PITCH), STATION_SKIP = 161;
 const REG = 252; // metres per drawing square (three blocks)
 const DEALERS = [[66, -68], [100, 212], [152, -380], [-268, 44], [65, 741], [-19, -741]]; // the houses with a car dealer downstairs
 const JEWELLERS = AWAY ? [] : [[40, -236], [205, 354]]; // the houses with a jeweller downstairs (only in Palmera Bay)
-const GUN_BLOCKS = AWAY ? ['7,1', '6,5', '4,9', '7,13', '2,16', '6,20', '3,24', '6,29'] : ['7,15', '5,12', '2,15', '6,17', '1,14', '6,7', '4,21', '3,19', '5,3', '4,26', '3,0', '3,29'];
-const DEALER_BLOCKS = ['7,3', '7,10', '3,14', '7,18', '7,25']; // where the gun shops are (block column, row)
+const GUN_BLOCKS = AWAY ? ['7,1', '6,5', '4,9', '7,13', '2,16', '6,20', '2,24', '6,29'] : ['7,15', '5,12', '2,15', '6,17', '1,14', '6,7', '4,21', '3,19', '5,3', '4,26', '3,0', '3,29']; // where the gun shops are (block column, row)
+const DEALER_BLOCKS = ['7,3', '7,10', '5,14', '7,18', '7,25']; // the same for the car dealers of Santa Marea
 const INSTANCED = ['lamp', 'bench', 'bin', 'hydrant', 'signal', 'cafe', 'lounger', 'tree', 'palm0', 'palm1', 'palm2', 'palm3'];
 
 // things that stand on something: everything put in while a place is set (geo.js) goes there, and
@@ -428,14 +463,21 @@ export class City {
     if (!R) {
       const inst = {};
       for (const t of INSTANCED) inst[t] = new Standing();
-      R = { k, mats: new Map(), fine: new GB(true), trim: new GB(true), neon: new GB(true), metal: new GB(true), inst };
+      R = { k, mats: new Map(), fine: new GB(true), trims: [0, 1, 2, 3].map(() => new GB(true)), mids: [0, 1, 2, 3].map(() => new GB(true)), neon: new GB(true), metal: new GB(true), inst };
       this.regions.set(k, R);
     }
     this.reg = R;
+    // (the trim is most of the triangles: a mesh for each quarter of the square, so that fewer of them are
+    // drawn when only a corner is in view, or in the light that casts the shadows)
+    this.quarter = ((x - X0) / REG - rx >= 0.5 ? 1 : 0) + ((z - Z0) / REG - rz >= 0.5 ? 2 : 0);
     return R;
   }
   get trim() {
-    return this.reg.trim;
+    return this.reg.trims[this.quarter];
+  }
+  // balconies, brackets and air conditioners: they are not drawn where they would be a pixel or two
+  get mid() {
+    return this.reg.mids[this.quarter];
   }
   // small parts (skirting, window frames, fences): only drawn when you are near
   get fine() {
@@ -453,6 +495,7 @@ export class City {
   // hide the squares further than far metres from (x, z); small things (benches, bins, railings)
   // go sooner than palms and walls: each mesh may carry its own userData.far
   cull(x, z, far) {
+    this.cullSmall(x, z);
     for (const R of this.regions.values()) {
       if (!R.group) continue;
       const b = R.box;
@@ -462,12 +505,38 @@ export class City {
       if (d >= far) continue;
       for (const m of R.group.children) {
         if (m.userData.farOf) continue; // (looked after together with the near ones)
-        m.visible = d < Math.min(far, m.userData.far || far);
+        const own = m.userData.own;
+        let e = d;
+        if (own) e = Math.hypot(Math.max(own.min.x - x, 0, x - own.max.x), Math.max(own.min.z - z, 0, z - own.max.z));
+        m.visible = e < Math.min(far, m.userData.far || far);
         const W = m.userData.swap; // [near material, far material, switch distance]
         if (W) m.material = d > W[2] ? W[1] : W[0];
         const L = m.userData.lod; // [near geometry, far geometry, switch distance]
-        if (L) this.splitLod(m, L, d, x, z);
+        if (L) {
+          this.splitLod(m, L, d, x, z);
+          if (L.tiny) L.far.geometry = d > (this.q.low ? 180 : 260) ? L.tiny : L.low;
+          m.visible = m.count > 0; // (an empty mesh still costs a draw call)
+        }
       }
+    }
+  }
+  // Signs, fountains and such are meshes of their own, all over town. Far away they are smaller than a pixel or
+  // two: they go to a layer that no camera looks at. (visible belongs to destroy.js: a fallen house has no sign)
+  cullSmall(x, z) {
+    if (Math.abs(x - this.smallAt[0]) + Math.abs(z - this.smallAt[1]) < 12) return;
+    this.smallAt = [x, z];
+    for (const s of this.small) s.m.layers.mask = (s.m.position.x - x) ** 2 + (s.m.position.z - z) ** 2 < s.d2 ? 1 : 0;
+  }
+  findSmall() {
+    this.small = [];
+    this.smallAt = [1e9, 1e9];
+    for (const m of this.scene.children) {
+      if (!m.isMesh || m.isInstancedMesh || !m.frustumCulled || m.children.length || !m.geometry.attributes.position) continue;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      const s = m.geometry.boundingSphere, r = s.radius * Math.max(m.scale.x, m.scale.y, m.scale.z);
+      // (only what stands where its position says)
+      if (r > 12 || s.center.length() > 6) continue;
+      this.small.push({ m, d2: Math.max(160, r * 160) ** 2 });
     }
   }
   // Palms and trees: the ones near you in full detail, and all the others in a mesh of simpler ones.
@@ -966,10 +1035,10 @@ export class City {
           // a slab, a wall in front and at both ends, and a handrail on top
           const put = (p, q0, q, r0, y0, y1) => {
             // (p..q along the wall, q0..r0 out from it)
-            if (f === 'N') this.trim.box(x0 + p, y0, z0 - r0, x0 + q, y1, z0 - q0, c, 0.5, { bottom: true });
-            else if (f === 'S') this.trim.box(x0 + p, y0, z1 + q0, x0 + q, y1, z1 + r0, c, 0.5, { bottom: true });
-            else if (f === 'W') this.trim.box(x0 - r0, y0, z0 + p, x0 - q0, y1, z0 + q, c, 0.5, { bottom: true });
-            else this.trim.box(x1 + q0, y0, z0 + p, x1 + r0, y1, z0 + q, c, 0.5, { bottom: true });
+            if (f === 'N') this.mid.box(x0 + p, y0, z0 - r0, x0 + q, y1, z0 - q0, c, 0.5, { bottom: true });
+            else if (f === 'S') this.mid.box(x0 + p, y0, z1 + q0, x0 + q, y1, z1 + r0, c, 0.5, { bottom: true });
+            else if (f === 'W') this.mid.box(x0 - r0, y0, z0 + p, x0 - q0, y1, z0 + q, c, 0.5, { bottom: true });
+            else this.mid.box(x1 + q0, y0, z0 + p, x1 + r0, y1, z0 + q, c, 0.5, { bottom: true });
           };
           put(a, 0, e, d, y - 0.12, y + 0.05);
           put(a, d - 0.06, e, d, y + 0.05, y + 0.95);
@@ -1205,9 +1274,10 @@ export class City {
       sp.rotation.y = s * Math.PI / 2;
       this.put(sp);
     }
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * Math.PI * 2;
-      this.addBox(cx + Math.cos(a) * rx * 0.85 - 9, cz + Math.sin(a) * rz * 0.85 - 9, cx + Math.cos(a) * rx * 0.85 + 9, cz + Math.sin(a) * rz * 0.85 + 9, H + 3);
+    // (solid where the wall is: the boxes used to stick out over the pavement and the benches there)
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2, bx = cx + Math.cos(a) * (rx - 5), bz = cz + Math.sin(a) * (rz - 5);
+      this.addBox(bx - 5, bz - 5, bx + 5, bz + 5, H + 3);
     }
     this.footprints.push([x0, z0, x1, z1, H + 3]);
   }
@@ -1398,7 +1468,11 @@ export class City {
     const d = district(i, j);
     this.at((X0 + X1) / 2, (Z0 + Z1) / 2);
     this.cuts = [];
-    this.fillBlock(i, j, r, d, X0, Z0, X1, Z1);
+    const used = REUSED.get(i + ',' + j);
+    if (used) {
+      this.fillBlock(i, j, rng(40503 + i * 977 + j * 7919 + CITY.seed), d, X0, Z0, X1, Z1);
+      for (let k = 0; k < used; k++) r();
+    } else this.fillBlock(i, j, r, d, X0, Z0, X1, Z1);
     // the pavement, except where something is built (floors may lie lower than the slope outside)
     this.at((X0 + X1) / 2, (Z0 + Z1) / 2);
     this.kerbs(X0, Z0, X1, Z1);
@@ -2329,10 +2403,11 @@ export class City {
     };
     const pm = P.palmMaterials();
     const palms = [];
-    const palmsFar = [];
+    const palmsFar = [], palmsTiny = [];
     for (let v = 0; v < this.palmVariants; v++) {
       palms.push(P.palmGeometry(300 + v * 17));
       palmsFar.push(P.palmGeometry(300 + v * 17, 1));
+      palmsTiny.push(P.palmGeometry(300 + v * 17, 2));
     }
     progress('Growing palms', 0.5);
     await nextFrame();
@@ -2344,10 +2419,10 @@ export class City {
         if (far) m.userData.far = far;
         G.add(m);
       };
-      const addLod = (m, far, dist) => {
+      const addLod = (m, far, dist, tiny = null) => {
         if (!m) return;
         const F = new THREE.InstancedMesh(far, m.material, m.count), L = [null, null, dist];
-        F.castShadow = m.castShadow;
+        F.castShadow = false; // (they are further away than the shadows reach)
         F.receiveShadow = m.receiveShadow;
         // (the size of all of them together, whichever mesh they are in at the moment)
         F.boundingSphere = m.boundingSphere.clone();
@@ -2355,15 +2430,18 @@ export class City {
         F.boundingBox = m.boundingBox.clone();
         if (m.instanceColor) F.setColorAt(0, new THREE.Color());
         F.userData.farOf = m;
-        Object.assign(L, { far: F, all: m.instanceMatrix.array.slice(), colors: m.instanceColor && m.instanceColor.array.slice() });
+        Object.assign(L, { low: far, tiny, far: F, all: m.instanceMatrix.array.slice(), colors: m.instanceColor && m.instanceColor.array.slice() });
         m.userData.lod = L;
         G.add(m, F);
       };
-      if (R.trim.count) {
-        const trim = new THREE.Mesh(lean(R.trim.geometry({ uv: false })), this.mats.trim);
-        trim.castShadow = trim.receiveShadow = true;
-        G.add(trim);
-      }
+      for (const [list, far] of [[R.trims, 0], [R.mids, this.q.low ? 240 : 420]])
+        for (const gb of list) {
+          if (!gb.count) continue;
+          const trim = new THREE.Mesh(lean(gb.geometry({ uv: false })), this.mats.trim);
+          trim.castShadow = trim.receiveShadow = true;
+          if (far) trim.userData.own = trim.geometry.boundingBox; // (its own distance counts, not the square's)
+          add(trim, far);
+        }
       if (R.fine.count) {
         const fine = new THREE.Mesh(lean(R.fine.geometry({ uv: false })), this.mats.trim);
         fine.receiveShadow = true;
@@ -2387,7 +2465,7 @@ export class City {
         add(metal, 300);
       }
       // the meshes have their own copies now: let the big build arrays go (phones need the memory)
-      R.trim = R.neon = R.metal = null;
+      R.trims = R.mids = R.neon = R.metal = null;
       // instanced props
       const I = R.inst;
       add(I.lamp.mesh(geos.lamp, this.mats.metal), 420);
@@ -2409,7 +2487,7 @@ export class City {
       for (let v = 0; v < this.palmVariants; v++) {
         for (const part of ['trunk', 'fronds']) {
           const m = I['palm' + v].mesh(palms[v][part], part === 'trunk' ? pm.bark : pm.frond);
-          addLod(m, palmsFar[v][part], this.q.low ? 45 : 90);
+          addLod(m, palmsFar[v][part], this.q.low ? 45 : 90, palmsTiny[v][part]);
         }
       }
       if (!G.children.length) continue;
@@ -2456,6 +2534,7 @@ export class City {
     this.beaconMesh = new THREE.InstancedMesh(bg, this.mats.beacon, Math.max(1, this.beacons.length));
     this.beacons.forEach(([x, y, z], k) => this.beaconMesh.setMatrixAt(k, m4.makeTranslation(x, y, z)));
     this.scene.add(this.beaconMesh);
+    this.findSmall();
     this.minimap();
   }
 
@@ -2513,6 +2592,7 @@ export class City {
     rect(WATERLINE, -4000, 4000, 4000);
     g.fillStyle = '#e8d6a6';
     rect(BEACH_X, -4000, WATERLINE, 4000);
+    for (const p of this.mapPainters) p(g, rect, k, 'land'); // (the hills first: the streets lie on top of them)
     g.fillStyle = '#3a3e46';
     rect(AIRPORT.x1, Z0 - 90, PROM_X, ZE + 90);
     for (const p of this.mapPainters) p(g, rect, k, 'under');
