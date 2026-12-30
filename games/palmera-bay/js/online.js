@@ -9,9 +9,9 @@ import * as THREE from '../lib/three.min.js';
 import { createHuman, randomLook } from './human.js';
 import { Animator } from './anim.js';
 import { ORDER, GUNS } from './guns.js';
-import { Chat } from './chat.js';
+import { Feed } from './feed.js';
 import { CITY } from './places.js';
-import { clamp, lerp, wrapAngle, rng, store } from './util.js';
+import { clamp, lerp, wrapAngle, rng } from './util.js';
 
 const SEND = 0.1; // seconds between two messages about where you are
 const DELAY = 160; // the others are shown this long ago (ms), so that there are always two places to move between
@@ -31,7 +31,7 @@ const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 // ------------------------------------------------------------------ another player
 class Peer {
   constructor(on, { id, name, look }) {
-    Object.assign(this, { on, id, name, look, peer: true, buf: [], x: 0, y: -100, z: 0, dir: 0, state: 'off', body: false, hp: 100, kind: 0, bubble: null, bubbleT: 0, swings: 0, punchT: -9, animAcc: 0, losT: 0, seen: true });
+    Object.assign(this, { on, id, name, look, peer: true, buf: [], x: 0, y: -100, z: 0, dir: 0, state: 'off', body: false, hp: 100, kind: 0, swings: 0, punchT: -9, animAcc: 0, losT: 0, seen: true });
     this.st = { speed: 0, turn: 0, mode: null, arms: null, look: null, seatH: 0.46 };
     this.tag = document.createElement('div');
     this.tag.className = 'ptag';
@@ -96,7 +96,6 @@ class Peer {
 
   update(dt, now, cam) {
     const g = this.on.g, s = this.at(now);
-    if (this.bubbleT > 0 && (this.bubbleT -= dt) <= 0) this.bubble = null;
     if (!s) return;
     const turn = wrapAngle(s[3] - this.dir) / Math.max(dt, 1e-3);
     [this.x, this.y, this.z, this.dir] = s;
@@ -218,19 +217,8 @@ export class Online {
     const c = window.EOJ_CONFIG || {}, own = new URLSearchParams(location.search).get('server');
     // (?server=ws://localhost:8787/ws to test; only your own computer, so that a link can't send you elsewhere)
     this.url = own && /^ws:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(own) ? own : c.palmeraServer || '';
-    let me = store('palmera:online');
-    if (typeof me !== 'string' || !/^[\w-]{8,64}$/.test(me)) {
-      const a = crypto.getRandomValues(new Uint32Array(4));
-      me = [...a].map((n) => n.toString(36)).join('-');
-      store('palmera:online', me);
-    }
-    this.key = me;
     this.chip = document.getElementById('online');
-    this.chat = new Chat({
-      onSend: (text) => this.send({ t: 'chat', text }),
-      onOpen: () => g.chatOpen(true),
-      onClose: (esc) => g.chatOpen(false, esc),
-    });
+    this.feed = new Feed();
     // A plan of the city made by other code is another city: the number of a building would mean another one
     let sum = 7;
     for (const B of g.city.blds) sum = (Math.imul(sum, 31) + Math.round(B.x0 * 10) + Math.round(B.z1 * 10) * 7 + Math.round((B.top - B.y0) * 10) * 13) | 0;
@@ -285,7 +273,7 @@ export class Online {
     const slow = setTimeout(() => ws.readyState === 0 && ws.close(), 90000);
     ws.onopen = () => {
       this.spec = this.g.player.spec;
-      ws.send(JSON.stringify({ t: 'hello', key: this.key, room: this.room, name: this.g.name(), look: this.spec }));
+      ws.send(JSON.stringify({ t: 'hello', room: this.room, name: this.g.name(), look: this.spec }));
     };
     ws.onmessage = (e) => {
       let m;
@@ -317,7 +305,6 @@ export class Online {
     this.shots = [];
     this.shells = [];
     this.blds = [];
-    this.chat.reset();
     this.showChip();
   }
   send(o) {
@@ -485,7 +472,7 @@ export class Online {
   tags(dt, camera, w, h) {
     for (const p of this.peers.values()) {
       const far = p.riding ? 160 : 70;
-      let show = p.buf.length && !(p.flags & HIDDEN) && p.d < far && !(p.bubble && p.d < 45);
+      let show = p.buf.length && !(p.flags & HIDDEN) && p.d < far;
       if (show) {
         const up = p.riding === 2 ? 5 : p.riding === 1 ? 2.1 : p.riding ? 3.4 : p.state === 'swim' ? 1.9 : (p.h ? p.h.dims.H : 1.75) + 0.22;
         _v.set(p.x, p.y + (p.flags & DEAD ? 0.8 : up), p.z);
@@ -507,11 +494,6 @@ export class Online {
       p.tag.style.transform = `translate(${((_v.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-_v.y * 0.5 + 0.5) * h).toFixed(1)}px) translate(-50%, -100%) scale(${clamp(1.1 - p.d / far / 2, 0.6, 1).toFixed(2)})`;
     }
   }
-  bubbles(cam) {
-    const out = [];
-    for (const p of this.peers.values()) if (p.bubble && p.d < 45 && !(p.flags & HIDDEN)) out.push({ text: p.bubble, x: p.x, y: p.y + (p.riding ? 2.9 : (p.h ? p.h.dims.H : 1.75) + 0.62), z: p.z, d: Math.min(p.d, 20) });
-    return out;
-  }
   marks() {
     const out = [];
     for (const p of this.peers.values()) if (p.buf.length && !(p.flags & HIDDEN)) out.push({ x: p.x, z: p.z, dot: '#3df2ff' });
@@ -531,18 +513,17 @@ const HANDLE = {
     this.g.demolition.shared = true;
     this.g.demolition.syncAll(new Map(m.blds));
     this.shield(4);
-    if (m.muted > 0) this.chat.mute(m.muted);
-    this.chat.add(null, m.players.length ? `🌐 You are online with ${m.players.length} other player${m.players.length > 1 ? 's' : ''}.` : '🌐 You are online. Nobody else is here right now.', 'info');
+    this.feed.add(m.players.length ? `🌐 You are online with ${m.players.length} other player${m.players.length > 1 ? 's' : ''}.` : '🌐 You are online. Nobody else is here right now.');
     this.showChip();
   },
   join(m) {
     this.add(m);
-    this.chat.add(null, `👋 ${m.name} is here`, 'info');
+    this.feed.add(`👋 ${m.name} is here`);
   },
   leave(m) {
     const p = this.peers.get(m.id);
     if (!p) return;
-    this.chat.add(null, `${p.name} left`, 'info');
+    this.feed.add(`${p.name} left`);
     p.gone();
     this.peers.delete(m.id);
     this.g.arsenal.peers = [...this.peers.values()];
@@ -631,22 +612,6 @@ const HANDLE = {
     if (!m.by) return;
     const who = this.nameOf(m.id);
     if (m.by === this.id) this.g.ui.toast(`💥 You took down ${who}!`, 3, true);
-    this.chat.add(null, `💥 ${this.nameOf(m.by)} took down ${who === 'You' ? 'you' : who}`, 'info');
-  },
-  chat(m) {
-    const mine = m.id === this.id, p = this.peers.get(m.id);
-    this.chat.add(mine ? 'You' : m.name, m.text, mine ? 'mine' : '');
-    if (mine) this.chat.sent();
-    if (p) {
-      p.bubble = m.text;
-      p.bubbleT = 4 + m.text.length * 0.06;
-    }
-    if (!mine) this.g.sound.click(0.5);
-  },
-  chatno(m) {
-    this.chat.failed(m.why);
-  },
-  muted(m) {
-    this.chat.mute(m.ms);
+    this.feed.add(`💥 ${this.nameOf(m.by)} took down ${who === 'You' ? 'you' : who}`);
   },
 };

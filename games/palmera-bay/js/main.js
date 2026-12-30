@@ -212,7 +212,7 @@ const railway = new Railway(city);
 new Hills(city); // the districts up on the hills
 const people = new People(scene, city, q);
 let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce, trains, boats;
-let online = null; // the other players, and the chat
+let online = null; // the other players
 let rubies = null; // your rubies, and who has the most of them
 let dealer = null; // the car dealers and your sports cars
 let homes = null; // the houses you can buy
@@ -502,7 +502,6 @@ function play() {
 }
 function pause() {
   if (state !== 'play') return;
-  online.chat.close();
   state = 'pause';
   input.enabled = false;
   input.unlock();
@@ -783,8 +782,7 @@ function hookEvents() {
   syncSettingsUI();
   document.getElementById('reload').onclick = () => location.reload();
   addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' && online.chat.isOpen) online.chat.close(true);
-    else if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'play') pause();
+    if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'play') pause();
     else if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'pause' && e.code === 'KeyP') play();
     else if (e.code === 'Enter' && state === 'title') {
       if (charOpen) startGame(titleMode);
@@ -1706,16 +1704,8 @@ function hookOnline() {
         if (d < r) plane.hp -= 90 * (1 - d / r);
       } else if (Math.abs(y - player.y) < 6) blastHits(x, z, power);
     },
-    chatOpen: (on, esc) => {
-      input.keys.clear();
-      input.release();
-      if (!esc) return freeMouse(on);
-      input.menu = false;
-      setTimeout(() => (menuMouse = input.menu), 300);
-    },
   });
   demolition.onGone = (B) => city.showBeacons(B, false);
-  $id('chatBtn').onclick = () => state === 'play' && online.chat.open();
   const nm = $id('netName');
   nm.value = online.g.name();
   nm.onchange = () => {
@@ -1889,9 +1879,7 @@ function frame(now) {
   if (shops.menu && (car || plane || vessel)) shops.closeMenu();
   const hadMenu = !!shops.menu; // (the key that closes the menu does nothing else)
   if (shops.menu && live) shops.menuKeys(input);
-  if (online && online.chat.isOpen && !live) online.chat.close();
-  const free = live && !online.chat.isOpen && !travel && !lift && !hadMenu && !shops.menu && sleepT < 0 && !story.talking && !wasTalking;
-  if (free && input.hit('Enter', 'NumpadEnter')) online.chat.open();
+  const free = live && !travel && !lift && !hadMenu && !shops.menu && sleepT < 0 && !story.talking && !wasTalking;
   if (vessel) {
     if (playing && !player.dead) prompt = vesselStep(wdt, caught);
   } else if (plane) {
@@ -2192,7 +2180,7 @@ function frame(now) {
       }
     }
     list.sort((a, b) => b.d - a.d);
-    ui.bubbles([...list.slice(-6), ...online.bubbles()], camera, innerWidth, innerHeight);
+    ui.bubbles(list.slice(-6), camera, innerWidth, innerHeight);
     online.tags(dt, camera, innerWidth, innerHeight);
   }
 

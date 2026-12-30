@@ -6,7 +6,5 @@
   "workers_dev": true,
   "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "World" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }],
-  "vars": { "ALLOWED_ORIGINS": "https://edhb15.github.io" },
-  // what is written in the dashboard (like CHAT_MODEL) stays when the server is updated
-  "keep_vars": true
+  "vars": { "ALLOWED_ORIGINS": "https://edhb15.github.io" }
 }
