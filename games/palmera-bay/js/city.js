@@ -4,6 +4,7 @@
 // International (airport.js), around it all the Palmera Expressway (highway.js, out over the sea on
 // a causeway), and beyond the highway Fort Palmera, an air force base (base.js).
 import * as THREE from '../lib/three.min.js';
+import { wetGround } from './puddles.js';
 import * as T from './textures.js';
 import * as P from './props.js';
 import * as Kb from './kitbash.js';
@@ -846,6 +847,7 @@ export class City {
     T.varied(M.sidewalk, { macro: 0.35, detail: 0, big: 0.21 });
     T.varied(M.grass, { macro: 0.6, detail: near });
     T.varied(M.sand, { macro: 0.4, detail: 0 });
+    for (const m of [M.asphalt, M.sidewalk, M.marking]) wetGround(m); // (puddles.js)
     for (const m of [M.asphalt, M.sidewalk, M.grass, M.marking]) m.userData.region = m.userData.noShadow = true;
     M.marking.userData.far = this.q.low ? 240 : 400;
     this.allFacades = [...this.fac.deco, ...this.fac.stucco, ...this.fac.office, ...this.fac.glass, ...this.fac.brick, ...this.fac.panel, ...this.fac.podium, ...this.fac.shed];

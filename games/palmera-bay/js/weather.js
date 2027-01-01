@@ -67,9 +67,9 @@ export class Weather {
     this.wind = new THREE.Vector2(1.2, 0.5);
     this.makeRain();
     this.makeOvercast();
-    // the surfaces that get wet: [material, roughness when wet, how much darker]
+    // the surfaces that get damp all over (the water itself lies in puddles.js): [material, roughness when wet, how much darker]
     const M = city.mats;
-    this.wetMats = [[M.asphalt, 0.24, 0.55], [M.sidewalk, 0.38, 0.68], [M.marking, 0.4, 0.8], [M.roof, 0.45, 0.75], [M.land, 0.75, 0.85]]
+    this.wetMats = [[M.asphalt, 0.58, 0.74], [M.sidewalk, 0.62, 0.82], [M.marking, 0.6, 0.86], [M.roof, 0.45, 0.75], [M.land, 0.75, 0.85]]
       .filter(([m]) => m)
       .map(([m, r, k]) => ({ m, r, k, r0: m.roughness, c0: m.color.clone(), e0: m.envMapIntensity }));
     this.flashEl = document.getElementById('flash');

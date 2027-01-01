@@ -1,6 +1,7 @@
 // Palmera Bay – an open-world walk around a sunny (and neon-lit) coastal city.
 import * as THREE from '../lib/three.min.js';
 import { Surroundings } from './gloss.js';
+import { Puddles, wetAt } from './puddles.js';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from '../lib/three.min.js';
 import { Hills } from './hills.js';
 import { City, groundHeight, onPier, placeName, BEACH_X, WATER_Y, WATERLINE } from './city.js';
@@ -213,6 +214,7 @@ const railway = new Railway(city);
 new Hills(city); // the districts up on the hills
 const people = new People(scene, city, q);
 let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce, trains, boats;
+let puddles = null; // the water on the streets, and what is mirrored in it
 let online = null; // the other players
 let rubies = null; // your rubies, and who has the most of them
 let dealer = null; // the car dealers and your sports cars
@@ -283,6 +285,7 @@ async function boot() {
     env.live = new Surroundings(renderer, scene, env.pmrem);
     env.live.mats = env.shiny;
   }
+  puddles = new Puddles(renderer, scene, city, { high: { size: 0.5, every: 2, far: 130 }, medium: { size: 0.45, every: 2, far: 110 }, low: { size: 0.35, every: 3, far: 80, plain: true } }[q.name]);
   await people.build((m, f) => ui.progress(m, f));
   player = new Player(scene, city, q);
   START = { x: player.x, z: player.z, dir: player.dir };
@@ -331,6 +334,13 @@ async function boot() {
   police.floors = floors;
   MARKS.push({ x: police.station.x, z: police.station.z, icon: '🚓' });
   fx = new FX(scene, { env, camera, q });
+  // a bullet in a puddle: a splash and a ring
+  const hit = fx.impact.bind(fx);
+  fx.impact = (x, y, z, nx, ny, nz, kind) => {
+    const pud = ny > 0.9 && kind !== 'water' && y < groundHeight(x, z) + 0.08 && x < BEACH_X && !interiors.inside && wetAt(x, z);
+    if (pud) puddles.ring(x, z, 0.6);
+    hit(x, y, z, nx, ny, nz, pud ? 'water' : kind);
+  };
   fx.bloodOn = settings.blood !== false;
   arsenal = new Arsenal(scene, city, fx, q);
   env.shiny.add(arsenal.mat);
@@ -703,6 +713,32 @@ function teleport(x, z, dir) {
   rig.pivotJump = true;
 }
 
+// people and cars near the camera make rings in the puddles they go through, and fast wheels throw the water up
+function makeRings() {
+  const cx = camera.position.x, cz = camera.position.z;
+  for (const n of people.active) if (n.speed > 0.3 && Math.abs(n.x - cx) < 22 && Math.abs(n.z - cz) < 22) puddles.through(n, n.x, n.z, 0.65, 0.25);
+  for (const c of cars.cars) {
+    const v = Math.abs(c.v);
+    if (c.hidden || v < 0.6 || Math.abs(c.x - cx) > 38 || Math.abs(c.z - cz) > 38) continue;
+    c.wet = c.wet || [{ a: 1, b: 1 }, { a: -1, b: 1 }, { a: 1, b: -1 }, { a: -1, b: -1 }]; // (its four wheels)
+    const s = Math.sin(c.h), k = Math.cos(c.h), L = c.len * 0.31, W = c.m.W * 0.42;
+    for (const w of c.wet) {
+      const x = c.x + s * L * w.b + k * W * w.a, z = c.z + k * L * w.b - s * W * w.a;
+      if (!puddles.through(w, x, z, 0.5 + v * 0.06, Math.min(0.7, 0.3 + v * 0.03)) || v < 5) continue;
+      const y = groundHeight(x, z, c.y) + 0.05, p = Math.min(1, v / 18);
+      for (let i = q.low ? 1 : 0; i < 3; i++) {
+        const o = w.a * (0.8 + Math.random() * 2.2) * (0.5 + p);
+        fx.puff(x, y, z, k * o + s * c.v * 0.25, 0.9 + Math.random() * 2 * p, -s * o + k * c.v * 0.25, 0.4 + Math.random() * 0.25, 0.09 + 0.1 * p, 0.95, 3, -8, 0.6, 0.38);
+      }
+      if (c === car && time - splashT > 0.25) {
+        splashT = time;
+        sound.footstep('water', 2 + v * 0.3);
+      }
+    }
+  }
+}
+let splashT = 0;
+
 function hookEvents() {
   input.onJoy = (on, x, y, dx, dy) => ui.joy(on, x, y, dx, dy);
   input.onUnlock = () => {
@@ -714,6 +750,11 @@ function hookEvents() {
     if (onPier(p.x, p.z)) surf = 'wood';
     else if (p.x >= BEACH_X) surf = WATER_Y - groundHeight(p.x, p.z) > 0.1 ? 'water' : 'sand';
     else if (city.zones.park && p.x > city.zones.park.x0 && p.x < city.zones.park.x1 && p.z > city.zones.park.z0 && p.z < city.zones.park.z1) surf = 'grass';
+    const gy = groundHeight(p.x, p.z), fx1 = p.x + Math.cos(p.dir) * side * 0.1, fz1 = p.z - Math.sin(p.dir) * side * 0.1;
+    if (surf === 'stone' && p.y < gy + 0.1 && !interiors.inside && wetAt(fx1, fz1)) {
+      surf = 'water';
+      puddles.ring(fx1, fz1, Math.min(0.5, 0.25 + Math.hypot(p.vx, p.vz) * 0.04));
+    }
     sound.footstep(surf, Math.hypot(p.vx, p.vz));
   };
   player.onSplash = () => sound.splash();
@@ -2080,6 +2121,8 @@ function frame(now) {
   env.update(wdt, focusVec());
   const indoors = !car && !plane && !vessel && !!(interiors.inside || (floors.cur && player.level != null));
   weather.update(wdt, { camera, indoors, night: env.night });
+  puddles.update(wdt, weather);
+  if (!indoors && state !== 'loading') makeRings();
   city.update(wdt, env.night, time);
   airport.update(wdt, env.night);
   if (Math.abs(player.x + 674) < 160 && Math.abs(player.z) < 220) airport.doorsUpdate(wdt, [car ? null : player, ...people.near(-674, 0, 110)]);
@@ -2230,11 +2273,16 @@ function frame(now) {
     renderer.shadowMap.needsUpdate = (shadowTick = (shadowTick + 1) % 2) === 0 || state !== 'play' || !env.sun.shadow.map;
   }
   cars.draw(camera);
+  puddles.off();
   if (env.live && state !== 'pause' && !indoors)
     env.live.update(dt, _here.set(player.x, player.y, player.z), {
       flying: !!plane || !!vessel, sky: env.sky.material.uniforms, slow: pixelRatio < maxPr * 0.8,
       hide: () => [...cars.all, player.h && player.h.root, arsenal.held[arsenal.inv.cur], weather.drops, ride && ride.root],
     });
+  if (!indoors && params.get('puddles') !== '0') {
+    const f = focusVec();
+    if (!plane && !vessel && f.x < BEACH_X + 30) puddles.draw(camera, groundHeight(f.x, f.z, car ? car.y : player.y), [weather.drops]);
+  }
   if (grade.enabled) gradeChain().render();
   else if (composer) composer.render();
   else renderer.render(scene, camera);
@@ -2325,4 +2373,4 @@ function sim(n, dt = 0.05) {
     demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { get rubies() { return rubies; }, get online() { return online; }, get trains() { return trains; }, get boats() { return boats; }, get vessel() { return vessel; }, get ticket() { return ticket; }, boardTrain, stealTrain, takeBoat, exitVessel, goAway, railway, port, scene, radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get dealer() { return dealer; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
+window.palmera = { get puddles() { return puddles; }, get rubies() { return rubies; }, get online() { return online; }, get trains() { return trains; }, get boats() { return boats; }, get vessel() { return vessel; }, get ticket() { return ticket; }, boardTrain, stealTrain, takeBoat, exitVessel, goAway, railway, port, scene, radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get dealer() { return dealer; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
