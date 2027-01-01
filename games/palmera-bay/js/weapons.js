@@ -12,7 +12,7 @@ import { clamp, damp, lerp, rng, store } from './util.js';
 import { RUBY_SPOTS } from './rubies.js';
 import { groundHeight, WATER_Y, onPier, X0, XE, Z0, ZE } from './city.js';
 import * as T from './textures.js';
-import { ORDER, SLOT, GUNS, PARTS, SPIN, gunGeometry, gunIcon, shellGeometry } from './guns.js';
+import { ORDER, SLOT, GUNS, SPIN, gunGeometry, lightGun, gunIcon, shellGeometry } from './guns.js';
 
 export { ORDER, SLOT, GUNS, gunIcon };
 const BLADE = 0.6; // with a long gun you stand turned this much to the right of the target
@@ -110,15 +110,15 @@ export class Arsenal {
   constructor(scene, city, fx, q) {
     Object.assign(this, { scene, city, fx, q });
     this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 });
-    this.geo = {};
-    for (const k of ORDER) if (PARTS[k]) this.geo[k] = gunGeometry(k);
+    this.geo = {}; // light ones, for the guns on the street and in other people's hands
+    for (const k of ORDER) if (k !== 'fists') this.geo[k] = lightGun(k);
     this.icons = {};
     for (const k of ORDER) this.icons[k] = gunIcon(k);
     // your guns (one mesh each, only the one in your hand is shown)
     this.held = {};
     for (const k of ORDER)
       if (this.geo[k]) {
-        const m = new THREE.Mesh(SPIN[k] ? gunGeometry(k, 'body') : this.geo[k], this.mat);
+        const m = new THREE.Mesh(gunGeometry(k, SPIN[k] ? 'body' : 'all', q.low), this.mat);
         m.castShadow = true;
         m.visible = false;
         m.matrixAutoUpdate = true;
@@ -126,7 +126,7 @@ export class Arsenal {
         this.held[k] = m;
         if (SPIN[k]) {
           // the barrels that spin
-          const sp = new THREE.Mesh(gunGeometry(k, 'spin'), this.mat);
+          const sp = new THREE.Mesh(gunGeometry(k, 'spin', q.low), this.mat);
           sp.position.y = SPIN[k].y;
           sp.castShadow = true;
           m.add(sp);

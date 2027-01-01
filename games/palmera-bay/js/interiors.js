@@ -7,6 +7,7 @@ import { GB, col, place, lifted } from './geo.js';
 import { rng, clamp, lerp } from './util.js';
 import { glowify, PART_T, inUnit } from './houses.js';
 import { gunInto, gunExtent } from './guns.js';
+import { Furniture as Fu } from './kitbash.js';
 
 // ------------------------------------------------------------------ what people say inside
 const LINES = {
@@ -113,6 +114,12 @@ class Kit {
     const d = this.F.dir(u1 - u0, v1 - v0);
     gb.face([a[0], this.y + y0, a[1]], [b[0], this.y + y0, b[1]], [b[0], this.y + y1, b[1]], [a[0], this.y + y1, a[1]], [d[0], 0, d[1]], c);
   }
+  // for the workshop's furniture: from the piece's coordinates to the world, and what it is drawn into
+  get K() {
+    const [ox, oz] = this.wp(0, 0), [ax, az] = this.wp(1, 0), [bx, bz] = this.wp(0, 1);
+    const M = new THREE.Matrix4().set(ax - ox, 0, bx - ox, ox, 0, 1, 0, this.y, az - oz, 0, bz - oz, oz, 0, 0, 0, 1);
+    return { M, f: this.f, s: this.s, e: this.e };
+  }
   yaw(dx, dz) {
     const [a0, b0] = this.tr(0, 0), [a1, b1] = this.tr(dx, dz);
     return this.F.yaw(a1 - a0, b1 - b0);
@@ -142,52 +149,30 @@ const ART = ['#ff6f61', '#2ec4b6', '#ffbf46', '#3a86ff', '#8338ec', '#ff006e', '
 
 const Pc = {
   sofa(k, w, c, o = {}) {
-    const d = 0.9, cc = C(c), dk = cc.clone().multiplyScalar(0.8);
-    k.box(-w / 2, 0.08, -d / 2, w / 2, 0.4, d / 2, dk);
-    k.box(-w / 2 + 0.16, 0.4, -d / 2 + 0.02, w / 2 - 0.16, 0.5, d / 2 - 0.2, cc);
-    k.box(-w / 2, 0.4, d / 2 - 0.22, w / 2, 0.85, d / 2, cc);
-    k.box(-w / 2, 0.4, -d / 2, -w / 2 + 0.16, 0.65, d / 2, dk);
-    k.box(w / 2 - 0.16, 0.4, -d / 2, w / 2, 0.65, d / 2, dk);
-    for (const [x, z] of [[-w / 2 + 0.06, -d / 2 + 0.06], [w / 2 - 0.06, -d / 2 + 0.06], [-w / 2 + 0.06, d / 2 - 0.06], [w / 2 - 0.06, d / 2 - 0.06]]) k.box(x - 0.03, 0, z - 0.03, x + 0.03, 0.08, z + 0.03, C('#3a2a1a'));
-    // cushions
-    k.box(-w / 2 + 0.25, 0.5, d / 2 - 0.3, -w / 2 + 0.65, 0.85, d / 2 - 0.2, C(o.cushion || '#f4efe6'));
-    k.solidR(-w / 2, -d / 2, w / 2, d / 2, 0.55);
+    Fu.sofa(k.K, w, c, o.cushion || '#f4efe6');
+    k.solidR(-w / 2, -0.45, w / 2, 0.45, 0.55);
     const n = Math.max(1, Math.floor((w - 0.32) / 0.62));
     for (let i = 0; i < n; i++) k.seat(n > 1 ? lerp(-w / 2 + 0.5, w / 2 - 0.5, i / (n - 1)) : 0, -0.08, 0.48, o.seat || {});
   },
   armchair(k, c, o = {}) {
-    const cc = C(c), dk = cc.clone().multiplyScalar(0.8);
-    k.box(-0.42, 0.08, -0.4, 0.42, 0.4, 0.4, dk);
-    k.box(-0.28, 0.4, -0.38, 0.28, 0.5, 0.2, cc);
-    k.box(-0.42, 0.4, 0.2, 0.42, 0.88, 0.4, cc);
-    k.box(-0.42, 0.4, -0.4, -0.28, 0.65, 0.4, dk);
-    k.box(0.28, 0.4, -0.4, 0.42, 0.65, 0.4, dk);
+    Fu.armchair(k.K, c);
     k.solidR(-0.42, -0.4, 0.42, 0.4, 0.55);
     k.seat(0, -0.06, 0.48, o);
   },
   chair(k, c, h = 0.46, back = true, o = {}) {
-    const cc = C(c), leg = cc.clone().multiplyScalar(0.7);
-    for (const [x, z] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) k.box(x - 0.02, 0, z - 0.02, x + 0.02, h - 0.04, z + 0.02, leg);
-    k.box(-0.21, h - 0.05, -0.21, 0.21, h, 0.21, cc);
-    if (back) k.box(-0.21, h, 0.17, 0.21, h + 0.42, 0.21, cc);
+    Fu.chair(k.K, c, h, back);
     k.seat(0, 0, h, o);
   },
   stool(k, c, h = 0.75, o = {}) {
-    k.cyl(0, 0, 0, 0.18, 0.18, 0.03, C('#3a3a3a'), 10, k.s);
-    k.cyl(0, 0.03, 0, 0.03, 0.03, h - 0.1, C('#9aa0a4'), 6, k.s);
-    k.cyl(0, h - 0.07, 0, 0.19, 0.19, 0.07, C(c), 12);
+    Fu.stool(k.K, c, h);
     k.seat(0, 0, h, { stool: true, ...o });
   },
   table(k, w, d, c, h = 0.75) {
-    const cc = C(c), leg = cc.clone().multiplyScalar(0.75);
-    k.box(-w / 2, h - 0.05, -d / 2, w / 2, h, d / 2, cc);
-    for (const [x, z] of [[-w / 2 + 0.06, -d / 2 + 0.06], [w / 2 - 0.06, -d / 2 + 0.06], [-w / 2 + 0.06, d / 2 - 0.06], [w / 2 - 0.06, d / 2 - 0.06]]) k.box(x - 0.03, 0, z - 0.03, x + 0.03, h - 0.05, z + 0.03, leg);
+    Fu.table(k.K, w, d, c, h);
     k.solidR(-w / 2, -d / 2, w / 2, d / 2, h);
   },
   roundTable(k, rad, c, h = 0.74) {
-    k.cyl(0, 0, 0, 0.24, 0.2, 0.03, C('#2f2f2f'), 12, k.s);
-    k.cyl(0, 0.03, 0, 0.035, 0.035, h - 0.06, C('#2f2f2f'), 6, k.s);
-    k.cyl(0, h - 0.03, 0, rad, rad, 0.03, C(c), 16);
+    Fu.roundTable(k.K, rad, c, h);
     k.solidR(-rad * 0.8, -rad * 0.8, rad * 0.8, rad * 0.8, h);
   },
   cafeSet(k, c, tc, o = {}) {
@@ -204,12 +189,11 @@ const Pc = {
   },
   plant(k, big = false) {
     const r = k.r;
-    const pc = C(r.pick(['#e8e2d6', '#c8643c', '#3a3a3a', '#ffffff', '#5a7a8a']));
-    const h = big ? 0.5 : 0.32;
-    k.cyl(0, 0, 0, big ? 0.22 : 0.15, big ? 0.28 : 0.19, h, pc, 10);
+    const pc = C(r.pick(['#e8e2d6', '#c8643c', '#3a3a3a', '#ffffff', '#5a7a8a'])), h = 0.5;
     const g = C(r.pick(['#3c7a3a', '#4f8f3f', '#2f6a3a']), 0.1, r);
     if (big && r() < 0.6) {
       // a small indoor tree: a thin trunk and a leafy crown
+      k.cyl(0, 0, 0, 0.22, 0.28, h, pc, 10);
       k.cyl(0, h, 0, 0.035, 0.025, 0.9, C('#7a5a3a'), 6);
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + r() * 0.5, d = i ? 0.2 : 0;
@@ -217,16 +201,12 @@ const Pc = {
         k.ball(Math.cos(a) * d, h + 1.05 + (i ? r.range(-0.12, 0.15) : 0.2), Math.sin(a) * d, s, s * 0.9, s, i % 2 ? g : g.clone().multiplyScalar(1.15), 6);
       }
     } else {
-      const s = big ? 0.42 : 0.28;
-      k.ball(0, h + s * 0.8, 0, s, s, s, g, 6);
-      k.ball(0.1, h + s * 1.4, -0.05, s * 0.7, s * 0.7, s * 0.7, g.clone().multiplyScalar(1.1), 6);
+      Fu.plant(k.K, big, pc, g);
     }
     k.solidR(-0.2, -0.2, 0.2, 0.2, 0.6);
   },
   lampFloor(k) {
-    k.cyl(0, 0, 0, 0.14, 0.14, 0.03, C('#2f2f2f'), 10, k.s);
-    k.cyl(0, 0.03, 0, 0.015, 0.015, 1.4, C('#2f2f2f'), 6, k.s);
-    k.cyl(0, 1.38, 0, 0.22, 0.14, 0.26, C('#fff1cf'), 12, k.e);
+    Fu.lampFloor(k.K);
   },
   ceilingLamp(k, h, c = '#fff6dc') {
     k.cyl(0, h - 0.06, 0, 0.26, 0.26, 0.06, C(c), 16, k.e);
@@ -245,21 +225,15 @@ const Pc = {
     }
   },
   tv(k, w = 1.2, y = 0.9, on = true) {
-    k.box(-w / 2, y, -0.03, w / 2, y + w * 0.58, 0.02, C('#111111'), k.s);
-    k.box(-w / 2 + 0.03, y + 0.03, -0.035, w / 2 - 0.03, y + w * 0.58 - 0.03, -0.03, C(on ? k.r.pick(['#3a8ad0', '#4ab070', '#d0703a', '#7a4ad0']) : '#1a1f24'), on ? k.e : k.s);
+    Fu.tv(k.K, w, y, on ? k.r.pick(['#3a8ad0', '#4ab070', '#d0703a', '#7a4ad0']) : '#1a1f24', on);
   },
   tvStand(k, w, c) {
-    k.box(-w / 2, 0, -0.22, w / 2, 0.48, 0.22, C(c));
-    k.box(-w / 2 + 0.05, 0.08, -0.225, -0.02, 0.42, -0.22, C(c).multiplyScalar(0.85));
-    k.box(0.02, 0.08, -0.225, w / 2 - 0.05, 0.42, -0.22, C(c).multiplyScalar(0.85));
+    Fu.tvStand(k.K, w, c);
     k.solidR(-w / 2, -0.22, w / 2, 0.22, 0.5);
-    k.with(0, 0.05, 'f', () => Pc.tv(k, Math.min(1.3, w - 0.2), 0.5));
+    k.with(0, 0.05, 'f', () => Pc.tv(k, Math.min(1.3, w - 0.2), 0.53));
   },
   coffeeTable(k, w, d, c) {
-    k.box(-w / 2, 0.36, -d / 2, w / 2, 0.42, d / 2, C(c));
-    k.box(-w / 2 + 0.05, 0, -d / 2 + 0.05, -w / 2 + 0.1, 0.36, d / 2 - 0.05, C(c).multiplyScalar(0.7));
-    k.box(w / 2 - 0.1, 0, -d / 2 + 0.05, w / 2 - 0.05, 0.36, d / 2 - 0.05, C(c).multiplyScalar(0.7));
-    k.box(-0.15, 0.42, -0.1, 0.1, 0.45, 0.1, C(k.r.pick(ART)));
+    Fu.coffeeTable(k.K, w, d, c, k.r.pick(ART));
     k.solidR(-w / 2, -d / 2, w / 2, d / 2, 0.42);
   },
   // books: one quad per spine, a shelf board under each row
@@ -351,15 +325,11 @@ const Pc = {
     k.solidR(-L / 2, -d / 2, L / 2, d / 2, h);
   },
   counter(k, L, c, top, h = 1.0) {
-    const cc = C(c);
-    k.box(-L / 2, 0.1, -0.32, L / 2, h - 0.05, 0.35, cc);
-    k.box(-L / 2, 0, -0.29, L / 2, 0.1, 0.35, cc.clone().multiplyScalar(0.5));
-    k.box(-L / 2 - 0.04, h - 0.05, -0.4, L / 2 + 0.04, h, 0.38, C(top));
+    Fu.counter(k.K, L, c, top, h);
     k.solidR(-L / 2 - 0.04, -0.4, L / 2 + 0.04, 0.38, h);
   },
   register(k, x, z, h = 1.0) {
-    k.box(x - 0.2, h, z - 0.15, x + 0.2, h + 0.08, z + 0.15, C('#2a2a2a'), k.s);
-    k.box(x - 0.16, h + 0.08, z + 0.02, x + 0.16, h + 0.3, z + 0.05, C('#8fd0ff'), k.e);
+    Fu.register(k.K, x, z, h);
   },
   displayCase(k, L, h, items) {
     Pc.counter(k, L, '#f4f1ea', '#d8d4cc', h);
@@ -390,94 +360,49 @@ const Pc = {
     k.solidR(-L / 2, -0.4, L / 2, 0.35, h);
   },
   kitchen(k, L, r, uppers = true) {
-    const cab = C(r.pick(['#ffffff', '#2f4a5a', '#7a9a8a', '#e8dcc8', '#3a3a3a', '#b0c4d8', '#f2e2c2']));
-    const top = C(r.pick(['#3a3a3a', '#e8e4dc', '#8a6a4a', '#d6d0c4']));
-    const fx = L / 2 - 0.8;
-    k.box(-L / 2, 0.08, -0.3, fx, 0.86, 0.3, cab);
-    k.box(-L / 2, 0, -0.27, fx, 0.08, 0.3, C('#2a2a2a'));
-    k.box(-L / 2 - 0.02, 0.86, -0.33, fx, 0.91, 0.3, top);
-    for (let x = -L / 2 + 0.6; x < fx - 0.1; x += 0.6) k.box(x - 0.006, 0.12, -0.305, x + 0.006, 0.82, -0.3, cab.clone().multiplyScalar(0.75));
-    // sink and tap
-    k.box(-L / 2 + 0.45, 0.89, -0.22, -L / 2 + 1.05, 0.915, 0.14, C('#9aa3a8'), k.s);
-    k.box(-L / 2 + 0.73, 0.91, 0.14, -L / 2 + 0.77, 1.18, 0.18, C('#c0c6ca'), k.s);
-    k.box(-L / 2 + 0.73, 1.14, 0.02, -L / 2 + 0.77, 1.18, 0.18, C('#c0c6ca'), k.s);
-    // hob and oven
-    const sx = Math.min(-L / 2 + 1.8, fx - 0.4);
-    k.box(sx - 0.3, 0.91, -0.26, sx + 0.3, 0.925, 0.24, C('#151515'), k.s);
-    for (const [dx, dz] of [[-0.14, -0.12], [0.14, -0.12], [-0.14, 0.12], [0.14, 0.12]]) k.cyl(sx + dx, 0.925, dz, 0.08, 0.08, 0.005, C('#444'), 10, k.s);
-    k.box(sx - 0.28, 0.15, -0.31, sx + 0.28, 0.72, -0.3, C('#202426'), k.s);
-    k.box(sx - 0.22, 0.66, -0.33, sx + 0.22, 0.68, -0.31, C('#c0c6ca'), k.s);
-    // hood and upper cabinets
-    k.box(sx - 0.35, 1.5, -0.05, sx + 0.35, 1.6, 0.3, C('#b8bec2'), k.s);
-    k.box(sx - 0.1, 1.6, 0.1, sx + 0.1, 2.3, 0.3, C('#b8bec2'), k.s);
-    if (uppers) {
-      if (sx - 0.4 > -L / 2 + 0.2) k.box(-L / 2, 1.5, -0.03, sx - 0.4, 2.2, 0.3, cab);
-      if (fx > sx + 0.5) k.box(sx + 0.4, 1.5, -0.03, fx, 2.2, 0.3, cab);
-    }
-    // fridge
-    k.box(fx + 0.02, 0, -0.32, L / 2, 1.85, 0.3, C(r.pick(['#e8eaec', '#c8ccd0', '#7fc8c0', '#f2d4d4', '#ffe8a0'])), k.s);
-    k.box(fx + 0.07, 0.95, -0.34, fx + 0.1, 1.5, -0.32, C('#666'), k.s);
-    k.box(fx + 0.02, 1.1, -0.325, L / 2, 1.115, -0.32, C('#999'), k.s);
-    // fruit bowl and kettle
-    k.cyl(-L / 2 + 1.5, 0.91, 0.0, 0.12, 0.08, 0.06, C('#ffffff'));
-    for (let i = 0; i < 3; i++) k.ball(-L / 2 + 1.45 + i * 0.05, 1.0, (i - 1) * 0.04, 0.045, 0.045, 0.045, C(r.pick(['#ffb000', '#ff5a3a', '#7ac943'])), 5);
+    const cab = r.pick(['#ffffff', '#2f4a5a', '#7a9a8a', '#e8dcc8', '#3a3a3a', '#b0c4d8', '#f2e2c2']);
+    const top = r.pick(['#3a3a3a', '#e8e4dc', '#8a6a4a', '#d6d0c4']);
+    const fx = L / 2 - 0.8, sx = Math.min(-L / 2 + 1.8, fx - 0.4);
+    Fu.kitchen(k.K, { left: -L / 2, end: fx, sink: -L / 2 + 0.75, hob: sx, right: L / 2, cab, top, uppers, fridge: r.pick(['#e8eaec', '#c8ccd0', '#7fc8c0', '#f2d4d4', '#ffe8a0']) });
+    // a fruit bowl
+    const bx = sx > -L / 2 + 1.6 ? -L / 2 + 1.25 : fx - 0.75;
+    k.cyl(bx, 0.91, 0.0, 0.12, 0.08, 0.06, C('#ffffff'));
+    for (let i = 0; i < 3; i++) k.ball(bx - 0.05 + i * 0.05, 1.0, (i - 1) * 0.04, 0.045, 0.045, 0.045, C(r.pick(['#ffb000', '#ff5a3a', '#7ac943'])), 5);
     k.solidR(-L / 2, -0.33, L / 2, 0.3, 0.95);
   },
   bed(k, w, c, r, o = {}) {
-    const L = 2.05, wood = C(o.wood || r.pick(WOOD));
-    k.box(-w / 2, 0.1, -L / 2, w / 2, 0.38, L / 2, wood);
-    k.box(-w / 2 + 0.04, 0.38, -L / 2 + 0.04, w / 2 - 0.04, 0.55, L / 2 - 0.04, C('#f6f4ef'));
-    k.box(-w / 2 - 0.02, 0.4, -L / 2 + 0.02, w / 2 + 0.02, 0.58, L * 0.18, C(c));
-    k.box(-w / 2 - 0.03, 0.58, -L / 2 + 0.02, w / 2 + 0.03, 0.6, -L / 2 + 0.35, C(c).multiplyScalar(0.85));
-    const np = w > 1.2 ? 2 : 1;
-    for (let i = 0; i < np; i++) {
-      const x = np === 2 ? (i ? 0.38 : -0.38) * (w / 1.6) : 0;
-      k.box(x - 0.3, 0.55, L / 2 - 0.5, x + 0.3, 0.7, L / 2 - 0.12, C(o.pillow || '#ffffff'));
-    }
-    k.box(-w / 2 - 0.04, 0, L / 2 - 0.06, w / 2 + 0.04, 0.8, L / 2, wood);
+    const L = 2.05, np = w > 1.2 ? 2 : 1;
+    Fu.bed(k.K, w, c, o.wood || r.pick(WOOD), o.pillow || '#ffffff');
     k.solidR(-w / 2, -L / 2, w / 2, L / 2, 0.6);
     k.seat(np === 2 ? -0.35 : 0, L / 2 - 0.95, 0.57, { lie: true });
   },
   nightstand(k, c, lamp = true) {
-    k.box(-0.24, 0, -0.2, 0.24, 0.52, 0.2, C(c));
-    k.box(-0.2, 0.3, -0.205, 0.2, 0.32, -0.2, C(c).multiplyScalar(0.75));
-    if (lamp) {
-      k.cyl(0.02, 0.52, 0.02, 0.06, 0.08, 0.2, C('#e8e2d6'), 10);
-      k.cyl(0.02, 0.72, 0.02, 0.16, 0.11, 0.18, C('#fff1cf'), 12, k.e);
-    }
+    Fu.nightstand(k.K, c, lamp);
     k.solidR(-0.24, -0.2, 0.24, 0.2, 0.52);
   },
   wardrobe(k, w, c) {
-    const cc = C(c);
-    k.box(-w / 2, 0, -0.3, w / 2, 2.05, 0.3, cc);
-    k.box(-0.006, 0.05, -0.305, 0.006, 2.0, -0.3, cc.clone().multiplyScalar(0.7));
-    for (const s of [-1, 1]) k.box(s * 0.06 - 0.015, 0.9, -0.33, s * 0.06 + 0.015, 1.2, -0.305, C('#c8c0b0'), k.s);
+    Fu.wardrobe(k.K, w, c);
     k.solidR(-w / 2, -0.3, w / 2, 0.3, 2.05);
   },
   desk(k, w, c, r) {
     Pc.table(k, w, 0.6, c, 0.74);
-    k.box(-0.3, 0.74, -0.15, 0.3, 0.76, 0.2, C('#2a2a2a'), k.s);
-    k.box(-0.3, 0.76, 0.18, 0.3, 1.1, 0.2, C('#2a2a2a'), k.s);
-    k.box(-0.28, 0.78, 0.175, 0.28, 1.08, 0.18, C(r.pick(['#3a8ad0', '#4ab070', '#e9c46a'])), k.e);
-    k.with(0, -0.6, 'b', () => Pc.chair(k, r.pick(FABRIC), 0.46, true));
+    Fu.computer(k.K, 0.74, r.pick(['#3a8ad0', '#4ab070', '#e9c46a']));
+    k.with(0, -0.6, 'b', () => {
+      Fu.deskChair(k.K, r.pick(FABRIC));
+      k.seat(0, 0, 0.46, {});
+    });
   },
   bathtub(k) {
-    k.box(-0.8, 0, -0.38, 0.8, 0.55, 0.38, C('#fbfbf9'));
-    k.box(-0.72, 0.4, -0.3, 0.72, 0.56, 0.3, C('#bfe3ee'), k.s);
-    k.box(0.6, 0.55, 0.3, 0.66, 0.85, 0.36, C('#c0c6ca'), k.s);
+    Fu.bathtub(k.K);
+    k.box(-0.62, 0.3, -0.26, 0.56, 0.44, 0.26, C('#bfe3ee'), k.s);
     k.solidR(-0.8, -0.38, 0.8, 0.38, 0.56);
   },
   toilet(k) {
-    k.box(-0.18, 0, -0.1, 0.18, 0.4, 0.3, C('#ffffff'));
-    k.box(-0.2, 0.4, -0.22, 0.2, 0.44, 0.3, C('#f4f4f2'));
-    k.box(-0.2, 0.44, 0.2, 0.2, 0.8, 0.36, C('#ffffff'));
+    Fu.toilet(k.K);
     k.solidR(-0.2, -0.22, 0.2, 0.36, 0.45);
   },
   sink(k, mirror = true) {
-    k.box(-0.3, 0, -0.1, 0.3, 0.82, 0.25, C('#ffffff'));
-    k.box(-0.32, 0.82, -0.25, 0.32, 0.88, 0.25, C('#f4f4f2'));
-    k.box(-0.2, 0.86, -0.18, 0.2, 0.885, 0.12, C('#bfe3ee'), k.s);
-    k.box(-0.02, 0.88, 0.15, 0.02, 1.05, 0.19, C('#c0c6ca'), k.s);
+    Fu.sink(k.K);
     if (mirror) k.box(-0.35, 1.15, 0.22, 0.35, 1.85, 0.25, C('#cfe0e8'), k.s);
     k.solidR(-0.32, -0.25, 0.32, 0.25, 0.88);
   },
@@ -507,7 +432,7 @@ const Pc = {
     k.box(-w / 2, y, -0.025, w / 2, y + h, -0.02, C('#d6e6ee'), k.s);
   },
   crate(k, c, r) {
-    k.box(-0.3, 0, -0.22, 0.3, 0.5, 0.22, C('#a07a50'));
+    Fu.crate(k.K);
     for (let i = 0; i < 6; i++) k.ball(-0.2 + (i % 3) * 0.2, 0.52 + Math.floor(i / 3) * 0.05, -0.08 + Math.floor(i / 3) * 0.16, 0.08, 0.08, 0.08, C(c, 0.15, r), 5);
     k.solidR(-0.3, -0.22, 0.3, 0.22, 0.6);
   },
@@ -522,11 +447,9 @@ const Pc = {
   },
   booth(k, w, c, tc) {
     // two benches with high backs facing each other across a table
-    const cc = C(c);
+    Fu.booth(k.K, w, c);
     for (const s of [-1, 1]) {
       const z = s * 0.75;
-      k.box(-w / 2, 0, z - 0.25, w / 2, 0.45, z + 0.25, cc);
-      k.box(-w / 2, 0.45, s > 0 ? z + 0.12 : z - 0.25, w / 2, 1.2, s > 0 ? z + 0.25 : z - 0.12, cc);
       k.solidR(-w / 2, z - 0.25, w / 2, z + 0.25, 0.5);
     }
     Pc.table(k, w - 0.1, 0.7, tc, 0.74);
@@ -570,12 +493,7 @@ const Pc = {
     k.ball(0, 0.48, 0, 0.17, 0.12, 0.17, C('#3c7a3a'), 5);
   },
   salonChair(k, r) {
-    k.cyl(0, 0, 0, 0.26, 0.26, 0.05, C('#c0c6ca'), 12, k.s);
-    k.cyl(0, 0.05, 0, 0.06, 0.06, 0.35, C('#c0c6ca'), 8, k.s);
-    k.box(-0.28, 0.4, -0.25, 0.28, 0.52, 0.25, C('#2a2a2a'));
-    k.box(-0.28, 0.52, 0.18, 0.28, 1.15, 0.28, C('#2a2a2a'));
-    k.box(-0.3, 0.52, -0.25, -0.24, 0.7, 0.2, C('#2a2a2a'));
-    k.box(0.24, 0.52, -0.25, 0.3, 0.7, 0.2, C('#2a2a2a'));
+    Fu.salonChair(k.K);
     k.seat(0, -0.02, 0.52, {});
     void r;
   },
@@ -1411,12 +1329,12 @@ LAYOUT.office = (k, U, r) => {
   k.box(-1.5, 3.0, -0.08, 1.5, 3.6, 0, C(r.pick(['#3df2ff', '#ffd27a', '#ffffff'])), k.e);
   for (const u of slots(U.u0 + 1.0, U.u1 - 1.0, 2.0, 2.5, [doorZone(U)])) {
     k.at(u, U.v0 + 1.4, 'b');
-    k.box(-0.9, 0, -0.25, 0.9, 0.45, 0.25, C('#8a6a4a'));
+    Fu.padBench(k.K, 1.8, '#8a6a4a', '#3f6f78');
     k.solidR(-0.9, -0.25, 0.9, 0.25, 0.45);
     k.seat(-0.4, 0, 0.45, { patron: true });
     k.seat(0.4, 0, 0.45, {});
     k.with(0, 0.85, 'f', () => {
-      k.box(-0.6, 0, -0.3, 0.6, 0.55, 0.3, C('#d8d4cc'));
+      Fu.planter(k.K, 1.2, 0.55, 0.6, '#d8d4cc');
       for (let i = 0; i < 3; i++) k.ball(-0.35 + i * 0.35, 0.8, 0, 0.3, 0.35, 0.25, C('#3c7a3a', 0.1, r), 6);
       k.solidR(-0.6, -0.3, 0.6, 0.3, 0.9);
     });

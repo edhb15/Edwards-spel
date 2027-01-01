@@ -6,6 +6,7 @@
 import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
 import * as P from './props.js';
+import * as Kb from './kitbash.js';
 import { GB, col, lean, tag, tagNow, place, placeNow, setGround, toWorld, lifted } from './geo.js';
 import { PITCH, NX, NZ, X0, Z0, XE, ZE, roadX, roadZ, gridX, gridZ, WATER_Y, WATERLINE, BEACH_X, PROM_X, PIER, AIRPORT, HWY, BASE, LINKS, BOUNDS, CROSS, SPEEDWAY, OLD_ROW, OLD_ROWS, hillEdge, sandH, hwDist, hwHeight, inBase, PORT, portH, BEACH_Z, RAIL, onRail, STATIONS, PORTALS, hump } from './layout.js';
 import { AWAY, CITY, local } from './places.js';
@@ -511,6 +512,8 @@ export class City {
         m.visible = e < Math.min(far, m.userData.far || far);
         const W = m.userData.swap; // [near material, far material, switch distance]
         if (W) m.material = d > W[2] ? W[1] : W[0];
+        const N = m.userData.near; // [the full geometry, a light one, switch distance]
+        if (N) m.geometry = d > N[2] ? N[1] : N[0];
         const L = m.userData.lod; // [near geometry, far geometry, switch distance]
         if (L) {
           this.splitLod(m, L, d, x, z);
@@ -899,14 +902,16 @@ export class City {
       const sx = r.range(1.2, 2.6), sz = r.range(1.2, 2.2), sh = r.range(0.8, 1.6);
       const cx = r.range(x0 + 2, x1 - 2 - sx), cz = r.range(z0 + 2, z1 - 2 - sz);
       if (w < 6 || d < 6) break;
-      this.trim.box(cx, y, cz, cx + sx, y + sh, cz + sz, col('#a7aaad', 0.1, r));
+      const c = col('#a7aaad', 0.1, r), M = new THREE.Matrix4().makeTranslation(cx + sx / 2, y, cz + sz / 2);
+      // (from far away only the plain box inside it is seen)
+      this.trim.box(cx + 0.08, y, cz + 0.08, cx + sx - 0.08, y + sh - 0.06, cz + sz - 0.08, c);
+      Kb.ac(this.mid, { at: [0, 0, 0], size: [sx, sh, sz], c, M });
+      if (k) Kb.add(this.mid, 'silLong', { M, at: [sx / 2 + 0.25, 0.4, 0], from: 'c', rot: [0, 0, 0], size: [1.3, 0.16, 0.16], light: true, cols: ['#8d969c'] });
     }
     if (r() < 0.3 && w > 8) {
       // water tank on legs
       const cx = r.range(x0 + 3, x1 - 3), cz = r.range(z0 + 3, z1 - 3);
-      const tank = new THREE.CylinderGeometry(1.1, 1.1, 2.2, 12);
-      this.trim.addGeometry(tank, new THREE.Matrix4().makeTranslation(cx, y + 2.6, cz), col('#8a7a66'));
-      for (const [dx, dz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) this.trim.box(cx + dx - 0.06, y, cz + dz - 0.06, cx + dx + 0.06, y + 1.5, cz + dz + 0.06, col('#555'));
+      Kb.waterTower(this.trim, 0, 0, 0, 5.6, '#8a7a66', new THREE.Matrix4().makeTranslation(cx, y, cz));
     }
   }
 
@@ -1010,10 +1015,11 @@ export class City {
         if (r() < 0.3) continue;
         const a = (len / n) * k + 0.8, b = (len / n) * (k + 1) - 0.8;
         const yy = y - 1.05, dep = 1.3;
-        if (f === 'N') this.trim.box(x0 + a, yy, z0 - dep, x0 + b, yy + 0.18, z0, ac);
-        if (f === 'S') this.trim.box(x0 + a, yy, z1, x0 + b, yy + 0.18, z1 + dep, ac);
-        if (f === 'W') this.trim.box(x0 - dep, yy, z0 + a, x0, yy + 0.18, z0 + b, ac);
-        if (f === 'E') this.trim.box(x1, yy, z0 + a, x1 + dep, yy + 0.18, z0 + b, ac);
+        // stripes side by side, every other one cream, leaning out from the wall
+        const M = new THREE.Matrix4().makeRotationY({ S: 0, E: Math.PI / 2, N: Math.PI, W: -Math.PI / 2 }[f]);
+        const u = (a + b) / 2, m = Math.max(3, Math.round((b - a) / (this.q.low ? 2 : 1.3)) | 1), w = (b - a) / m;
+        M.setPosition(f === 'E' ? x1 : f === 'W' ? x0 : x0 + u, yy + 0.3, f === 'S' ? z1 : f === 'N' ? z0 : z0 + u);
+        for (let i = 0; i < m; i++) Kb.awning(this.trim, (i + 0.5) * w - (b - a) / 2, 0, w, dep, i % 2 ? '#f6efe0' : ac, M);
       }
     }
   }
@@ -2081,7 +2087,7 @@ export class City {
     const lg = ['#ff9ec7', '#8fe3cf', '#ffe066', '#9ec9ff', '#c5a3ff', '#ffb38a', '#a3f7b5'];
     [-1200, -1115, -1030, -950, -870, -790, -700, -610, -520, -430, -290, -200, -110, 60, 150, 225, 310, 440, 530, 620, 710, 790, 870].forEach((z, k) => {
       const x = 300;
-      const m2 = new THREE.Mesh(P.lifeguardGeometry(lg[k % lg.length]), this.mats.trim);
+      const m2 = new THREE.Mesh(P.lifeguardGeometry(lg[k % lg.length], this.q.low), this.mats.trim);
       m2.position.set(x, sandH(x), z);
       m2.castShadow = m2.receiveShadow = true;
       this.put(m2);
@@ -2109,13 +2115,29 @@ export class City {
     gb.box(x - 4, sandH(x), z - 3, x + 4, sandH(x) + 1.1, z + 3, wood);
     gb.box(x - 4.2, sandH(x) + 1.1, z - 3.2, x + 4.2, sandH(x) + 1.25, z + 3.2, dark);
     for (const [dx, dz] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) gb.box(x + dx - 0.12, sandH(x), z + dz - 0.12, x + dx + 0.12, sandH(x) + 3.4, z + dz + 0.12, dark);
+    // on the counter: a coffee machine, a blender, glasses and bottles, and a menu beside it
+    const Mb = new THREE.Matrix4().makeTranslation(x, sandH(x) + 1.25, z);
+    const put = (name, px, pz, rot, size, cols) => Kb.add(gb, name, { M: Mb, at: [px, 0, pz], rot: [0, rot, 0], size, cols });
+    put('kitchenCoffeeMachine', -3, 2.8, 0, [0.46, 0.5, 0.42], ['#8d969c', '#dfeaec', '#ffffff']);
+    put('kitchenBlender', 2.4, 2.8, 0, [0.24, 0.46, 0.22], ['#ff9f6b', '#8d969c']);
+    put('kitchenBlender', -2.2, -2.8, Math.PI, [0.24, 0.46, 0.22], ['#8fe3a0', '#8d969c']);
+    put('speaker', 3.5, -2.7, Math.PI, [0.34, 0.9, 0.3], ['#4a3524', '#2a2d30']);
+    put('plantSmall1', 3.4, 2.7, 0, [0.36, 0.56, 0.36], ['#c8643c', '#3c7a3a']);
+    put('paneling', -3.95, 0, -Math.PI / 2, [1.0, 1.5, 0.08], ['#2b3a34']);
+    for (let k = 0; k < 9; k++) gb.cyl(x - 1.4 + k * 0.32, sandH(x) + 1.25, z + 2.85, 0.045, k % 3 ? 0.06 : 0.03, k % 3 ? 0.16 : 0.34, col(['#2f6a3a', '#ffd6a0', '#bfe3ee'][k % 3]), 6);
+    // the front of the bar: panels all the way round
+    for (let k = 0; k < 8; k++) {
+      const u = -3.5 + k;
+      for (const s of [-1, 1]) Kb.add(gb, 'paneling', { M: Mb, at: [u, -1.25, s * 3.0], rot: [0, s > 0 ? 0 : Math.PI, 0], size: [1, 1.1, 0.07], cols: [k % 2 ? '#9a7048' : '#7d5838'] });
+      if (k < 6) for (const s of [-1, 1]) Kb.add(gb, 'paneling', { M: Mb, at: [s * 4, -1.25, k - 2.5], rot: [0, (s * Math.PI) / 2, 0], size: [1, 1.1, 0.07], cols: [k % 2 ? '#9a7048' : '#7d5838'] });
+    }
     const roof = new THREE.ConeGeometry(7, 1.8, 4, 1);
     roof.rotateY(Math.PI / 4);
     gb.addGeometry(roof, new THREE.Matrix4().makeTranslation(x, sandH(x) + 4.2, z), thatch);
     for (let k = 0; k < 10; k++) {
       const a = (k / 10) * Math.PI * 2;
       const sx = x + Math.cos(a) * 5.2, sz = z + Math.sin(a) * 4.6;
-      gb.box(sx - 0.25, sandH(sx), sz - 0.25, sx + 0.25, sandH(sx) + 0.75, sz + 0.25, col('#5b4330'));
+      Kb.add(gb, 'stoolBar', { M: new THREE.Matrix4().makeTranslation(sx, sandH(sx), sz), size: [0.46, 0.75, 0.46], light: true, cols: ['#5b4330', NEON[k % NEON.length]] });
       this.benches.push({ x: sx, z: sz, y: sandH(sx), rot: Math.atan2(x - sx, z - sz), h: 0.75, stool: true });
     }
     for (let k = 0; k < 16; k++) {
@@ -2399,7 +2421,13 @@ export class City {
     // ------- every square becomes a group of meshes
     const geos = {
       lamp: P.lampGeometry(), lens: P.lampLensGeometry(), bench: P.benchGeometry(), bin: P.binGeometry(), hydrant: P.hydrantGeometry(),
-      signal: P.signalGeometry(), tree: P.treeGeometry(7), treeFar: P.treeGeometry(7, 1), cafe: {}, lounger: {},
+      lampFar: P.lampGeometry(true), signalFar: P.signalGeometry(true), benchFar: P.benchGeometry(true),
+      signal: P.signalGeometry(), tree: P.treeGeometry(7), treeFar: P.treeGeometry(7, 1), cafe: {}, lounger: {}, cafeFar: {}, loungerFar: {},
+    };
+    // props further off than the next square or so are drawn with fewer triangles (see cull)
+    const near = (m, geo, far) => {
+      if (m) m.userData.near = [geo, far, this.q.low ? 1 : 28];
+      return m;
     };
     const pm = P.palmMaterials();
     const palms = [];
@@ -2468,12 +2496,12 @@ export class City {
       R.trims = R.mids = R.neon = R.metal = null;
       // instanced props
       const I = R.inst;
-      add(I.lamp.mesh(geos.lamp, this.mats.metal), 420);
+      add(near(I.lamp.mesh(geos.lamp, this.mats.metal), geos.lamp, geos.lampFar), 420);
       add(I.lamp.mesh(geos.lens, this.mats.lens, { shadow: false }), 420);
-      add(I.bench.mesh(geos.bench, this.mats.trim, small), 160);
+      add(near(I.bench.mesh(geos.bench, this.mats.trim, small), geos.bench, geos.benchFar), this.q.low ? 110 : 160);
       add(I.bin.mesh(geos.bin, this.mats.trim, small), 140);
       add(I.hydrant.mesh(geos.hydrant, this.mats.trim, small), 140);
-      add(I.signal.mesh(geos.signal, this.mats.metal), 300);
+      add(near(I.signal.mesh(geos.signal, this.mats.metal), geos.signal, geos.signalFar), 300);
       {
         const m = I.tree.mesh(geos.tree, this.mats.foliage);
         addLod(m, geos.treeFar, this.q.low ? 45 : 90);
@@ -2482,7 +2510,10 @@ export class City {
       for (const [kind, make, def] of [['cafe', P.cafeSetGeometry, '#ffffff'], ['lounger', P.loungerGeometry, '#2a9d8f']]) {
         const by = {};
         for (const it of I[kind].list) (by[it.tint || def] = by[it.tint || def] || new P.Instancer()).list.push(it);
-        for (const c in by) add(by[c].mesh(geos[kind][c] || (geos[kind][c] = make(c)), this.mats.trim, small), 160);
+        for (const c in by) {
+          const a = (geos[kind][c] = geos[kind][c] || make(c)), b = (geos[kind + 'Far'][c] = geos[kind + 'Far'][c] || make(c, true));
+          add(near(by[c].mesh(a, this.mats.trim, small), a, b), this.q.low ? 100 : 160);
+        }
       }
       for (let v = 0; v < this.palmVariants; v++) {
         for (const part of ['trunk', 'fronds']) {

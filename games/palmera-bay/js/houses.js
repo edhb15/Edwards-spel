@@ -5,6 +5,7 @@
 // together with the rest of the city (so you can look in through the windows from the street).
 // The furniture is added by interiors.js when you come close. The floors above the lobby of an
 // apartment building are listed here (bld.levels) and made by floors.js when you go up.
+import * as Kb from './kitbash.js';
 import * as THREE from '../lib/three.min.js';
 import * as T from './textures.js';
 import { GB, col, placeNow, toWorld, toLocal } from './geo.js';
@@ -804,8 +805,8 @@ export function house(city, L, r, opts = {}) {
   {
     const n = garage === 'l' ? 'r' : 'l';
     const u = n === 'l' ? hu0 - 0.55 : hu1 + 0.55, v = hv1 - 1.5;
-    F.box(city.fine, u - 0.4, 0.17, v - 0.45, u + 0.4, 0.9, v + 0.45, col('#c9cbcd'));
-    F.box(city.fine, u - 0.3, 0.9, v - 0.35, u + 0.3, 0.92, v + 0.35, col('#55595c'));
+    Kb.ac(city.fine, { M: F.mat(), at: [u, 0.17, v], size: [0.8, 0.75, 0.9] });
+    Kb.add(city.fine, 'silLong', { M: F.mat(), at: [n === 'l' ? hu0 - 0.1 : hu1 + 0.1, 0.9, v + 0.3], from: 'c', rot: [0, 0, Math.PI / 2], size: [1.5, 0.07, 0.07], light: true, cols: ['#dfe3e6'] });
     const [x, z] = F.p(u, v);
     city.addCircle(x, z, 0.55, 1);
   }
@@ -1087,8 +1088,7 @@ export function walkup(city, L, r) {
       for (let b = 0; b < n; b++) {
         if (r() > 0.12) continue;
         const u = (b + 0.5) * bay, y = shopTop + fl * fh + 0.85;
-        G.box(city.mid, u - 0.32, y, -0.45, u + 0.32, y + 0.42, 0.0, col('#cfd1d2', 0.1, r));
-        G.box(city.mid, u - 0.25, y + 0.08, -0.46, u + 0.25, y + 0.34, -0.45, col('#77797b'));
+        Kb.ac(city.mid, { M: G.mat(), at: [u, y + 0.21, -0.22], size: [0.66, 0.44, 0.46], c: col('#cfd1d2', 0.1, r), up: false });
       }
   }
   city.roofTop(L.x0, L.z0, L.x1, L.z1, top, '#d8d2c6', r, false);
@@ -1146,17 +1146,8 @@ function fireEscape(city, F, uA, uB, y0, floors, fh, r) {
 }
 
 function waterTank(city, x, y, z, r) {
-  const g = city.trim;
-  const steel = col('#4a4d50'), wood = col(r.pick(['#8b6b4a', '#7a5c40', '#9a7a58']), 0.08, r);
-  for (const [dx, dz] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) g.box(x + dx - 0.07, y, z + dz - 0.07, x + dx + 0.07, y + 1.6, z + dz + 0.07, steel);
-  g.box(x - 1.2, y + 1.5, z - 1.2, x + 1.2, y + 1.65, z + 1.2, steel);
-  g.cyl(x, y + 1.65, z, 1.15, 1.1, 2.6, wood, 12);
-  for (const h of [0.4, 1.3, 2.2]) g.cyl(x, y + 1.65 + h, z, 1.17, 1.15, 0.07, col('#3a3a3a'), 12, true);
-  g.addGeometry(new THREE.ConeGeometry(1.3, 0.8, 12), new THREE.Matrix4().makeTranslation(x, y + 4.65, z), col('#5a5048'));
-  g.ball(x, y + 5.1, z, 0.12, 0.12, 0.12, col('#5a5048'), 6);
-  // ladder
-  g.box(x + 1.15, y, z - 0.2, x + 1.2, y + 4.2, z - 0.16, steel);
-  g.box(x + 1.15, y, z + 0.16, x + 1.2, y + 4.2, z + 0.2, steel);
+  const wood = col(r.pick(['#8b6b4a', '#7a5c40', '#9a7a58']), 0.08, r);
+  Kb.waterTower(city.trim, 0, 0, 0, 7.4, wood, new THREE.Matrix4().makeTranslation(x, y, z));
 }
 
 // ------------------------------------------------------------------ panel blocks on a podium

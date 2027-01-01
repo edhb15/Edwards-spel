@@ -275,6 +275,11 @@ export class GB {
     const n = [0, 1, 0];
     this.quad([p[2][0], y1, p[2][1]], [p[3][0], y1, p[3][1]], [p[0][0], y1, p[0][1]], [p[1][0], y1, p[1][1]], n, [0, 0], [1, 0], [1, 1], [0, 1], col);
   }
+  // run fn with everything it draws lifted onto the ground at (x, z) (see lift)
+  onGround(x, z, fn) {
+    if (GROUND && !PL && !BUSY) lift(this, x, z, fn);
+    else fn();
+  }
   // add an existing BufferGeometry (with optional colour) transformed by matrix
   addGeometry(geo, matrix, col) {
     if (GROUND && !PL && !BUSY) return lift(this, matrix.elements[12], matrix.elements[14], () => this.addGeometry(geo, matrix, col));

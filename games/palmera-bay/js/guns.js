@@ -1,9 +1,10 @@
 // The guns of Palmera Bay: what each one does, what it costs in the gun shop, and how it looks.
-// Every gun is built from boxes, tubes and cones here (no model files), so the same parts make the
-// gun in your hands, the ones spinning on the street, the ones hanging on the wall of the gun shop
-// and the little side views in the HUD and the shop menu.
+// The guns are put together in the workshop (kitbash.js): the full model is the one in your hands, a lighter
+// one spins on the street, hangs on the wall of the gun shop, is carried by others and makes the little side
+// views in the HUD and the shop menu.
 import * as THREE from '../lib/three.min.js';
 import { GB, col } from './geo.js';
+import { gun, hasGun } from './kitbash.js';
 import * as T from './textures.js';
 
 // the order Q goes through them; SLOT is the number key (pressing it again picks the other one in that slot)
@@ -27,111 +28,15 @@ export const GUNS = {
 // what the gun shop asks for them (the shots never run out, so you only ever buy a gun once)
 export const PRICES = { bat: 60, pistol: 150, revolver: 400, smg: 650, shotgun: 800, rifle: 1300, sniper: 2200, launcher: 3200, rpg: 4500, minigun: 6000 };
 
-// the parts of each gun: boxes [cx, cy, cz, sx, sy, sz, tilt, colour], tubes [y, z0, z1, r, colour, x]
-// and cones [y, z0, z1, r0, r1, colour] along the barrel (+z is forward, +y is up, the origin is where the hand grips)
-export const PARTS = {
-  bat: [
-    ['cone', 0, -0.07, 0.84, 0.017, 0.037, 'ash'],
-    ['tube', 0, -0.06, 0.2, 0.021, 'tape'],
-    ['tube', 0, -0.1, -0.06, 0.03, 'ash'],
-  ],
-  pistol: [
-    ['box', 0, 0.04, 0.055, 0.03, 0.032, 0.21, 0, 'steel'],
-    ['box', 0, 0.015, 0.06, 0.028, 0.022, 0.15, 0, 'black'],
-    ['box', 0, -0.045, -0.012, 0.03, 0.11, 0.042, 0.25, 'grip'],
-    ['box', 0, -0.012, 0.04, 0.008, 0.02, 0.045, 0, 'black'],
-  ],
-  revolver: [
-    ['tube', 0.052, 0.06, 0.28, 0.012, 'chrome'],
-    ['box', 0, 0.068, 0.16, 0.012, 0.014, 0.24, 0, 'chrome'],
-    ['box', 0, 0.04, 0.02, 0.028, 0.06, 0.1, 0, 'chrome'],
-    ['tube', 0.042, 0.0, 0.085, 0.031, 'steel'],
-    ['box', 0, -0.05, -0.035, 0.03, 0.11, 0.045, 0.35, 'wood'],
-    ['box', 0, 0.07, -0.035, 0.01, 0.025, 0.03, 0, 'black'],
-    ['box', 0, -0.008, 0.035, 0.008, 0.026, 0.04, 0, 'black'],
-    ['box', 0, 0.082, 0.27, 0.006, 0.014, 0.012, 0, 'black'],
-  ],
-  smg: [
-    ['box', 0, 0.03, 0.065, 0.042, 0.06, 0.27, 0, 'black'],
-    ['tube', 0.035, 0.2, 0.3, 0.011, 'steel'],
-    ['box', 0, -0.05, -0.005, 0.032, 0.1, 0.04, 0.2, 'grip'],
-    ['box', 0, -0.085, 0.1, 0.026, 0.14, 0.036, -0.12, 'black'],
-    ['box', 0, -0.025, 0.155, 0.026, 0.05, 0.032, 0, 'grip'],
-    ['box', 0, 0.02, -0.15, 0.012, 0.03, 0.17, 0, 'steel'],
-    ['box', 0, 0.0, -0.235, 0.022, 0.075, 0.016, 0, 'black'],
-  ],
-  shotgun: [
-    ['box', 0, 0.028, 0.0, 0.045, 0.065, 0.2, 0, 'black'],
-    ['tube', 0.048, 0.08, 0.63, 0.014, 'steel'],
-    ['tube', 0.012, 0.08, 0.52, 0.013, 'black'],
-    ['tube', 0.012, 0.2, 0.37, 0.023, 'wood'],
-    ['box', 0, -0.005, -0.25, 0.04, 0.075, 0.3, 0.12, 'wood'],
-    ['box', 0, -0.03, -0.405, 0.044, 0.12, 0.028, 0.1, 'black'],
-    ['box', 0, -0.05, -0.04, 0.03, 0.09, 0.04, 0.35, 'wood'],
-  ],
-  rifle: [
-    ['box', 0, 0.03, 0.04, 0.045, 0.07, 0.3, 0, 'black'],
-    ['tube', 0.042, 0.18, 0.58, 0.01, 'black'],
-    ['box', 0, 0.036, 0.3, 0.052, 0.056, 0.22, 0, 'tan'],
-    ['box', 0, 0.074, 0.06, 0.02, 0.014, 0.28, 0, 'black'],
-    ['box', 0, 0.09, -0.06, 0.022, 0.03, 0.035, 0, 'black'],
-    ['box', 0, 0.078, 0.39, 0.012, 0.045, 0.012, 0, 'black'],
-    ['box', 0, -0.06, 0.11, 0.028, 0.13, 0.05, -0.28, 'black'],
-    ['box', 0, -0.05, -0.02, 0.03, 0.1, 0.04, 0.3, 'tan'],
-    ['box', 0, 0.02, -0.22, 0.04, 0.07, 0.24, 0, 'tan'],
-    ['box', 0, 0.0, -0.345, 0.046, 0.11, 0.026, 0, 'black'],
-  ],
-  sniper: [
-    ['box', 0, 0.03, 0.05, 0.044, 0.065, 0.3, 0, 'black'],
-    ['tube', 0.035, 0.2, 0.97, 0.011, 'black'],
-    ['tube', 0.035, 0.88, 0.97, 0.016, 'black'],
-    ['box', 0, 0.022, 0.33, 0.05, 0.06, 0.28, 0, 'olive'],
-    ['box', 0, 0.01, -0.22, 0.042, 0.085, 0.3, 0.04, 'olive'],
-    ['box', 0, -0.015, -0.385, 0.046, 0.14, 0.03, 0, 'black'],
-    ['box', 0, -0.05, -0.03, 0.03, 0.1, 0.04, 0.32, 'olive'],
-    ['box', 0, 0.085, 0.06, 0.016, 0.03, 0.14, 0, 'black'],
-    ['tube', 0.112, -0.06, 0.2, 0.02, 'black'],
-    ['cone', 0.112, 0.17, 0.25, 0.02, 0.03, 'black'],
-    ['cone', 0.112, -0.11, -0.05, 0.027, 0.02, 'black'],
-    ['box', 0.03, 0.07, 0.12, 0.012, 0.012, 0.035, 0, 'steel'],
-  ],
-  minigun: [
-    ['box', 0, 0.09, 0.12, 0.15, 0.15, 0.34, 0, 'steel'],
-    ['box', 0, 0.09, 0.3, 0.12, 0.12, 0.04, 0, 'black'],
-    ['box', 0, -0.03, 0.0, 0.03, 0.13, 0.045, 0.15, 'grip'],
-    ['box', 0, 0.2, 0.17, 0.03, 0.03, 0.2, 0, 'black'],
-    ['box', 0, 0.175, 0.09, 0.025, 0.05, 0.025, 0, 'black'],
-    ['box', 0, 0.175, 0.25, 0.025, 0.05, 0.025, 0, 'black'],
-    ['box', 0.11, 0.04, 0.12, 0.08, 0.14, 0.2, 0, 'olive'],
-    ['box', 0, 0.09, -0.07, 0.11, 0.11, 0.05, 0, 'black'],
-  ],
-  launcher: [
-    ['tube', 0.05, 0.1, 0.53, 0.032, 'black'],
-    ['tube', 0.05, 0.47, 0.53, 0.038, 'black'],
-    ['tube', 0.03, -0.03, 0.15, 0.068, 'steel'],
-    ['box', 0, 0.045, -0.06, 0.04, 0.07, 0.1, 0, 'black'],
-    ['box', 0, 0.03, -0.24, 0.032, 0.05, 0.3, 0, 'black'],
-    ['box', 0, 0.0, -0.4, 0.045, 0.12, 0.03, 0, 'black'],
-    ['box', 0, -0.05, -0.04, 0.03, 0.1, 0.04, 0.3, 'grip'],
-    ['box', 0, -0.04, 0.31, 0.028, 0.09, 0.035, -0.15, 'grip'],
-    ['box', 0, 0.1, 0.4, 0.008, 0.03, 0.012, 0, 'black'],
-  ],
-  rpg: [
-    ['tube', 0.11, -0.56, 0.62, 0.045, 'olive'],
-    ['cone', 0.11, -0.72, -0.56, 0.068, 0.045, 'olive'],
-    ['tube', 0.11, 0.5, 0.62, 0.05, 'black'],
-    ['tube', 0.11, -0.2, -0.08, 0.05, 'black'],
-    ['cone', 0.11, 0.62, 0.8, 0.032, 0.07, 'warhead'],
-    ['cone', 0.11, 0.8, 0.96, 0.07, 0.008, 'warhead'],
-    ['box', 0, -0.04, 0.0, 0.03, 0.1, 0.04, 0.25, 'black'],
-    ['box', 0, -0.03, 0.24, 0.028, 0.08, 0.035, 0, 'black'],
-    ['box', 0.055, 0.19, 0.14, 0.012, 0.05, 0.04, 0, 'black'],
-  ],
-};
+// the bat (and the rocket below) are turned wood and metal: tubes [y, z0, z1, r, colour, x] and cones
+// [y, z0, z1, r0, r1, colour] along the barrel (+z is forward, +y is up, the origin is where the hand grips)
+const BAT = [
+  ['cone', 0, -0.07, 0.84, 0.017, 0.037, 'ash'],
+  ['tube', 0, -0.06, 0.2, 0.021, 'tape'],
+  ['tube', 0, -0.1, -0.06, 0.03, 'ash'],
+];
 // the minigun's six barrels spin (they are a mesh of their own, around its axis)
-export const SPIN = {
-  minigun: { y: 0.09, parts: [...[0, 1, 2, 3, 4, 5].map((i) => ['tube', Math.sin((i * Math.PI) / 3) * 0.042, 0.29, 0.97, 0.011, 'steel', Math.cos((i * Math.PI) / 3) * 0.042]), ['tube', 0, 0.62, 0.66, 0.058, 'black'], ['tube', 0, 0.9, 0.94, 0.058, 'black'], ['tube', 0, 0.29, 0.97, 0.016, 'black']] },
-};
+export const SPIN = { minigun: { y: 0.09 } };
 export const PAL = { steel: '#3a3e45', black: '#1b1c1f', grip: '#2c2723', wood: '#7b4a26', tan: '#a8916b', chrome: '#9aa1a8', olive: '#4c5530', ash: '#c9a06a', tape: '#1d2a44', warhead: '#59613a' };
 const UNIT = new THREE.BoxGeometry(1, 1, 1), TUBE = new THREE.CylinderGeometry(1, 1, 1, 10);
 const CONES = new Map();
@@ -161,19 +66,23 @@ export function addParts(g, parts, M = null, dy = 0) {
     }
   }
 }
-// which: 'all' (a whole gun), 'body' (without the spinning barrels) or 'spin' (only those, around their axis)
-export function gunGeometry(kind, which = 'all') {
+// which: 'all' (a whole gun), 'body' (without the spinning barrels) or 'spin' (only those, around their axis);
+// light: with about a third of the triangles
+export function gunGeometry(kind, which = 'all', light = false) {
   const g = new GB(true);
-  if (which !== 'spin') addParts(g, PARTS[kind]);
-  const S = SPIN[kind];
-  if (S && which !== 'body') addParts(g, S.parts, null, which === 'spin' ? 0 : S.y);
+  if (hasGun(kind)) gun(g, kind, { which, light });
+  else addParts(g, BAT);
   return g.geometry();
 }
 // a whole gun into a geometry builder (the gun shop's walls and glass cases)
 export function gunInto(g, kind, M) {
-  addParts(g, PARTS[kind], M);
-  const S = SPIN[kind];
-  if (S) addParts(g, S.parts, M, S.y);
+  if (hasGun(kind)) gun(g, kind, { light: true, M });
+  else addParts(g, BAT, M);
+}
+const LIGHT = new Map();
+export function lightGun(kind) {
+  if (!LIGHT.has(kind)) LIGHT.set(kind, gunGeometry(kind, 'all', true));
+  return LIGHT.get(kind);
 }
 
 // a flat side view of a gun for the HUD and the shop menu (drawn from the same parts)
@@ -187,59 +96,29 @@ export function gunIcon(kind) {
     g.fillText(emoji, 80, 34);
     return c.toDataURL();
   }
-  const parts = [...PARTS[kind], ...(SPIN[kind] ? SPIN[kind].parts.map((p) => (p[0] === 'tube' ? ['tube', p[1] + SPIN[kind].y, p[2], p[3], p[4]] : p)) : [])];
-  let z0 = 1, z1 = -1, y0 = 1, y1 = -1;
-  const shapes = parts.map((p) => {
-    if (p[0] === 'box') {
-      const [, , cy, cz, , sy, sz, rx] = p;
-      return { cy, cz, sy, sz, rx };
-    }
-    if (p[0] === 'tube') {
-      const [, y, a, b, r] = p;
-      return { cy: y, cz: (a + b) / 2, sy: r * 2, sz: b - a, rx: 0 };
-    }
-    const [, y, a, b, r0, r1] = p;
-    return { cy: y, cz: (a + b) / 2, sy: Math.max(r0, r1) * 2, sz: b - a, rx: 0, r0, r1 };
-  });
-  // (a bat is long and thin: drawn a bit fatter, or it is just a line at HUD size)
-  if (kind === 'bat')
-    for (const s of shapes) {
-      s.cy *= 2;
-      s.sy *= 2;
-      if (s.r0 !== undefined) {
-        s.r0 *= 2;
-        s.r1 *= 2;
-      }
-    }
-  for (const s of shapes) {
-    const ext = Math.max(s.sy, s.sz) / 2;
-    z0 = Math.min(z0, s.cz - ext);
-    z1 = Math.max(z1, s.cz + ext);
-    y0 = Math.min(y0, s.cy - ext * 0.6);
-    y1 = Math.max(y1, s.cy + ext * 0.6);
+  // the shadow of the light model, seen from the side: an outline first, then white on top
+  const geo = lightGun(kind), P = geo.attributes.position, I = geo.index, b = geo.boundingBox;
+  const fat = kind === 'bat' ? 2 : 1; // (a bat is long and thin: drawn a bit fatter, or it is just a line at HUD size)
+  const k = Math.min(140 / (b.max.z - b.min.z), 50 / ((b.max.y - b.min.y) * fat));
+  const X = (i) => 80 + (P.getZ(i) - (b.min.z + b.max.z) / 2) * k, Y = (i) => 32 - (P.getY(i) - (b.min.y + b.max.y) / 2) * k * fat;
+  g.beginPath();
+  for (let t = 0; t < I.count; t += 3) {
+    const [p, q, r] = [I.getX(t), I.getX(t + 1), I.getX(t + 2)];
+    const turn = (X(q) - X(p)) * (Y(r) - Y(p)) - (X(r) - X(p)) * (Y(q) - Y(p));
+    if (Math.abs(turn) < 0.01) continue;
+    // (all the same way round, so that they do not cut holes in each other)
+    g.moveTo(X(p), Y(p));
+    for (const i of turn > 0 ? [q, r] : [r, q]) g.lineTo(X(i), Y(i));
+    g.closePath();
   }
-  const k = Math.min(140 / (z1 - z0), 50 / (y1 - y0));
-  const ox = 80 - ((z0 + z1) / 2) * k, oy = 32 + ((y0 + y1) / 2) * k;
-  for (const pass of [0, 1])
-    for (const s of shapes) {
-      g.save();
-      g.translate(ox + s.cz * k, oy - s.cy * k);
-      g.rotate(s.rx);
-      g.fillStyle = pass ? '#ffffff' : 'rgba(10,6,25,.85)';
-      const pad = pass ? 0 : 2.5;
-      if (s.r0 !== undefined) {
-        // a cone: a trapezoid from r0 (back) to r1 (front)
-        const hz = (s.sz / 2) * k;
-        g.beginPath();
-        g.moveTo(-hz - pad, -s.r0 * k - pad);
-        g.lineTo(hz + pad, -s.r1 * k - pad);
-        g.lineTo(hz + pad, s.r1 * k + pad);
-        g.lineTo(-hz - pad, s.r0 * k + pad);
-        g.closePath();
-        g.fill();
-      } else g.fillRect((-s.sz / 2) * k - pad, (-s.sy / 2) * k - pad, s.sz * k + pad * 2, s.sy * k + pad * 2);
-      g.restore();
-    }
+  g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(10,6,25,.85)';
+  g.lineWidth = 5;
+  g.stroke();
+  g.fillStyle = g.strokeStyle = '#ffffff';
+  g.lineWidth = 0.6;
+  g.stroke();
+  g.fill();
   return c.toDataURL();
 }
 
@@ -262,15 +141,6 @@ export function shellGeometry(kind) {
 
 // how far a gun reaches back (the butt) and forward (the muzzle) from where the hand grips
 export function gunExtent(kind) {
-  let z0 = 0, z1 = 0;
-  for (const p of [...PARTS[kind], ...(SPIN[kind] ? SPIN[kind].parts : [])]) {
-    if (p[0] === 'box') {
-      z0 = Math.min(z0, p[3] - p[6] / 2);
-      z1 = Math.max(z1, p[3] + p[6] / 2);
-    } else {
-      z0 = Math.min(z0, p[2]);
-      z1 = Math.max(z1, p[3]);
-    }
-  }
-  return { z0, z1 };
+  const b = lightGun(kind).boundingBox;
+  return { z0: Math.min(0, b.min.z), z1: Math.max(0, b.max.z) };
 }
