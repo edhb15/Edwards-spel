@@ -266,7 +266,9 @@ Det finns fyra gatulopp i staden: Palm Sprint, Harbor Dash, Sunset Loop och Neon
 - `js/destroy.js` – hus som skadas, brinner och rasar (en shader som får varje hus att skaka, luta och sjunka ihop), dammet och bråtet, och husen som byggs upp igen
 - `js/topple.js` – gatlyktor, trafikljus, brandposter och papperskorgar som välter
 - `js/police.js` – stjärnor, brott, polisjakter, poliser till fots (som kan skjuta, öppna dörrar, leta igenom hus och ta hissen efter dig), helikoptern och polisstationen
-- `js/guns.js` – alla vapens namn, egenskaper, priser och modeller (byggda av lådor, rör och koner), och bilderna av dem i menyn
+- `js/guns.js` – alla vapens namn, egenskaper och priser, och bilderna av dem i menyn
+- `js/kitbash.js` – modellverkstaden: bygger vapen, gatusaker, strandsaker, foodtrucks och möbler av delar från gratis modellpaket (och lättare versioner för mobiler och långt håll)
+- `js/parts.js` – själva delarna (skapad av ett skript, ändras inte för hand; se `models/CREDITS.md`)
 - `js/weapons.js` – vapnen: att sikta och skjuta, basebollträet, granater och raketer, träffar, pengarna, saker att plocka upp och sjukhuset
 - `js/rubies.js` – rubinerna: hur många du har, var de två är gömda och topplistan Rikaste mannen
 - `js/shop.js` – allt man kan köpa (vapen, mat, kläder, frisör, hotellrum och företag), lönen från företagen och rånen
