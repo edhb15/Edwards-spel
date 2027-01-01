@@ -664,7 +664,7 @@ export class Airport {
       apron: new THREE.MeshStandardMaterial({ map: conc.map, normalMap: conc.normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.88, color: 0xe6e3dc }),
       runway: new THREE.MeshStandardMaterial({ map: a.map, normalMap: a.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.95, color: 0x8a8a8a }),
       shoulder: new THREE.MeshStandardMaterial({ map: a.map, roughness: 0.97, color: 0xb7b2a6 }),
-      floor: new THREE.MeshStandardMaterial({ map: T.terrazzo(71).map, roughness: 0.3, color: 0xf0ede6, envMapIntensity: 0.8 }),
+      floor: new THREE.MeshStandardMaterial({ map: T.terrazzo(71).map, roughness: 0.48, color: 0xf0ede6, envMapIntensity: 0.6 }),
       doorGlass: new THREE.MeshStandardMaterial({ color: 0x7fa4b8, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.35, depthWrite: false }),
       chain: this.chainLink(),
     };

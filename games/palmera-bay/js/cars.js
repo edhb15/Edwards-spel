@@ -2,6 +2,7 @@
 // queues and brakes for people, parked cars along the curbs, police cruisers with flashing light
 // bars, car alarms, the car the player drives – and damage: smoke, fire, explosions and burnt wrecks.
 import * as THREE from '../lib/three.min.js';
+import { flakePaint, nearGlass } from './gloss.js';
 import { GB } from './geo.js';
 import { rng, clamp, lerp, damp, wrapAngle, R as RAND } from './util.js';
 import { roadX, roadZ, NX, NZ, groundHeight, WATERLINE, clampWorld, onDeck, inPort } from './city.js';
@@ -233,7 +234,7 @@ export class Cars {
     this.net = buildNetwork();
     this.cap = q.low ? 72 : 130; // room per body type (only the cars in view are drawn)
     this.time = 0;
-    this.paint = new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });
+    this.paint = new THREE.MeshPhysicalMaterial({ roughness: 0.4, metalness: 0.2, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.03 });
     // a burnt-out wreck (instance colour WRECK, blue above 1) is matt black and sooty, without the shine
     this.paint.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCar;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvCar = position;');
@@ -246,9 +247,13 @@ export class Cars {
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = mix( metalnessFactor, 0.1, burnt );')
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.clearcoat *= 1.0 - burnt;');
     };
-    this.glassMat = new THREE.MeshPhysicalMaterial({ color: 0x0b1116, roughness: 0.04, metalness: 0.6, envMapIntensity: 1.3 });
+    // (flakes in the colour, and reflections of the street: gloss.js)
+    flakePaint(this.paint);
+    this.glassMat = new THREE.MeshPhysicalMaterial({ color: 0x0b1116, roughness: 0.04, metalness: 0.6 });
+    nearGlass(this.glassMat);
     this.trimMat = trimMaterial(true);
     this.wheelMat = trimMaterial(false);
+    this.all = []; // every mesh the cars are drawn with
     // instanced meshes that are filled anew for every picture, with the cars in view (see draw)
     const room = (m) => (m.weight ? this.cap : 16);
     const mk = (geo, mat, cap, shadow) => {
@@ -260,6 +265,7 @@ export class Cars {
       im.visible = false;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(im);
+      this.all.push(im);
       return im;
     };
     // per body type: its levels of detail, nearest first
@@ -301,6 +307,7 @@ export class Cars {
       im.frustumCulled = false;
       for (let i = 0; i < kc; i++) im.setMatrixAt(i, ZERO);
       scene.add(im);
+      this.all.push(im);
       return im;
     };
     this.kit = kmk(pk.kit, this.wheelMat, false);

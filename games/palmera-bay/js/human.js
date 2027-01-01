@@ -526,7 +526,7 @@ function paintFace(g, x0, y0, tone, variant, r) {
 export function initHumans() {
   if (humanMaterial) return humanMaterial;
   paintAtlas();
-  humanMaterial = new THREE.MeshStandardMaterial({ map: atlasTex, vertexColors: true, roughness: 0.66, metalness: 0, envMapIntensity: 0.55 });
+  humanMaterial = new THREE.MeshStandardMaterial({ map: atlasTex, vertexColors: true, roughness: 0.8, metalness: 0, envMapIntensity: 0.4 });
   return humanMaterial;
 }
 

@@ -775,10 +775,10 @@ export class City {
     M.grass = new THREE.MeshStandardMaterial({ map: g.map, normalMap: g.normal, roughness: 0.95 });
     const r = T.roofGravel();
     M.roof = new THREE.MeshStandardMaterial({ map: r.map, normalMap: r.normal, roughness: 0.95, color: 0xc8c4bc });
-    M.trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, envMapIntensity: 0.6 });
-    M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.5 });
+    M.trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, envMapIntensity: 0.6 });
+    M.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.66, metalness: 0.4 });
     M.foliage = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-    M.marking = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    M.marking = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     M.neonTube = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     M.lens = new THREE.MeshBasicMaterial({ color: 0xfff0d0, toneMapped: false });
     M.signal = new THREE.MeshBasicMaterial({ toneMapped: false });

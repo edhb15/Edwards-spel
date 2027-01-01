@@ -1,5 +1,6 @@
 // Palmera Bay – an open-world walk around a sunny (and neon-lit) coastal city.
 import * as THREE from '../lib/three.min.js';
+import { Surroundings } from './gloss.js';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from '../lib/three.min.js';
 import { Hills } from './hills.js';
 import { City, groundHeight, onPier, placeName, BEACH_X, WATER_Y, WATERLINE } from './city.js';
@@ -264,19 +265,23 @@ async function boot() {
   else if (settings.weather !== 'auto') weather.set(settings.weather, true);
   // real reflections on glass towers, car paint and car windows
   for (const m of city.allFacades) if (m.userData.family === 'glass') {
-    m.envMapIntensity = 0.75;
+    m.envMapIntensity = 0.55;
     env.reflective.add(m);
   }
   for (const m of city.hm.reflective) env.reflective.add(m);
   env.reflective.add(city.facades.glass);
-  cars.paint.envMapIntensity = 0.5;
-  cars.glassMat.envMapIntensity = 1.0;
-  env.reflective.add(cars.paint);
-  env.reflective.add(cars.glassMat);
+  cars.paint.envMapIntensity = 1.25;
+  cars.glassMat.envMapIntensity = 1.3;
+  env.shiny.add(cars.paint).add(cars.glassMat);
   // (chrome, lamps and rims)
   for (const m of [cars.trimMat, cars.wheelMat]) {
-    m.envMapIntensity = 0.6;
-    env.reflective.add(m);
+    m.envMapIntensity = 1.25;
+    env.shiny.add(m);
+  }
+  // on fast computers they reflect the real streets around you
+  if (q.bloom && params.get('live') !== '0') {
+    env.live = new Surroundings(renderer, scene, env.pmrem);
+    env.live.mats = env.shiny;
   }
   await people.build((m, f) => ui.progress(m, f));
   player = new Player(scene, city, q);
@@ -328,6 +333,8 @@ async function boot() {
   fx = new FX(scene, { env, camera, q });
   fx.bloodOn = settings.blood !== false;
   arsenal = new Arsenal(scene, city, fx, q);
+  env.shiny.add(arsenal.mat);
+  env.lastEnvElev = 999; // (reflections for it too)
   rubies = new Rubies();
   arsenal.init({ cars, people, police, player, sound, rubies });
   police.arsenal = arsenal;
@@ -878,6 +885,7 @@ function hookPolice() {
 }
 
 // ------------------------------------------------------------------ weapons, getting hurt and waking up in hospital
+const _here = new THREE.Vector3(); // where the reflections are taken
 let hurtT = 99, deadT = -1; // deadT: seconds since you went down (real time, not slowed down)
 const DEATH = { slowAt: 0.12, black: 5.6, wake: 6.4 };
 const ease = (x) => smoothstep(0, 1, x);
@@ -2222,6 +2230,11 @@ function frame(now) {
     renderer.shadowMap.needsUpdate = (shadowTick = (shadowTick + 1) % 2) === 0 || state !== 'play' || !env.sun.shadow.map;
   }
   cars.draw(camera);
+  if (env.live && state !== 'pause' && !indoors)
+    env.live.update(dt, _here.set(player.x, player.y, player.z), {
+      flying: !!plane || !!vessel, sky: env.sky.material.uniforms, slow: pixelRatio < maxPr * 0.8,
+      hide: () => [...cars.all, player.h && player.h.root, arsenal.held[arsenal.inv.cur], weather.drops, ride && ride.root],
+    });
   if (grade.enabled) gradeChain().render();
   else if (composer) composer.render();
   else renderer.render(scene, camera);

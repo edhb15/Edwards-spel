@@ -1380,7 +1380,7 @@ export class Interiors {
     this.q = q;
     this.mats = {
       f: glowify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })),
-      s: glowify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.35 })),
+      s: glowify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3 })),
       e: new THREE.MeshBasicMaterial({ vertexColors: true }),
       g: new THREE.MeshStandardMaterial({ color: 0xdff0f6, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.2, depthWrite: false }),
     };

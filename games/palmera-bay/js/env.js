@@ -1,5 +1,6 @@
 // Sky, sun and moon, day and night, haze, stars and the sea.
 import * as THREE from '../lib/three.min.js';
+import { skyline } from './gloss.js';
 import { Sky } from '../lib/three.min.js';
 import * as T from './textures.js';
 import { clamp, lerp, smoothstep } from './util.js';
@@ -91,6 +92,8 @@ export class Env {
     this.envRT = null;
     this.lastEnvElev = 999;
     this.reflective = new Set();
+    this.shiny = new Set(); // what gets a street in its reflections, not only the sky (gloss.js)
+    this.street = null;
 
     const sun = (this.sun = new THREE.DirectionalLight(0xffffff, 3));
     sun.castShadow = q.shadows;
@@ -256,6 +259,23 @@ export class Env {
         m._hadEnv = true;
       }
       if (old) old.dispose();
+      // car paint and guns reflect a street as well: the real one (main.js), or until there is one a painted one
+      if (this.live) this.live.stale();
+      if (this.shiny.size && !(this.live && this.live.on)) {
+        if (!this.street) this.street = skyline();
+        this.street.userData.light(K, this.night);
+        this.envScene.add(this.street);
+        u.showSunDisc.value = 0;
+        const was = this.streetRT;
+        this.streetRT = this.pmrem.fromScene(this.envScene, 0, 0.3, 2000);
+        u.showSunDisc.value = disc;
+        this.envScene.remove(this.street);
+        for (const m of this.shiny) {
+          if (!m.envMap) m.needsUpdate = true;
+          m.envMap = this.streetRT.texture;
+        }
+        if (was) was.dispose();
+      }
     }
     // waves washing in and out
     const t = this.waterT.value;

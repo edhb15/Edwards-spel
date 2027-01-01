@@ -6,6 +6,7 @@
 // tracer; grenades and rockets fly and blow up; people who get hit fall over (no blood – it's a cartoon
 // city), cars smoke, burn and blow up. Officers use the same pistols when the police stop being polite.
 import * as THREE from '../lib/three.min.js';
+import { gunMaterial } from './gloss.js';
 import { GB, col } from './geo.js';
 import { B } from './human.js';
 import { clamp, damp, lerp, rng, store } from './util.js';
@@ -109,7 +110,7 @@ const impactKind = ({ kind: k, ride }) => (ride || k === 'car' || k === 'heli' |
 export class Arsenal {
   constructor(scene, city, fx, q) {
     Object.assign(this, { scene, city, fx, q });
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 });
+    this.mat = gunMaterial(q.low);
     this.geo = {}; // light ones, for the guns on the street and in other people's hands
     for (const k of ORDER) if (k !== 'fists') this.geo[k] = lightGun(k);
     this.icons = {};

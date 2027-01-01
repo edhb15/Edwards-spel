@@ -69,7 +69,7 @@ export class Weather {
     this.makeOvercast();
     // the surfaces that get wet: [material, roughness when wet, how much darker]
     const M = city.mats;
-    this.wetMats = [[M.asphalt, 0.16, 0.55], [M.sidewalk, 0.28, 0.68], [M.marking, 0.3, 0.8], [M.roof, 0.45, 0.75], [M.land, 0.75, 0.85]]
+    this.wetMats = [[M.asphalt, 0.24, 0.55], [M.sidewalk, 0.38, 0.68], [M.marking, 0.4, 0.8], [M.roof, 0.45, 0.75], [M.land, 0.75, 0.85]]
       .filter(([m]) => m)
       .map(([m, r, k]) => ({ m, r, k, r0: m.roughness, c0: m.color.clone(), e0: m.envMapIntensity }));
     this.flashEl = document.getElementById('flash');

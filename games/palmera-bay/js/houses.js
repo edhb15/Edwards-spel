@@ -65,16 +65,16 @@ export function houseMaterials(city) {
   const rt = T.roofTiles(), sh = T.shingles();
   H.tiles = new THREE.MeshStandardMaterial({ map: rt.map, normalMap: rt.normal, vertexColors: true, roughness: 0.82 });
   H.shingles = new THREE.MeshStandardMaterial({ map: sh.map, normalMap: sh.normal, vertexColors: true, roughness: 0.95 });
-  H.glass = new THREE.MeshStandardMaterial({ color: 0x6d8796, transparent: true, opacity: 0.34, roughness: 0.03, metalness: 0.4, envMapIntensity: 1.4, depthWrite: false });
+  H.glass = new THREE.MeshStandardMaterial({ color: 0x6d8796, transparent: true, opacity: 0.34, roughness: 0.08, metalness: 0.4, envMapIntensity: 1.0, depthWrite: false });
   H.glass.userData.noShadow = true;
-  H.glassDark = new THREE.MeshStandardMaterial({ color: 0x3f5563, roughness: 0.08, metalness: 0.6, envMapIntensity: 1.1 });
-  H.glassLit = new THREE.MeshStandardMaterial({ color: 0x3f5563, roughness: 0.08, metalness: 0.6, envMapIntensity: 1.1, emissive: 0xffc27a, emissiveIntensity: 0 });
-  const fl = (t, rough = 0.6) => glowify(new THREE.MeshStandardMaterial({ map: t.map, vertexColors: true, roughness: rough }));
+  H.glassDark = new THREE.MeshStandardMaterial({ color: 0x3f5563, roughness: 0.14, metalness: 0.6, envMapIntensity: 0.85 });
+  H.glassLit = new THREE.MeshStandardMaterial({ color: 0x3f5563, roughness: 0.14, metalness: 0.6, envMapIntensity: 0.85, emissive: 0xffc27a, emissiveIntensity: 0 });
+  const fl = (t, rough = 0.72) => glowify(new THREE.MeshStandardMaterial({ map: t.map, vertexColors: true, roughness: rough }));
   H.floor = {
-    wood: fl(T.woodFloor(), 0.55),
-    tile: fl(T.tiles(5), 0.35),
-    checker: fl(T.tiles(4, true), 0.3),
-    stone: fl(T.terrazzo(), 0.25),
+    wood: fl(T.woodFloor(), 0.68),
+    tile: fl(T.tiles(5), 0.5),
+    checker: fl(T.tiles(4, true), 0.44),
+    stone: fl(T.terrazzo(), 0.42),
     carpet: fl(T.carpet(), 0.95),
   };
   const st = T.stoneWall();
@@ -84,7 +84,7 @@ export function houseMaterials(city) {
   H.fence = mesh(T.pickets());
   H.bars = mesh(T.railing());
   const cr = T.corrugated();
-  H.corr = new THREE.MeshStandardMaterial({ map: cr.map, normalMap: cr.normal, vertexColors: true, roughness: 0.6, metalness: 0.25 });
+  H.corr = new THREE.MeshStandardMaterial({ map: cr.map, normalMap: cr.normal, vertexColors: true, roughness: 0.74, metalness: 0.2 });
   H.floorScale = { wood: 0.5, tile: 0.67, checker: 0.5, stone: 0.4, carpet: 0.67 };
   const sa = T.signAtlas(SIGNS);
   H.sign = new THREE.MeshStandardMaterial({ map: sa.map, emissiveMap: sa.map, emissive: 0xffffff, emissiveIntensity: 0.1, roughness: 0.55 });

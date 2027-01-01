@@ -195,7 +195,7 @@ export class Facades {
     // the glass: one mesh for every window
     this.uDay = { value: 1 };
     this.uLamp = { value: 0 };
-    const m = (this.glass = new THREE.MeshStandardMaterial({ color: 0x0a0d10, roughness: 0.06, metalness: 0, envMapIntensity: 1.1 }));
+    const m = (this.glass = new THREE.MeshStandardMaterial({ color: 0x0a0d10, roughness: 0.12, metalness: 0, envMapIntensity: 0.8 }));
     m.onBeforeCompile = (s) => {
       s.uniforms.uDay = this.uDay;
       s.uniforms.uLamp = this.uLamp;
