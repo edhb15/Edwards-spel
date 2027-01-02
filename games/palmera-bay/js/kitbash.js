@@ -359,14 +359,16 @@ export function lounger(c, far = false) {
   return g.geometry();
 }
 // a round table with two chairs (at x = -0.65 and 0.65) under a parasol
-export function cafeSet(c, far = false) {
+// (only: 't' just the table and the parasol, -1 or 1 just one chair: when a car sends it flying)
+export function cafeSet(c, far = false, only = null) {
   const g = new GB(true);
   const metal = '#3a3d40';
-  add(g, 'tableRound', { size: [0.84, 0.76, 0.84], paint: (x, y) => (y > 0.05 ? '#efece4' : metal) });
+  if (only === null || only === 't') add(g, 'tableRound', { size: [0.84, 0.76, 0.84], paint: (x, y) => (y > 0.05 ? '#efece4' : metal) });
   for (const s of [-1, 1]) {
-    add(g, 'chairModernCushion', { at: [s * 0.68, 0, 0], rot: [0, (-s * PI) / 2, 0], size: [0.44, 0.9, 0.44], cols: [metal, C(c).r > 0.9 && C(c).g > 0.9 ? '#2ec4b6' : c] });
-    if (!far) add(g, 'silShort', { at: [s * 0.2, 0.76, s * 0.1], from: 'b', rot: [0, 0, 0], size: [0.08, 0.1, 0.08], light: true, cols: [s > 0 ? '#ffffff' : '#ffb84a'] });
+    if (only === null || only === s) add(g, 'chairModernCushion', { at: [s * 0.68, 0, 0], rot: [0, (-s * PI) / 2, 0], size: [0.44, 0.9, 0.44], cols: [metal, C(c).r > 0.9 && C(c).g > 0.9 ? '#2ec4b6' : c] });
+    if (!far && only === null) add(g, 'silShort', { at: [s * 0.2, 0.76, s * 0.1], from: 'b', rot: [0, 0, 0], size: [0.08, 0.1, 0.08], light: true, cols: [s > 0 ? '#ffffff' : '#ffb84a'] });
   }
+  if (only !== null && only !== 't') return g.geometry();
   g.cyl(0, 0.74, 0, 0.028, 0.028, 1.9, C('#d9dcde'), 6);
   canopy(g, 1.3, 2.46, 0.46, [c, C(c).r > 0.9 && C(c).g > 0.9 ? '#ffe3b8' : '#ffffff']);
   return g.geometry();

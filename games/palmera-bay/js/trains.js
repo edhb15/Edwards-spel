@@ -375,20 +375,27 @@ export class Trains {
         c.z += vz * dt * 1.2;
         c.x += s * (6 + sp * 0.25) * dt;
         c.h += s * dt * 2.4;
+        // (flung off the line, turning: physics.js)
+        if (c !== ctx.car && ctx.cars.phys && !c.phys && sp > 6) ctx.cars.phys.car(c, { v: sp, dx: s * 0.55, dz: Math.sign(vz) * 0.83, x: c.x - s * c.m.W * 0.4, y: c.y + 0.5, z: c.z - Math.sign(vz) * rz, m: 9000 });
         if (!(c.trainT > this.t)) {
           c.trainT = this.t + 0.7;
           this.on.crash(sp);
           if (!c.tough) ctx.cars.damage(c, sp * 5);
         }
+      } else if (c.phys) {
+        // (loose and against the side of the train: it slides off)
+        const B = c.phys.body, v = B.linvel();
+        B.setLinvel({ x: s * Math.max(3, Math.abs(v.x)), y: v.y, z: v.z }, true);
       } else c.x = t.x + s * (HW + rx);
       c.v *= Math.exp(-3 * dt);
       c.dirty = true;
     }
     if (sp > 2) for (const n of ctx.people.active) {
       if (n.state === 'off' || n.state === 'ko' || !inside(n.x, n.z, 0.2)) continue;
-      ctx.people.knockOut(n, Math.sign(n.x - t.x) || 1, vz / sp);
-      n.x = t.x + (Math.sign(n.x - t.x) || 1) * (HW + 0.9);
-      if (mine) this.on.hitPerson(n);
+      // (they jump clear in the last moment)
+      const s = Math.sign(n.x - t.x) || 1;
+      n.x = t.x + s * (HW + 0.35);
+      ctx.people.leap(n, s * 4.5, 0, 0.4, t.x, n.z);
     }
   }
   marks() {

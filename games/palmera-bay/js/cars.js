@@ -2,6 +2,7 @@
 // queues and brakes for people, parked cars along the curbs, police cruisers with flashing light
 // bars, car alarms, the car the player drives – and damage: smoke, fire, explosions and burnt wrecks.
 import * as THREE from '../lib/three.min.js';
+import { HARD, massOf } from './physics.js';
 import { flakePaint, nearGlass } from './gloss.js';
 import { GB } from './geo.js';
 import { rng, clamp, lerp, damp, wrapAngle, R as RAND } from './util.js';
@@ -225,6 +226,26 @@ const _w = new THREE.Matrix4(), _w2 = new THREE.Matrix4(), _pm = new THREE.Matri
 
 const GRAVITY = 15; // for cars that fly (m/s²: a little more than real, it feels better)
 
+// The point of a car's outline nearest to (x, z), and the way in from there: straight through its side, its nose or a corner
+const _edge = { x: 0, z: 0, nx: 0, nz: 0 };
+function edge(o, x, z) {
+  const s = Math.sin(o.h), c = Math.cos(o.h), dx = x - o.x, dz = z - o.z, l = dx * c - dz * s, f = dx * s + dz * c, W = o.m.W / 2, L = o.m.L / 2;
+  let pl = clamp(l, -W, W), pf = clamp(f, -L, L), nl = pl - l, nf = pf - f;
+  const d = Math.hypot(nl, nf);
+  if (d < 1e-3) {
+    // (already inside: the nearest side)
+    const side = W - Math.abs(l) < L - Math.abs(f);
+    nl = side ? -Math.sign(l) || 1 : 0;
+    nf = side ? 0 : -Math.sign(f) || 1;
+    if (side) pl = -nl * W;
+    else pf = -nf * L;
+  } else {
+    nl /= d;
+    nf /= d;
+  }
+  return Object.assign(_edge, { x: o.x + pl * c + pf * s, z: o.z - pl * s + pf * c, nx: nl * c + nf * s, nz: -nl * s + nf * c });
+}
+
 export class Cars {
   constructor(scene, city, q) {
     this.scene = scene;
@@ -422,6 +443,7 @@ export class Cars {
   // take a car out of the world (kept for later) and put it back
   hide(car) {
     this.setPath(car, null);
+    this.whole(car);
     Object.assign(car, { state: 'off', hidden: true, v: 0, siren: false, x: 1e5, z: 1e5, brake: 0 });
     if (car.kitSlot !== undefined) {
       for (const im of [this.kit, this.lampRed, this.lampBlue, this.decal]) im.setMatrixAt(car.kitSlot, ZERO);
@@ -431,6 +453,11 @@ export class Cars {
       this.taxiSigns.setMatrixAt(car.taxiSlot, ZERO);
       this.taxiSigns.instanceMatrix.needsUpdate = true;
     }
+  }
+  // nothing left of what a hard hit did to it (physics.js)
+  whole(car) {
+    if (car.phys) this.phys.free(car);
+    Object.assign(car, { pq: null, tipped: false, lost: 0, noSign: false, knocked: false, knockT: 0 });
   }
   show(car) {
     car.hidden = false;
@@ -489,6 +516,7 @@ export class Cars {
   }
   // the blast throws the car up in the air; it comes down tilted, sagging on burnt tyres
   blast(car) {
+    if (this.phys && this.phys.boom(car)) return;
     Object.assign(car, { blastT: 0, blastP: (Math.random() - 0.5) * 0.5, blastR: (Math.random() - 0.5) * 0.6, blastH: (Math.random() - 0.5) * 0.5, lift: 0 });
   }
   jump(car, dt) {
@@ -511,6 +539,8 @@ export class Cars {
     if (t > T0 + T1) car.blastT = undefined;
   }
   repair(car) {
+    if (car.pq) car.y = groundHeight(car.x, car.z, car.y);
+    this.whole(car);
     car.hp = 100;
     car.fuse = 0;
     car.doomed = false;
@@ -564,6 +594,7 @@ export class Cars {
 
   park(car, sp, r) {
     if (car.spot) car.spot.car = null;
+    this.whole(car);
     car.spot = sp;
     sp.car = car;
     car.x = sp.x;
@@ -615,6 +646,7 @@ export class Cars {
       if (initial ? d > 230 : d < 80 || d > 220) continue;
       if (avoidView && avoidView(_o.x, _o.z)) continue;
       if (lane.cars.some((c) => Math.abs(c.s - s) < 12)) continue;
+      this.whole(car);
       this.setPath(car, lane, s);
       car.y = _o.y !== undefined ? _o.y : groundHeight(_o.x, _o.z);
       car.v = car.vmax * (lane.speed ? lane.speed * 0.8 : 0.7);
@@ -701,6 +733,7 @@ export class Cars {
     // other traffic going roughly the same way (merges after turns)
     for (const o of this.cars) {
       if (o === car) continue;
+      if ((o.phys || o.knocked) && !o.hidden && Math.abs(o.y - car.y) < 3) check(o.x, o.z, o.radius); // (a crash in the way)
       const cop = o.state === 'police'; // a police car chasing somebody: wait for it whichever way it points
       if (o.state !== 'traffic' && !cop) continue;
       const dx = o.x - car.x, dz = o.z - car.z;
@@ -731,7 +764,7 @@ export class Cars {
       if (car.alarmT > 0) car.alarmT -= dt;
       if (car.hidden) continue;
       // nobody at the wheel any more up in the air (the driver jumped, it blew up): it falls on by itself
-      if (!car.drove) {
+      if (!car.drove && !car.pq) {
         if (car.air && car.state !== 'traffic') {
           const x0 = car.x, z0 = car.z;
           car.x += Math.sin(car.h) * car.v * dt;
@@ -772,6 +805,19 @@ export class Cars {
           }
         }
       }
+    }
+    // cars that were knocked about are fetched too, and drive on or stand somewhere else
+    for (const car of this.cars) {
+      if (!car.knocked || car.phys || car.hidden || car.state !== 'parked') continue;
+      car.knockT = (car.knockT || 0) + dt;
+      if (car.knockT < 15 || Math.hypot(car.x - ctx.focus.x, car.z - ctx.focus.z) < 60 || ctx.inView(car.x, car.z)) continue;
+      const hurt = car.tipped || car.lost;
+      if (!car.own && !car.mine && !car.police) {
+        this.repair(car);
+        if (this.placeOnLane(car, ctx.focus, Math.random, false, ctx.inView)) Object.assign(car, { state: 'traffic', fromTraffic: false });
+        else car.fromTraffic = true;
+      } else if (hurt) this.repair(car);
+      else car.knocked = false;
     }
     // keep traffic around the player
     this._respawnT = (this._respawnT || 0) - dt;
@@ -893,7 +939,8 @@ export class Cars {
     const fx = Math.sin(car.h), fz = Math.cos(car.h);
     const ram = this._ram || (this._ram = {});
     Object.assign(ram, { v: Math.abs(car.v), fx: fx * Math.sign(car.v || 1), fz: fz * Math.sign(car.v || 1), car });
-    this.city.rammed = 0;
+    this.city.rammed = this.city.ramLoss = 0;
+    let knock = null; // a car hit so hard that the physics takes it
     for (const off of [-m.L * 0.32, 0, m.L * 0.32]) {
       p.set(car.x + fx * off, 0, car.z + fz * off);
       const ox = p.x, oz = p.z;
@@ -910,7 +957,9 @@ export class Cars {
       const dx = o.x - car.x, dz = o.z - car.z;
       const d2 = dx * dx + dz * dz;
       if (d2 > 49) continue;
-      let touched = false;
+      const ov = o.phys ? 0 : o.v || 0, P = this.phys;
+      const free = !!P && P.can(o), rvx = Math.sin(dir) * car.v - Math.sin(o.h) * ov, rvz = Math.cos(dir) * car.v - Math.cos(o.h) * ov;
+      let touched = false, deep = 0;
       for (const a1 of [-m.L * 0.3, m.L * 0.3]) for (const a2 of [-o.m.L * 0.3, o.m.L * 0.3]) {
         const ax = car.x + fx * a1, az = car.z + fz * a1;
         const bx = o.x + Math.sin(o.h) * a2, bz = o.z + Math.cos(o.h) * a2;
@@ -918,7 +967,32 @@ export class Cars {
         const rr = car.radius + o.radius;
         const dd = Math.hypot(ddx, ddz);
         if (dd < rr && dd > 1e-4) {
+          if (free && o.phys) {
+            // pushing something that is already loose: heavy going, but you never get stuck on it
+            const e = edge(o, ax, az), j = P.press(o, { x: e.x, y: o.y + 0.5, z: e.z }, e.nx, e.nz, Math.sin(dir) * car.v, Math.cos(dir) * car.v, massOf(car), rr - dd);
+            if (o.phys.t > 0.1) car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v) * 3 * dt, j / massOf(car));
+            break;
+          }
+          const e = free ? edge(o, ax, az) : null, close = e ? rvx * e.nx + rvz * e.nz : 0; // how fast they meet, straight at the side that is hit
+          if (free && (close > HARD || (o.tipped && Math.abs(car.v) > 1))) {
+            if (rr - dd > deep) {
+              deep = rr - dd;
+              const n = Math.hypot(rvx, rvz) || 1, mx = e.nx * 0.7 + (rvx / n) * 0.3, mz = e.nz * 0.7 + (rvz / n) * 0.3, l = Math.hypot(mx, mz) || 1;
+              knock = { o, v: Math.max(close, 1), dx: mx / l, dz: mz / l, x: e.x, y: o.y + 0.42, z: e.z, m: massOf(car), soft: close < HARD };
+            }
+            continue;
+          }
           const push = (rr - dd) / dd;
+          if (free && o.state === 'parked') {
+            // a light touch: it moves over a bit
+            p.set(o.x - ddx * push * 0.3, 0, o.z - ddz * push * 0.3);
+            const qx = p.x, qz = p.z;
+            if (!this.city.collide(p, o.radius * 0.9, o.y + 0.3)) {
+              o.x = qx;
+              o.z = qz;
+              o.dirty = true;
+            }
+          }
           car.x += ddx * push * 0.7;
           car.z += ddz * push * 0.7;
           if (o.state === 'traffic') {
@@ -928,6 +1002,19 @@ export class Cars {
           hit = Math.max(hit, rr - dd);
           touched = true;
         }
+      }
+      if (knock && knock.o === o) {
+        const v = Math.hypot(rvx, rvz), loss = P.car(o, knock);
+        if (loss !== null) {
+          // you lose what the other one gets
+          const was = Math.abs(car.v);
+          car.v *= 1 - loss;
+          if (!knock.soft && ctx.onCrash) ctx.onCrash(Math.max(5, was));
+          if (was > 15) this.damage(car, (was - 15) * 1.5);
+          if (!knock.soft && ctx.onCarHit) ctx.onCarHit(o, v);
+        }
+        knock = null;
+        continue;
       }
       if (touched && ctx.onCarHit) ctx.onCarHit(o, Math.abs(car.v - o.v * Math.cos(o.h - car.h)));
     }
@@ -945,8 +1032,8 @@ export class Cars {
     if (Math.abs(car.x - ox) + Math.abs(car.z - oz) > 0.01) hit = Math.max(hit, 0.5);
     // knocked something over: a jolt, and a little speed lost
     if (this.city.rammed) {
-      car.v *= 0.86;
-      if (ctx.onCrash) ctx.onCrash(Math.abs(car.v) * 0.4);
+      car.v *= this.phys && this.phys.ready ? 1 - this.city.ramLoss : 0.86;
+      if (ctx.onCrash && (!this.phys || !this.phys.ready || ram.v > 5)) ctx.onCrash(Math.abs(car.v) * 0.4);
     }
     if (hit > 0.02) {
       if (Math.abs(car.v) > 4 && ctx.onCrash) ctx.onCrash(Math.abs(car.v));
@@ -1038,7 +1125,7 @@ export class Cars {
   nearestCar(x, z, maxD) {
     let best = null, bd = maxD;
     for (const c of this.cars) {
-      if (c.state === 'player' || c.state === 'wreck' || c.hidden || c.show || c.net) continue;
+      if (c.phys || c.tipped || c.lost || c.state === 'player' || c.state === 'wreck' || c.hidden || c.show || c.net) continue;
       const d = Math.hypot(c.x - x, c.z - z) - c.m.W * 0.5;
       if (d < bd) {
         bd = d;
@@ -1060,13 +1147,14 @@ export class Cars {
       if (car.dirty) {
         car.dirty = car.state !== 'parked' && car.state !== 'wreck';
         _p.set(car.x, car.y + (car.lift || 0) + (car.bump || 0), car.z);
-        _q.setFromEuler(_e.set(car.pitch, car.h, car.roll));
+        if (car.pq) _q.copy(car.pq); // (knocked about: physics.js)
+        else _q.setFromEuler(_e.set(car.pitch, car.h, car.roll));
         _m.compose(_p, _q, _s);
         _m.toArray(car.mat);
         if (car.taxiSlot !== undefined) {
           const top = car.m.cabin[1][1] + 0.02;
           const tm = new THREE.Matrix4().makeTranslation(0, top, -0.2);
-          this.taxiSigns.setMatrixAt(car.taxiSlot, tm.premultiply(_m));
+          this.taxiSigns.setMatrixAt(car.taxiSlot, car.noSign ? ZERO : tm.premultiply(_m));
           this.taxiSigns.instanceMatrix.needsUpdate = true;
         }
         if (car.kitSlot !== undefined) {
@@ -1083,6 +1171,7 @@ export class Cars {
             _w.makeRotationY((front ? car.steer : 0) + turn).multiply(_w2.makeRotationX(turn ? -car.wheelRot : car.wheelRot));
             _w.premultiply(_w2.makeTranslation(sx * track, m.wheelR, zx));
             _w.multiply(_w2.makeScale(1, ws, ws)).premultiply(_m);
+            if (car.lost & (1 << (k / 16))) _w.copy(ZERO); // (came off)
             _w.toArray(car.wheelMats, k);
             k += 16;
           }

@@ -573,6 +573,7 @@ export class Police {
   }
 
   drive(c, dt, ctx, P, frozen) {
+    if (c.phys) return; // (sent flying: it goes on when it stands on its wheels again)
     const cop = c.cop, inp = this.input;
     inp.throttle = inp.brake = inp.steer = 0;
     inp.handbrake = false;

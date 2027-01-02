@@ -59,6 +59,7 @@ export const TALK_R = 2.8;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 const tmpA = [], tmpB = [];
+const tmpLeap = { x: 0, z: 0 };
 
 // people who are not around right now don't need their bones worked out
 function restWhenHidden(root) {
@@ -1214,6 +1215,21 @@ export class People {
         }
         break;
       }
+      case 'leap': {
+        // through the air, arms up; then they run a few steps and say what they think of it
+        n.x += n.vx * dt;
+        n.z += n.vz * dt;
+        this.city.collide(n, 0.28, n.y);
+        n.speed = 0;
+        st.mode = 'jump';
+        n.y = groundHeight(n.x, n.z, n.y) + Math.max(0, Math.sin((clamp(n.t, 0, n.leapT) / n.leapT) * Math.PI)) * (0.2 + n.leapT * 0.7);
+        if (n.t <= 0) {
+          n.y = groundHeight(n.x, n.z, n.y);
+          n.state = n.kind === 'police' ? 'chase' : 'flee';
+          n.t = 0.9;
+        }
+        break;
+      }
       case 'stumble': {
         n.x += n.vx * dt;
         n.z += n.vz * dt;
@@ -1403,75 +1419,63 @@ export class People {
     n.keep = 0.5;
   }
 
-  // bumping, near misses and being hit by the player's car
+  // jump aside: (vx, vz) for t seconds through the air, away from (x, z)
+  leap(n, vx, vz, t, x, z) {
+    this.unsit(n, true);
+    Object.assign(n, { state: 'leap', t, leapT: t, vx, vz, fx: x, fz: z, lookT: 0, goal: n.goal });
+    n.dir = Math.atan2(vx, vz);
+    if (n.cool <= 0 && Math.random() < 0.5) {
+      this.say(n, pick(L.ouch), 1.3);
+      n.cool = 2;
+    }
+  }
+  // Something heavy comes this way (a car you drive, a police car in a chase, something that was sent flying).
+  // Nobody is ever hit: whoever has time runs, and the others leap out of the way at the last moment.
+  // (x, z) where it is, (fx, fz) the way it points, v its speed that way, hl, hw: half its length and width
+  dodge(x, z, y, fx, fz, v, hl, hw) {
+    const sp = Math.abs(v), s = Math.sign(v) || 1;
+    for (const n of this.hash.query(x + fx * s * sp * 0.6, z + fz * s * sp * 0.6, hl + 3 + sp * 0.75, tmpA)) {
+      if (n.state === 'swim' || n.state === 'off' || n.level != null || Math.abs(n.y - y) > 2.2) continue;
+      const dx = n.x - x, dz = n.z - z;
+      const f = (dx * fx + dz * fz) * s, l = dx * fz - dz * fx, al = Math.abs(l), out = Math.sign(l) || (Math.random() < 0.5 ? -1 : 1);
+      if (Math.abs(f) < hl && al < hw) {
+        // right against it: out to the side, unharmed
+        n.x += fz * out * (hw - al + 0.05);
+        n.z += -fx * out * (hw - al + 0.05);
+        if (sp > 2.5 && n.state !== 'leap' && n.state !== 'ko') this.leap(n, fz * out * 3.5, -fx * out * 3.5, 0.35, x, z);
+        continue;
+      }
+      if (n.state === 'ko' || n.state === 'leap' || f < 0 || sp < 2.5) continue;
+      const T = Math.max(0, f - hl) / sp;
+      if (al < hw + 0.7 && T < 0.75) {
+        // the last moment: a leap just as long as it takes, to the side where there is room
+        const t = clamp(T * 0.7, 0.16, 0.45), need = hw + 1.1;
+        let side = out;
+        const room = (k) => {
+          const q = tmpLeap;
+          q.x = n.x + fz * (k * need - l);
+          q.z = n.z - fx * (k * need - l);
+          const ax = q.x, az = q.z;
+          this.city.collide(q, 0.28, n.y);
+          return Math.hypot(q.x - ax, q.z - az) < 0.3;
+        };
+        if (!room(side) && room(-side)) side = -side;
+        const w = clamp((side * need - l) / t, -11, 11);
+        this.leap(n, fz * w, -fx * w, t, x, z);
+      } else if (al < hw + 1.5 && T < 1.5 && sp > 5) {
+        // run out of its path, to the side they are already on
+        if (n.state === 'flee' || n.state === 'cower' || n.state === 'down' || n.state === 'stumble' || n.state === 'sit' || n.state === 'lie' || n.state === 'ground') continue;
+        this.flee(n, n.x - fz * out * 3, n.z + fx * out * 3, 1.3);
+      }
+    }
+  }
+  // bumping, and getting out of the way of what moves fast
   reactToPlayer(dt, ctx) {
     const p = ctx.player, car = ctx.playerCar;
+    for (const t of ctx.threats || []) this.dodge(t.x, t.z, t.y, t.vx / (t.v || 1), t.vz / (t.v || 1), t.v, t.r + 0.3, t.r + 0.2);
+    for (const c of ctx.cars.cars) if (c.state === 'police' && !c.phys && !c.hidden && Math.abs(c.v) > 3) this.dodge(c.x, c.z, c.y, Math.sin(c.h), Math.cos(c.h), c.v, c.len / 2 + 0.3, c.m.W / 2 + 0.3);
     if (car) {
-      const fx = Math.sin(car.h), fz = Math.cos(car.h);
-      const v = car.v;
-      const hl = car.len / 2 + 0.3, hw = car.m.W / 2 + 0.3;
-      for (const n of this.hash.query(car.x, car.z, 16, tmpA)) {
-        if (n.state === 'swim' || n.state === 'off') continue;
-        const dx = n.x - car.x, dz = n.z - car.z;
-        const f = dx * fx + dz * fz, l = dx * fz - dz * fx;
-        if (Math.abs(f) < hl && Math.abs(l) < hw && Math.abs(n.y - car.y) < 1.2) {
-          // knocked over (gently!)
-          const out = Math.sign(l) || 1;
-          n.x += fz * out * (hw - Math.abs(l) + 0.05);
-          n.z += -fx * out * (hw - Math.abs(l) + 0.05);
-          if (Math.abs(v) > 14 && n.state !== 'ko') {
-            // hit hard: thrown along in front of the car, and they don't get up again
-            n.hitBy = 'car';
-            this.knockOut(n, fx * Math.sign(v), fz * Math.sign(v));
-            n.vx = fx * v * 0.45 + fz * out * 2;
-            n.vz = fz * v * 0.45 - fx * out * 2;
-            n.hp = 0;
-            car.v *= 0.8;
-            if (ctx.onHit) ctx.onHit(n, true);
-            continue;
-          }
-          if (Math.abs(v) > 3 && n.state !== 'down' && n.state !== 'ko') {
-            if (n.seat) {
-              this.taken.delete(n.seat);
-              n.seat = null;
-            }
-            n.state = 'down';
-            n.t = 3.4;
-            n.vx = fx * v * 0.5 + fz * out * 2;
-            n.vz = fz * v * 0.5 - fx * out * 2;
-            n.annoy += 2;
-            car.v *= 0.7;
-            if (ctx.onHit) ctx.onHit(n);
-          }
-          continue;
-        }
-        // in the way of a fast car: jump aside
-        const sp = Math.abs(v);
-        if (sp > 5 && Math.sign(v) * f > 0 && Math.sign(v) * f < 4 + sp * 0.7 && Math.abs(l) < hw + 1.4) {
-          if (n.state === 'flee' || n.state === 'cower' || n.state === 'down' || n.state === 'stumble') continue;
-          if (n.state === 'lie' || n.state === 'ground' || n.state === 'sit') {
-            if (Math.sign(v) * f < 6) {
-              if (n.seat) {
-                this.taken.delete(n.seat);
-                n.seat = null;
-              }
-              n.state = 'flee';
-              n.t = 1.4;
-              n.fx = car.x;
-              n.fz = car.z;
-            }
-            continue;
-          }
-          if (Math.sign(v) * f < 3 && sp > 9 && Math.random() < 0.5) {
-            n.state = 'cower';
-            n.t = 1.2;
-          } else {
-            // run perpendicular to the car's path, to the side they are already on
-            const side = Math.sign(l) || (Math.random() < 0.5 ? -1 : 1);
-            this.flee(n, n.x - fz * side * 3, n.z + fx * side * 3, 1.3);
-          }
-        }
-      }
+      this.dodge(car.x, car.z, car.y, Math.sin(car.h), Math.cos(car.h), car.v, car.len / 2 + 0.3, car.m.W / 2 + 0.3);
       return;
     }
     if (!p) return;

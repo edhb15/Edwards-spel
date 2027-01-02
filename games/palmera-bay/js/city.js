@@ -689,7 +689,7 @@ export class City {
       const rr = r + c.r;
       const d2 = dx * dx + dz * dz;
       if (d2 >= rr * rr || d2 < 1e-8) continue;
-      if (ram && c.prop && this.onRam && this.onRam(c.prop, ram)) {
+      if (ram && c.prop && this.onRam && this.onRam(c.prop, ram, pos)) {
         this.rammed = (this.rammed || 0) + 1;
         continue;
       }

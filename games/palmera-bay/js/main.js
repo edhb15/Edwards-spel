@@ -12,6 +12,7 @@ import { Base } from './base.js';
 import { Demolition } from './destroy.js';
 import { Planes } from './planes.js';
 import { Topple } from './topple.js';
+import { Physics } from './physics.js';
 import { People, TALK_R } from './npc.js';
 import { Interiors } from './interiors.js';
 import { Floors } from './floors.js';
@@ -214,6 +215,7 @@ const railway = new Railway(city);
 new Hills(city); // the districts up on the hills
 const people = new People(scene, city, q);
 let cars, player, rig, interiors, floors, police, fx, arsenal, planes, topple, shops, weather, races, demolition, story, airforce, trains, boats;
+let physics = null; // what was hit hard (Rapier)
 let puddles = null; // the water on the streets, and what is mirrored in it
 let online = null; // the other players
 let rubies = null; // your rubies, and who has the most of them
@@ -353,10 +355,19 @@ async function boot() {
   // lamps, traffic lights, hydrants and bins that can be knocked over
   topple = new Topple(scene, city, fx);
   topple.sound = sound;
+  physics = new Physics(scene, city, cars, fx, sound, q.low);
+  topple.link(physics, people, () => player);
+  // the driver gets out, unhurt but angry
+  physics.onRest = (c, driver) => {
+    if (c.police && c.cop && c.cop.mode === 'patrol') {
+      if (police.stars > 0) police.startChase(c);
+      else police.leave(c);
+    } else if (driver && Math.hypot(c.x - player.x, c.z - player.z) < 70) people.carjacked(c);
+  };
   arsenal.props = topple;
-  city.onRam = (p, ram) => topple.ram(p, ram.v, ram.fx, ram.fz);
+  city.onRam = (p, ram, pos) => topple.ram(p, ram, pos);
   topple.onFall = (p, why) => {
-    if (why === 'blast' || player.dead || Math.hypot(p.x - player.x, p.z - player.z) > 90) return;
+    if (why === 'blast' || why === 'nudge' || why === 'chain' || player.dead || Math.hypot(p.x - player.x, p.z - player.z) > 90) return;
     police.crime('vandal', p.x, p.z);
   };
   MARKS.push({ x: -168, z: -2752, icon: '🏎️' });
@@ -428,6 +439,7 @@ async function boot() {
   }
   await nextFrame();
   ui.hideLoading();
+  if (params.get('physics') !== '0') setTimeout(() => physics.load(), 300); // (in the background: nobody waits for it)
   state = 'title';
   ui.show('title', true);
   setupTitle();
@@ -469,7 +481,7 @@ function focusVec() {
 
 function peopleCtx(initial) {
   return {
-    focus: focusVec(), player, playerCar: car, hour: env.hour, cars, inView, camPos: camera.position, beat: sound.beat, wave, initial,
+    focus: focusVec(), player, playerCar: car, hour: env.hour, threats: physics ? physics.threats : null, cars, inView, camPos: camera.position, beat: sound.beat, wave, initial,
     onBump: (n) => {
       sound.bump();
       if (rig) rig.shake = Math.max(rig.shake, 0.15);
@@ -2128,6 +2140,7 @@ function frame(now) {
   if (Math.abs(player.x + 674) < 160 && Math.abs(player.z) < 220) airport.doorsUpdate(wdt, [car ? null : player, ...people.near(-674, 0, 110)]);
   const night = env.night;
   if (state !== 'loading') police.update(wdt, { player, car: car || plane || vessel, inView, night, camera });
+  physics.update(wdt, { cam: camera.position, inView, player: car || plane || vessel || indoors ? null : player, playerCar: car });
   cars.update(wdt, {
     camera, focus: focusVec(), player: car || plane || vessel ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night,
     onHonk: (c) => sound.honk(Math.hypot(c.x - player.x, c.z - player.z)),
@@ -2141,7 +2154,7 @@ function frame(now) {
     boats.update(wdt, { player, onFoot, wave, cam: camera.position });
     port.update(wdt, night);
   }
-  topple.update(wdt, camera.position);
+  topple.update(wdt, camera.position, inView);
   interiors.update(wdt, player, !!(car || plane || vessel), !!plane || (!!car && Math.abs(car.v) > 12));
   // the sniper rifle's scope (right mouse button)
   const scoped = live && !car && !plane && !vessel && !touch && !shops.menu && arsenal.gun.scope && arsenal.aiming && input.down('Mouse2');
@@ -2361,16 +2374,17 @@ function sim(n, dt = 0.05) {
     env.update(dt, focusVec());
     city.update(dt, env.night, time);
     police.update(dt, { player, car, inView, night: env.night, camera });
+    physics.update(dt, { cam: camera.position, inView, player: null, playerCar: car });
     cars.update(dt, { focus: focusVec(), player: car ? null : player, playerCar: car, peds: (x, z, r) => people.near(x, z, r), inView, night: env.night, camera });
     people.update(dt, peopleCtx(false));
     planes.update(dt, { hour: env.hour, camPos: camera.position, focus: focusVec(), night: env.night });
     trains.update(dt, { player, onFoot: !car && !plane && !vessel, car, cars, people, night: env.night, hour: env.hour, cam: camera.position });
     boats.update(dt, { player, onFoot: !car && !plane && !vessel, wave, cam: camera.position });
-    topple.update(dt, camera.position);
+    topple.update(dt, camera.position, inView);
     interiors.update(dt, player, !!car);
     arsenal.update(dt, { player, car, camera, rig, inView, live: false, touch });
     fx.update(dt);
     demolition.update(dt, { camera, rig: null, inView });
   }
 }
-window.palmera = { get puddles() { return puddles; }, get rubies() { return rubies; }, get online() { return online; }, get trains() { return trains; }, get boats() { return boats; }, get vessel() { return vessel; }, get ticket() { return ticket; }, boardTrain, stealTrain, takeBoat, exitVessel, goAway, railway, port, scene, radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get dealer() { return dealer; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
+window.palmera = { get physics() { return physics; }, get puddles() { return puddles; }, get rubies() { return rubies; }, get online() { return online; }, get trains() { return trains; }, get boats() { return boats; }, get vessel() { return vessel; }, get ticket() { return ticket; }, boardTrain, stealTrain, takeBoat, exitVessel, goAway, railway, port, scene, radio, get story() { return story; }, get airforce() { return airforce; }, teleport, startGame, toTitle, get state() { return state; }, get shops() { return shops; }, get homes() { return homes; }, get dealer() { return dealer; }, get bloom() { return bloom; }, get composer() { return composer; }, sim, renderer, camera, input, hurtPlayer, respawn, get deadT() { return deadT; }, set deadT(v) { deadT = v; }, get arsenal() { return arsenal; }, get fx() { return fx; }, get interiors() { return interiors; }, get floors() { return floors; }, go, get travel() { return travel; }, vertical, useVertical, get police() { return police; }, get rig() { return rig; }, get player() { return player; }, get car() { return car; }, get plane() { return plane; }, get planes() { return planes; }, get topple() { return topple; }, get demolition() { return demolition; }, base, highway, speedway, bombHit, enterPlane, exitPlane, env, city, airport, people, get cars() { return cars; }, get weather() { return weather; }, get races() { return races; }, settings, play, enterCar, exitCar };
